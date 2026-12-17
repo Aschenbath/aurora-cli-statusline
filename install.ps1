@@ -144,9 +144,9 @@ if (-not $SkipWT) {
     Ensure-JsonObject $wtJson.profiles 'defaults'
     Ensure-JsonObject $wtJson.profiles.defaults 'font'
     $curFace = [string]$wtJson.profiles.defaults.font.face
-    $baseParts = ($curFace -split ',') | ForEach-Object { $_.Trim() } | Where-Object { $_ -and $_ -notin @('ScienceLabBar', 'SciencePixelBar', 'DNAHelixBar') }
-    if (-not $baseParts) { $baseParts = @('Consolas') }
-    $newFace = ($baseParts + $FontName) -join ', '
+    $baseParts = @(($curFace -split ',') | ForEach-Object { $_.Trim() } | Where-Object { $_ -and $_ -notin @('ScienceLabBar', 'SciencePixelBar', 'DNAHelixBar') })
+    if ($baseParts.Count -eq 0) { $baseParts = @('Consolas') }
+    $newFace = (@($baseParts) + @($FontName)) -join ', '
     if ($curFace -ne $newFace) {
       Write-Host "  font.face: `"$curFace`" -> `"$newFace`""
       if (-not $DryRun) {
