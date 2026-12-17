@@ -1,0 +1,857 @@
+#!/usr/bin/env node
+'use strict';
+
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { stripVTControlCharacters } = require('node:util');
+
+const RESET = '\x1b[0m';
+const MIN_BAR_WIDTH = 8;
+const SHORT_MODEL_BAR = 20;
+const SEP_TEXT = ' • ';
+const CACHE_VERSION = 1;
+const CACHE_MAX_ENTRIES = 30;
+
+// Aurora pastel palette matching Claude Code CLI aurora-statusline
+const PALETTE = {
+  model: [228, 234, 252],
+  modelMuted: [152, 160, 188],
+  modelSub: [172, 180, 208],
+  modelTag: [126, 134, 160],
+  effortFg: [248, 178, 224],
+  teal: [148, 226, 213],
+  blue: [137, 180, 250],
+  green: [166, 227, 161],
+  orange: [250, 179, 135],
+  gold: [249, 210, 149],
+  yellow: [249, 226, 175],
+  coral: [243, 139, 168],
+  dim: [136, 143, 168],
+  rule: [84, 90, 114],
+  barEmpty: [60, 65, 84],
+  barTip: [255, 242, 252],
+  barStops: [
+    [148, 226, 213], // teal
+    [137, 180, 250], // sky blue
+    [224, 168, 248], // lavender magenta
+    [243, 139, 168], // coral pink
+  ],
+  sheenTints: [
+    [214, 255, 248], // pearl cyan
+    [255, 224, 250], // soft orchid
+    [255, 244, 216], // warm champagne
+    [224, 236, 255], // ice periwinkle
+  ],
+};
+
+function clamp01(v) {
+  return v < 0 ? 0 : v > 1 ? 1 : v;
+}
+
+function lerpRgb(a, b, t) {
+  const k = clamp01(t);
+  return [
+    Math.round(a[0] + (b[0] - a[0]) * k),
+    Math.round(a[1] + (b[1] - a[1]) * k),
+    Math.round(a[2] + (b[2] - a[2]) * k),
+  ];
+}
+
+function gradientRgb(stops, pos) {
+  const count = stops.length;
+  if (count === 0) return [255, 255, 255];
+  if (count === 1) return stops[0];
+  const wrapped = ((pos % 1) + 1) % 1;
+  const scaled = wrapped * count;
+  const idx = Math.floor(scaled) % count;
+  const nxt = (idx + 1) % count;
+  return lerpRgb(stops[idx], stops[nxt], scaled - Math.floor(scaled));
+}
+
+function charWidth(ch) {
+  const cp = ch.codePointAt(0);
+  if (cp === undefined || cp === 0) return 0;
+  if (
+    (cp >= 0x0300 && cp <= 0x036f) ||
+    (cp >= 0x1ab0 && cp <= 0x1aff) ||
+    (cp >= 0x20d0 && cp <= 0x20ff) ||
+    (cp >= 0xfe20 && cp <= 0xfe2f)
+  ) {
+    return 0;
+  }
+  if (
+    cp >= 0x1100 &&
+    (cp <= 0x115f ||
+      cp === 0x2329 ||
+      cp === 0x232a ||
+      (cp >= 0x2e80 && cp <= 0x303e) ||
+      (cp >= 0x3040 && cp <= 0xa4cf) ||
+      (cp >= 0xac00 && cp <= 0xd7a3) ||
+      (cp >= 0xf900 && cp <= 0xfaff) ||
+      (cp >= 0xfe10 && cp <= 0xfe19) ||
+      (cp >= 0xfe30 && cp <= 0xfe6f) ||
+      (cp >= 0xff00 && cp <= 0xff60) ||
+      (cp >= 0xffe0 && cp <= 0xffe6) ||
+      (cp >= 0x1f300 && cp <= 0x1faf8) ||
+      (cp >= 0x20000 && cp <= 0x3fffd))
+  ) {
+    return 2;
+  }
+  return 1;
+}
+
+function displayWidth(text) {
+  let w = 0;
+  for (const ch of text) w += charWidth(ch);
+  return w;
+}
+
+function truncateDisplay(text, maxWidth) {
+  if (maxWidth <= 0) return '';
+  if (displayWidth(text) <= maxWidth) return text;
+  if (maxWidth === 1) return '…';
+  const out = [];
+  let used = 0;
+  const limit = maxWidth - 1;
+  for (const ch of text) {
+    const w = charWidth(ch);
+    if (used + w > limit) break;
+    out.push(ch);
+    used += w;
+  }
+  return `${out.join('').trimEnd()}…`;
+}
+
+function clean(value) {
+  return stripVTControlCharacters(String(value ?? ''))
+    .replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function toNum(value) {
+  if (value === null || value === undefined || value === '') return null;
+  const n = Number(value);
+  return Number.isFinite(n) && n >= 0 ? n : null;
+}
+
+function fmtTokens(tokens) {
+  if (tokens === null || tokens === undefined || !Number.isFinite(tokens) || tokens < 0) return '--';
+  if (tokens >= 1_000_000) {
+    const scaled = tokens / 1_000_000;
+    if (Number.isInteger(scaled)) return `${scaled}M`;
+    return `${scaled.toFixed(2)}M`;
+  }
+  if (tokens >= 1_000) {
+    const scaled = tokens / 1_000;
+    if (Number.isInteger(scaled)) return `${scaled}K`;
+    return `${scaled.toFixed(1)}K`;
+  }
+  return `${Math.floor(tokens)}`;
+}
+
+function fmtTps(value) {
+  if (value === null || value === undefined || !Number.isFinite(value) || value <= 0) return null;
+  if (value >= 10) return `${Math.round(value)}`;
+  return value.toFixed(1);
+}
+
+function splitModelParts(rawName) {
+  for (const marker of [' · ', '-·-', ' • ']) {
+    const idx = rawName.indexOf(marker);
+    if (idx > 0) {
+      const head = rawName.slice(0, idx).trim();
+      const tail = rawName.slice(idx + marker.length).trim();
+      if (head) return { headRaw: head, embeddedProvider: tail };
+    }
+  }
+  return { headRaw: rawName, embeddedProvider: '' };
+}
+
+function modelInfo(model) {
+  const rawName = clean(
+    typeof model === 'object' && model !== null
+      ? model.display_name || model.id || ''
+      : model || ''
+  );
+  const { headRaw, embeddedProvider } = splitModelParts(rawName);
+  let name = headRaw.split('/').pop() || '';
+  name = name.replace(/\s*\(1M context\)/i, '').trim();
+
+  const suffix = name.match(/\s*(?:\((low|medium|high|xhigh|extra|max)\)|:(low|medium|high|xhigh|extra|max))$/i);
+  const base = suffix ? name.slice(0, suffix.index).trim() : name;
+
+  const rawEffort = clean(
+    (typeof model === 'object' && model !== null ? model.effort : '') ||
+    suffix?.[1] ||
+    suffix?.[2] ||
+    ''
+  ).toLowerCase();
+
+  const effort = rawEffort === 'extra' ? 'xhigh' : rawEffort;
+  const provider =
+    embeddedProvider ||
+    clean(typeof model === 'object' && model !== null ? model.provider || '' : '');
+  return { label: base || 'unknown', provider, effort };
+}
+
+function safeConversationId(state) {
+  const raw = String(state?.conversation_id || state?.session_id || '').trim();
+  return /^[a-zA-Z0-9_-]{8,128}$/.test(raw) ? raw : '';
+}
+
+function resolveAppDataDirs(state) {
+  const dirs = [];
+  const add = (dir) => {
+    if (!dir) return;
+    const resolved = path.resolve(dir);
+    if (!dirs.some((d) => d.toLowerCase() === resolved.toLowerCase())) dirs.push(resolved);
+  };
+  const homeGemini = path.join(os.homedir(), '.gemini');
+  add(path.join(homeGemini, 'antigravity-cli'));
+
+  const tp = typeof state?.transcript_path === 'string' ? state.transcript_path.trim() : '';
+  if (tp) {
+    const normalized = path.resolve(tp);
+    const marker = `${path.sep}brain${path.sep}`;
+    const idx = normalized.toLowerCase().lastIndexOf(marker);
+    if (idx > 0) {
+      const derived = normalized.slice(0, idx);
+      if (path.basename(derived).toLowerCase() === 'antigravity') {
+        add(path.join(path.dirname(derived), 'antigravity-cli'));
+      }
+      add(derived);
+    }
+  }
+  add(path.join(homeGemini, 'antigravity'));
+  return dirs;
+}
+
+function tryStat(filePath) {
+  try {
+    return fs.statSync(filePath);
+  } catch {
+    return null;
+  }
+}
+
+function readJsonSafe(filePath) {
+  try {
+    return JSON.parse(fs.readFileSync(filePath, 'utf8').replace(/^\uFEFF/, ''));
+  } catch {
+    return null;
+  }
+}
+
+function writeJsonAtomic(filePath, obj) {
+  const tmpPath = `${filePath}.${process.pid}.tmp`;
+  try {
+    fs.mkdirSync(path.dirname(filePath), { recursive: true });
+    fs.writeFileSync(tmpPath, JSON.stringify(obj), 'utf8');
+    fs.renameSync(tmpPath, filePath);
+  } catch {
+    try {
+      fs.unlinkSync(tmpPath);
+    } catch {}
+  }
+}
+
+// Minimal protobuf reader for agy gen_metadata
+function pbGet(buf, field) {
+  let i = 0;
+  const len = buf.length;
+  const vi = () => {
+    let x = 0;
+    let m = 1;
+    let c;
+    do {
+      if (i >= len) return x;
+      c = buf[i++];
+      x += (c & 0x7f) * m;
+      m *= 128;
+    } while (c & 0x80 && i < len && m < 1e16);
+    return x;
+  };
+  while (i < len) {
+    const key = vi();
+    const k = Math.floor(key / 8);
+    const wt = key % 8;
+    if (k === 0) return undefined;
+    let v;
+    if (wt === 0) {
+      v = vi();
+    } else if (wt === 2) {
+      const n = vi();
+      if (n < 0 || i + n > len) return undefined;
+      v = buf.subarray(i, i + n);
+      i += n;
+    } else if (wt === 1) {
+      i += 8;
+    } else if (wt === 5) {
+      i += 4;
+    } else {
+      return undefined;
+    }
+    if (k === field && v !== undefined) return v;
+  }
+  return undefined;
+}
+
+const pbDur = (b) => (Buffer.isBuffer(b) ? (pbGet(b, 1) || 0) + (pbGet(b, 2) || 0) / 1e9 : 0);
+const pbStr = (b, max = 80) => (Buffer.isBuffer(b) ? b.toString('utf8').slice(0, max) : '');
+
+function parseDbStats(dbPath) {
+  let DatabaseSync;
+  try {
+    ({ DatabaseSync } = require('node:sqlite'));
+  } catch {
+    return null;
+  }
+
+  let db = null;
+  try {
+    db = new DatabaseSync(dbPath, { readOnly: true, timeout: 150 });
+    const seen = new Set();
+    let cumTokens = 0;
+    let calls = 0;
+    let totalOut = 0;
+    let totalDur = 0;
+    let lastTps = null;
+    let lastSpeedTps = null;
+    let lastCachePct = null;
+    let lastContextUsed = null;
+
+    for (const r of db.prepare('SELECT data FROM gen_metadata ORDER BY rowid').iterate()) {
+      if (!r?.data) continue;
+      const g = Buffer.isBuffer(r.data) ? r.data : Buffer.from(r.data);
+      const exec = pbGet(g, 4);
+      const cm = pbGet(g, 1);
+      if (!Buffer.isBuffer(cm)) continue;
+      const u = pbGet(cm, 4);
+      if (!Buffer.isBuffer(u)) continue;
+
+      const inp = pbGet(u, 2) || 0;
+      const cw = pbGet(u, 4) || 0;
+      const cr = pbGet(u, 5) || 0;
+      const out = Math.max(pbGet(u, 3) || 0, (pbGet(u, 9) || 0) + (pbGet(u, 10) || 0));
+      if (!inp && !cr && !cw && !out) continue;
+
+      const rid = pbStr(pbGet(u, 11), 80);
+      const eid = pbStr(exec, 80);
+      const dedupKey = rid || `${eid}:${inp}:${cr}:${out}`;
+      if (seen.has(dedupKey)) continue;
+      seen.add(dedupKey);
+
+      calls += 1;
+      cumTokens += inp + cr + cw + out;
+
+      const promptTotal = inp + cr + cw;
+      if (promptTotal > 0) {
+        lastContextUsed = promptTotal;
+        lastCachePct = Math.round((cr / promptTotal) * 100);
+      }
+
+      const ttftSec = pbDur(pbGet(cm, 11));
+      const streamSec = pbDur(pbGet(cm, 12));
+      const totalSec = ttftSec + streamSec;
+      if (out > 0 && totalSec >= 0.05 && out / totalSec <= 2000) {
+        const tps = out / totalSec;
+        totalOut += out;
+        totalDur += totalSec;
+        lastTps = tps;
+        if (out >= 10) lastSpeedTps = tps;
+      }
+    }
+
+    const avgTps = totalDur > 0 ? totalOut / totalDur : null;
+    return {
+      calls,
+      cumTokens,
+      lastTps: lastSpeedTps ?? lastTps,
+      avgTps,
+      cachePct: lastCachePct,
+      lastContextUsed,
+    };
+  } catch {
+    return null;
+  } finally {
+    if (db) {
+      try {
+        db.close();
+      } catch {}
+    }
+  }
+}
+
+function readConvStats(state) {
+  const cid = safeConversationId(state);
+  if (!cid) return null;
+
+  const dirs = resolveAppDataDirs(state);
+  let matchedDir = '';
+  let dbPath = '';
+  let stat = null;
+  for (const dir of dirs) {
+    const candidate = path.join(dir, 'conversations', `${cid}.db`);
+    const st = tryStat(candidate);
+    if (st) {
+      matchedDir = dir;
+      dbPath = candidate;
+      stat = st;
+      break;
+    }
+  }
+  if (!stat) return null;
+
+  const walStat = tryStat(`${dbPath}-wal`);
+  const fp = `${CACHE_VERSION}|${stat.mtimeMs}:${stat.size}|${walStat ? `${walStat.mtimeMs}:${walStat.size}` : '0:0'}`;
+  const cachePath = path.join(matchedDir, 'cache', 'statusline-aurora-cache.json');
+  const cache = readJsonSafe(cachePath) || {};
+
+  if (cache[cid]?.fp === fp && cache[cid]?.stats) {
+    return cache[cid].stats;
+  }
+
+  const stats = parseDbStats(dbPath);
+  if (stats) {
+    cache[cid] = { fp, ts: Date.now(), stats };
+    const entries = Object.entries(cache)
+      .sort((a, b) => (b[1]?.ts || 0) - (a[1]?.ts || 0))
+      .slice(0, CACHE_MAX_ENTRIES);
+    writeJsonAtomic(cachePath, Object.fromEntries(entries));
+    return stats;
+  }
+
+  return cache[cid]?.stats || null;
+}
+
+const WEAK_MODEL_SUFFIX_RE = /(-cc-format|-preview|-thinking|-latest)$/i;
+
+function stripWeakModelSuffix(head) {
+  const match = head.match(WEAK_MODEL_SUFFIX_RE);
+  if (match && match.index > 0) {
+    return head.slice(0, match.index);
+  }
+  return head;
+}
+
+function buildHeadSpans(head) {
+  const match = head.match(WEAK_MODEL_SUFFIX_RE);
+  if (match && match.index > 0) {
+    return [
+      { text: head.slice(0, match.index), rgb: PALETTE.model, sheen: 0.72, bold: true },
+      { text: head.slice(match.index), rgb: PALETTE.modelMuted, sheen: 0.45 },
+    ];
+  }
+  return [{ text: head, rgb: PALETTE.model, sheen: 0.72, bold: true }];
+}
+
+function buildTailSpans(tail) {
+  const bracketRe = /(\s*\[[^\]]+\])$/;
+  const match = tail.match(bracketRe);
+  if (match && match.index > 0) {
+    return [
+      { text: tail.slice(0, match.index), rgb: PALETTE.modelSub, sheen: 0.58 },
+      { text: tail.slice(match.index), rgb: PALETTE.modelTag, sheen: 0.36 },
+    ];
+  }
+  return [{ text: tail, rgb: PALETTE.modelSub, sheen: 0.58 }];
+}
+
+function buildLine1Spans(head, effort, provider) {
+  const spans = [...buildHeadSpans(head)];
+  if (effort) {
+    spans.push(
+      { text: ' ', rgb: PALETTE.dim, sheen: 0 },
+      { text: effort, rgb: PALETTE.effortFg, sheen: 0.72, bold: true },
+    );
+  }
+  if (provider) {
+    spans.push(
+      { text: SEP_TEXT, rgb: PALETTE.rule, sheen: 0.3 },
+      ...buildTailSpans(provider),
+    );
+  }
+  return spans;
+}
+
+function buildRight1Spans(tokensText, mode) {
+  if (mode === 'none') return { spans: [], width: 0 };
+  if (mode === 'bare') {
+    return {
+      spans: [{ text: tokensText, rgb: PALETTE.blue, sheen: 0.74, bold: true }],
+      width: displayWidth(tokensText),
+    };
+  }
+  const suffix = mode === 'tok' ? ' tok' : ' tokens';
+  return {
+    spans: [
+      { text: tokensText, rgb: PALETTE.blue, sheen: 0.74, bold: true },
+      { text: suffix, rgb: PALETTE.dim, sheen: 0.34 },
+    ],
+    width: displayWidth(`${tokensText}${suffix}`),
+  };
+}
+
+function planLine1(modelHead, effort, provider, tokensText, rowWidth, minGap) {
+  const prov = provider || '';
+  const sepW = displayWidth(SEP_TEXT);
+  const effGapW = effort ? 1 + displayWidth(effort) : 0;
+  const fullHeW = displayWidth(modelHead) + effGapW;
+  const stripped = stripWeakModelSuffix(modelHead);
+  const strippedHeW = displayWidth(stripped) + effGapW;
+
+  const fullR1 = buildRight1Spans(tokensText, 'full');
+  const availFull = rowWidth - minGap - fullR1.width;
+
+  if (prov && fullHeW + sepW + displayWidth(prov) <= availFull) {
+    const left1Spans = buildLine1Spans(modelHead, effort, prov);
+    return { left1Spans, left1W: fullHeW + sepW + displayWidth(prov), right1Spans: fullR1.spans, right1W: fullR1.width };
+  }
+  if (prov) {
+    const availProv = availFull - fullHeW - sepW;
+    if (availProv >= 8) {
+      const shownProv = truncateDisplay(prov, availProv);
+      const left1Spans = buildLine1Spans(modelHead, effort, shownProv);
+      return { left1Spans, left1W: fullHeW + sepW + displayWidth(shownProv), right1Spans: fullR1.spans, right1W: fullR1.width };
+    }
+  }
+  if (fullHeW <= availFull) {
+    const left1Spans = buildLine1Spans(modelHead, effort, '');
+    return { left1Spans, left1W: fullHeW, right1Spans: fullR1.spans, right1W: fullR1.width };
+  }
+  if (stripped !== modelHead && strippedHeW <= availFull) {
+    const left1Spans = buildLine1Spans(stripped, effort, '');
+    return { left1Spans, left1W: strippedHeW, right1Spans: fullR1.spans, right1W: fullR1.width };
+  }
+
+  for (const mode of ['tok', 'bare']) {
+    const r1 = buildRight1Spans(tokensText, mode);
+    if (strippedHeW <= rowWidth - minGap - r1.width) {
+      const left1Spans = buildLine1Spans(stripped, effort, '');
+      return { left1Spans, left1W: strippedHeW, right1Spans: r1.spans, right1W: r1.width };
+    }
+  }
+
+  const bareR1 = buildRight1Spans(tokensText, 'bare');
+  const availBare = rowWidth - minGap - bareR1.width;
+  if (availBare >= 4 + effGapW) {
+    const shownHead = truncateDisplay(stripped, availBare - effGapW);
+    const left1Spans = buildLine1Spans(shownHead, effort, '');
+    return { left1Spans, left1W: displayWidth(shownHead) + effGapW, right1Spans: bareR1.spans, right1W: bareR1.width };
+  }
+
+  const shownHead = truncateDisplay(stripped, Math.max(4, rowWidth - effGapW));
+  const left1Spans = buildLine1Spans(shownHead, effort, '');
+  const left1W = left1Spans.reduce((sum, s) => sum + displayWidth(s.text), 0);
+  return { left1Spans, left1W, right1Spans: [], right1W: 0 };
+}
+
+function tpsColor(tpsVal) {
+  const num = Number(tpsVal);
+  if (!Number.isFinite(num)) return PALETTE.coral;
+  if (num >= 45) return PALETTE.teal;
+  if (num >= 15) return PALETTE.gold;
+  return PALETTE.coral;
+}
+
+function buildBarSpans(percent, width, phase) {
+  let filled = 0;
+  if (percent !== null && percent !== undefined) {
+    const clamped = Math.max(0, Math.min(100, Number(percent)));
+    filled = Math.round((clamped / 100) * width);
+    if (clamped > 0 && filled === 0) filled = 1;
+  }
+  filled = Math.max(0, Math.min(width, filled));
+
+  const denom = Math.max(1, width - 1);
+  const colorPhase = (phase * 0.24) % 1;
+  const pulse = 0.35 + 0.35 * Math.sin(phase * Math.PI * 1.4);
+  const spans = [];
+
+  for (let i = 0; i < filled; i += 1) {
+    const pos = i / denom;
+    const base = gradientRgb(PALETTE.barStops, pos * 0.85 - colorPhase);
+    const isTip = i === filled - 1 && filled < width;
+    if (isTip) {
+      spans.push({
+        text: '╸',
+        rgb: lerpRgb(base, PALETTE.barTip, pulse),
+        sheen: 0.85,
+        bold: true,
+      });
+    } else {
+      spans.push({ text: '━', rgb: base, sheen: 0.78 });
+    }
+  }
+  if (filled < width) {
+    spans.push({
+      text: '─'.repeat(width - filled),
+      rgb: PALETTE.barEmpty,
+      sheen: 0.34,
+    });
+  }
+  return spans;
+}
+
+function renderSheenAnsi(spans, row, blockWidth, phase, phaseOffset) {
+  const cycle = (((phase * 0.42 + phaseOffset) % 1.45) + 1.45) % 1.45;
+  const beamCenter = cycle - 0.22;
+  const halfWidth = 0.22;
+  const tint = gradientRgb(PALETTE.sheenTints, phase * 0.11 + row * 0.18);
+  const denom = Math.max(1, blockWidth);
+
+  const out = [];
+  let col = 0;
+  let lastKey = '';
+  let lastBold = false;
+
+  for (const span of spans) {
+    for (const ch of span.text) {
+      const w = charWidth(ch);
+      if (ch === ' ') {
+        out.push(' ');
+        col += w;
+        continue;
+      }
+
+      let rgb = span.rgb;
+      let isBold = Boolean(span.bold);
+
+      if (span.sheen > 0) {
+        const u = (col + row * 5.0) / denom;
+        const dist = Math.abs(u - beamCenter) / halfWidth;
+        if (dist < 1) {
+          const wave = Math.cos(dist * Math.PI * 0.5);
+          const intensity = wave * wave;
+          rgb = lerpRgb(span.rgb, tint, intensity * span.sheen);
+          if (intensity > 0.65 && span.sheen >= 0.55) {
+            isBold = true;
+          }
+        }
+      }
+
+      const rgbKey = `${rgb[0]};${rgb[1]};${rgb[2]}`;
+      if (rgbKey !== lastKey || isBold !== lastBold) {
+        if (isBold && !lastBold) {
+          out.push(`\x1b[1;38;2;${rgbKey}m`);
+        } else if (!isBold && lastBold) {
+          out.push(`\x1b[22;38;2;${rgbKey}m`);
+        } else {
+          out.push(`\x1b[38;2;${rgbKey}m`);
+        }
+        lastKey = rgbKey;
+        lastBold = isBold;
+      }
+      out.push(ch);
+      col += w;
+    }
+  }
+
+  if (lastKey || lastBold) out.push(RESET);
+  return out.join('');
+}
+
+function render(state, options = {}) {
+  const nowMs = options.nowMs ?? Date.now();
+  const phase = nowMs / 1000;
+
+  const rawCols = toNum(state?.terminal_width) ?? toNum(process.env.COLUMNS) ?? 100;
+  const cols = Math.min(1000, Math.max(20, Math.floor(rawCols)));
+  const indent = cols >= 36 ? '  ' : '';
+  const rowWidth = Math.max(18, cols - indent.length - 2);
+  const minGap = rowWidth < 36 ? 1 : 2;
+
+  const { label: modelLabel, provider: modelProvider, effort } = modelInfo(state?.model);
+  const convStats = options.convStats !== undefined ? options.convStats : readConvStats(state);
+
+  const ctx = state?.context_window ?? {};
+  const ctxLimit = toNum(ctx.context_window_size);
+  let ctxPct = toNum(ctx.used_percentage);
+  let ctxUsed = toNum(ctx.total_tokens) ?? toNum(ctx.used_tokens);
+  if (ctxUsed === null && ctxLimit && ctxPct !== null) {
+    ctxUsed = Math.round((ctxLimit * ctxPct) / 100);
+  }
+  if (ctxUsed === null && convStats?.lastContextUsed) {
+    ctxUsed = convStats.lastContextUsed;
+  }
+  if (ctxPct === null && ctxUsed !== null && ctxLimit) {
+    ctxPct = (ctxUsed / ctxLimit) * 100;
+  }
+
+  const cumTokens = convStats?.cumTokens > 0 ? convStats.cumTokens : ctxUsed;
+  const tokensText = fmtTokens(cumTokens);
+
+  const lastTpsText = fmtTps(convStats?.lastTps ?? null);
+  const avgTpsText = fmtTps(convStats?.avgTps ?? null);
+  const hasTps = lastTpsText !== null || avgTpsText !== null;
+
+  const maxText = ctxLimit ? fmtTokens(ctxLimit) : '--';
+  const pctText = ctxPct === null ? '--%' : `${Math.round(Math.max(0, Math.min(100, ctxPct)))}%`;
+  const pctRgb = ctxPct !== null && ctxPct >= 80 ? PALETTE.coral : PALETTE.orange;
+
+  const cachePct = convStats && convStats.calls > 0 && convStats.cachePct !== null
+    ? convStats.cachePct
+    : null;
+
+  const tpsGap = cols < 80 ? ' ' : '  ';
+  const shownLast = lastTpsText ?? avgTpsText ?? '--';
+  const shownAvg = avgTpsText ?? lastTpsText ?? '--';
+
+  const buildRight2 = (mode) => {
+    if (mode === 'none') return { spans: [], width: 0 };
+    if (hasTps) {
+      if (mode === 'no-avg') {
+        return {
+          spans: [
+            { text: shownLast, rgb: tpsColor(shownLast), sheen: 0.78, bold: true },
+            { text: ' tps', rgb: PALETTE.dim, sheen: 0.32 },
+          ],
+          width: displayWidth(`${shownLast} tps`),
+        };
+      }
+      return {
+        spans: [
+          { text: shownLast, rgb: tpsColor(shownLast), sheen: 0.78, bold: true },
+          { text: ` tps${tpsGap}avg `, rgb: PALETTE.dim, sheen: 0.32 },
+          { text: shownAvg, rgb: PALETTE.yellow, sheen: 0.72 },
+        ],
+        width: displayWidth(`${shownLast} tps${tpsGap}avg ${shownAvg}`),
+      };
+    }
+    return {
+      spans: [{ text: 'ready', rgb: PALETTE.dim, sheen: 0.55 }],
+      width: displayWidth('ready'),
+    };
+  };
+
+  const { left1Spans, left1W, right1Spans, right1W } = planLine1(
+    modelLabel,
+    effort,
+    modelProvider,
+    tokensText,
+    rowWidth,
+    minGap,
+  );
+
+  const hasCache = cachePct !== null;
+  const cacheW = hasCache ? displayWidth(` · cache ${cachePct}%`) : 0;
+  const maxW = displayWidth(maxText);
+  const pctW = displayWidth(pctText);
+  const minBarFull = cols < 80 ? 6 : MIN_BAR_WIDTH;
+
+  const stages = [
+    { showContext: true, showMax: true, showCache: hasCache, hasBar: true, minBar: minBarFull, right2Mode: 'full' },
+    { showContext: false, showMax: true, showCache: hasCache, hasBar: true, minBar: 5, right2Mode: 'full' },
+    { showContext: false, showMax: true, showCache: false, hasBar: true, minBar: 5, right2Mode: 'full' },
+    { showContext: false, showMax: false, showCache: false, hasBar: true, minBar: 4, right2Mode: 'full' },
+    { showContext: false, showMax: false, showCache: false, hasBar: true, minBar: 4, right2Mode: 'no-avg' },
+    { showContext: false, showMax: false, showCache: false, hasBar: false, minBar: 0, right2Mode: 'no-avg' },
+    { showContext: false, showMax: false, showCache: false, hasBar: false, minBar: 0, right2Mode: 'none' },
+  ];
+
+  const fixedWidthFor = (s) => {
+    let w = 0;
+    if (s.showMax) w += maxW + (s.showContext ? displayWidth(' Context') : 0);
+    if (s.hasBar) w += (w > 0 ? 1 : 0) + 1;
+    else if (w > 0) w += 1;
+    w += pctW;
+    if (s.showCache) w += cacheW;
+    return w;
+  };
+
+  let chosen = stages[stages.length - 1];
+  let right2 = buildRight2(chosen.right2Mode);
+  let ctxFixed = fixedWidthFor(chosen);
+  let maxBar = 0;
+
+  for (const stage of stages) {
+    const r2 = buildRight2(stage.right2Mode);
+    const availLeft2 = rowWidth - (r2.width > 0 ? minGap + r2.width : 0);
+    const fx = fixedWidthFor(stage);
+    const room = availLeft2 - fx;
+    if ((stage.hasBar && room >= stage.minBar) || (!stage.hasBar && room >= 0)) {
+      chosen = stage;
+      right2 = r2;
+      ctxFixed = fx;
+      maxBar = Math.max(0, room);
+      break;
+    }
+  }
+
+  let barWidth = 0;
+  if (chosen.hasBar) {
+    if (left1W - ctxFixed >= chosen.minBar && left1W - ctxFixed <= maxBar) {
+      barWidth = left1W - ctxFixed;
+    } else if (left1W - ctxFixed > maxBar) {
+      barWidth = maxBar;
+    } else {
+      barWidth = Math.max(chosen.minBar, Math.min(SHORT_MODEL_BAR, maxBar));
+    }
+  }
+
+  const left2Spans = [];
+  if (chosen.showMax) {
+    left2Spans.push({ text: maxText, rgb: PALETTE.teal, sheen: 0.74, bold: true });
+    if (chosen.showContext) {
+      left2Spans.push({ text: ' Context', rgb: PALETTE.dim, sheen: 0.32 });
+    }
+    left2Spans.push({ text: ' ', rgb: PALETTE.dim, sheen: 0 });
+  }
+  if (chosen.hasBar && barWidth > 0) {
+    left2Spans.push(...buildBarSpans(ctxPct, barWidth, phase));
+    left2Spans.push({ text: ' ', rgb: PALETTE.dim, sheen: 0 });
+  }
+  left2Spans.push({ text: pctText, rgb: pctRgb, sheen: 0.74, bold: true });
+  if (chosen.showCache && cachePct !== null) {
+    left2Spans.push(
+      { text: ' · ', rgb: PALETTE.rule, sheen: 0.3 },
+      { text: 'cache ', rgb: PALETTE.dim, sheen: 0.32 },
+      {
+        text: `${cachePct}%`,
+        rgb: cachePct >= 50 ? PALETTE.green : PALETTE.modelSub,
+        sheen: 0.74,
+      },
+    );
+  }
+
+  const left2W = ctxFixed + barWidth;
+  const leftSheenW = Math.max(left1W, left2W);
+  const rightMaxW = Math.max(right1W, right2.width);
+
+  const line1 = right1Spans.length > 0
+    ? indent +
+      renderSheenAnsi(left1Spans, 0, leftSheenW, phase, 0) +
+      ' '.repeat(Math.max(minGap, rowWidth - left1W - right1W)) +
+      renderSheenAnsi(right1Spans, 0, rightMaxW, phase, 0.38)
+    : indent + renderSheenAnsi(left1Spans, 0, leftSheenW, phase, 0);
+
+  const line2 = right2.spans.length > 0
+    ? indent +
+      renderSheenAnsi(left2Spans, 1, leftSheenW, phase, 0) +
+      ' '.repeat(Math.max(minGap, rowWidth - left2W - right2.width)) +
+      renderSheenAnsi(right2.spans, 1, rightMaxW, phase, 0.38)
+    : indent + renderSheenAnsi(left2Spans, 1, leftSheenW, phase, 0);
+
+  return `${line1}\n${line2}`;
+}
+
+if (require.main === module) {
+  try {
+    const raw = fs.readFileSync(0, 'utf8').trim();
+    const state = raw ? JSON.parse(raw) : {};
+    process.stdout.write(render(state));
+  } catch {
+    process.stdout.write('');
+  }
+}
+
+module.exports = {
+  render,
+  readConvStats,
+  parseDbStats,
+  fmtTokens,
+  fmtTps,
+  modelInfo,
+};

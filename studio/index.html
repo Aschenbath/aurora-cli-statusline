@@ -1,0 +1,811 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>走近科学 · 终端贴纸工坊</title>
+  <style>
+    @font-face {
+      font-family: "ScienceLabBar";
+      src: url("../font/ScienceLabBar.ttf") format("truetype");
+      font-weight: normal;
+      font-style: normal;
+      font-display: block;
+    }
+
+    :root {
+      --bg: #0c0e14;
+      --card: #141824;
+      --card-hover: #1a2030;
+      --border: #262c3f;
+      --accent: #94e2d5;
+      --accent2: #e0a8f8;
+      --text: #e4eafc;
+      --muted: #8b93ad;
+      --term-size: 15.5px;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif;
+      padding: 16px 16px 40px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .wrap {
+      width: 100%;
+      max-width: 1020px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* Sticky live terminal stage */
+    .stage-sticky {
+      position: sticky;
+      top: 10px;
+      z-index: 20;
+      background: rgba(12, 14, 20, 0.92);
+      backdrop-filter: blur(12px);
+      border: 1px solid #2b3248;
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 20px 52px rgba(0, 0, 0, 0.6);
+    }
+
+    .wt-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 14px;
+      background: #181c27;
+      border-bottom: 1px solid #252b3d;
+      font-size: 12px;
+      color: #9ba4be;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .preset-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .preset-btn {
+      background: #222738;
+      color: #cfd7ee;
+      border: 1px solid #323a52;
+      border-radius: 6px;
+      padding: 3px 9px;
+      font-size: 11.5px;
+      cursor: pointer;
+    }
+    .preset-btn:hover { border-color: var(--accent); color: #fff; }
+
+    .wt-body {
+      position: relative;
+      padding: 18px 20px 16px;
+      background: #10121a;
+      overflow: hidden;
+    }
+    .wt-bg {
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(circle at 22% 18%, rgba(148, 226, 213, 0.08), transparent 46%),
+        radial-gradient(circle at 82% 80%, rgba(224, 168, 248, 0.08), transparent 48%),
+        url("./bg.jpg") center / cover no-repeat;
+      opacity: 0.45;
+      pointer-events: none;
+    }
+
+    .wt-term {
+      position: relative;
+      z-index: 1;
+      font-family: "Consolas", "ScienceLabBar", "Microsoft YaHei UI", monospace;
+      font-size: var(--term-size);
+      line-height: 1.5;
+      white-space: pre;
+      font-variant-ligatures: none;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .sci {
+      font-family: "ScienceLabBar", "Consolas", monospace;
+      letter-spacing: 0;
+    }
+
+    .prompt-line {
+      border-top: 1px solid rgba(226, 232, 250, 0.55);
+      margin-bottom: 6px;
+      position: relative;
+    }
+    .session-pill {
+      position: absolute;
+      right: 14px;
+      top: -11px;
+      background: rgba(16, 18, 26, 0.78);
+      padding: 0 8px;
+      color: #d7deef;
+      font-size: 12.5px;
+    }
+
+    .status-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      width: 100%;
+    }
+    .sl, .sr {
+      display: inline-flex;
+      align-items: center;
+      white-space: pre;
+    }
+
+    .knobs {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px 18px;
+      padding: 10px 16px;
+      background: #151924;
+      border-top: 1px solid #242a3b;
+      font-size: 12.5px;
+      color: #c4cde6;
+    }
+    .knob {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .knob input[type="range"] {
+      width: 108px;
+      accent-color: var(--accent);
+    }
+    .knob b { color: var(--accent); min-width: 38px; font-weight: 600; }
+
+    /* Sticker trays */
+    .tray {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .tray-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .tray-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: #edf2ff;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .tray-tag {
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 99px;
+      background: #21283b;
+      color: var(--accent);
+      font-weight: 500;
+    }
+    .tray-sub {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .grid-bars {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(295px, 1fr));
+      gap: 10px;
+    }
+    .grid-icons {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+      gap: 10px;
+    }
+
+    .sticker {
+      background: #10131d;
+      border: 1px solid #252b3e;
+      border-radius: 10px;
+      padding: 11px 12px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      transition: transform 0.12s ease, border-color 0.14s ease, background 0.14s ease;
+      position: relative;
+      text-align: left;
+      color: inherit;
+    }
+    .sticker:hover {
+      background: var(--card-hover);
+      border-color: #485579;
+      transform: translateY(-1px);
+    }
+    .sticker.selected {
+      background: #17242c;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px rgba(148, 226, 213, 0.35);
+    }
+    .sticker.selected::after {
+      content: "已贴上";
+      position: absolute;
+      top: 8px;
+      right: 9px;
+      font-size: 10.5px;
+      padding: 1px 6px;
+      border-radius: 99px;
+      background: rgba(148, 226, 213, 0.18);
+      color: #aaf2e6;
+      border: 1px solid rgba(148, 226, 213, 0.45);
+    }
+
+    .sticker-preview {
+      font-family: "Consolas", "ScienceLabBar", monospace;
+      font-size: 20px;
+      line-height: 1.3;
+      white-space: pre;
+      padding: 6px 8px;
+      border-radius: 7px;
+      background: rgba(8, 10, 16, 0.78);
+      min-height: 38px;
+      display: flex;
+      align-items: center;
+      overflow: hidden;
+    }
+    .sticker-preview.icon-big {
+      font-size: 24px;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .sticker-name {
+      font-size: 13px;
+      font-weight: 600;
+      color: #e6ecfc;
+    }
+    .sticker-desc {
+      font-size: 11.5px;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+
+    .toggles {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .toggle-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 13px;
+      border-radius: 9px;
+      background: #10131d;
+      border: 1px solid #262d41;
+      cursor: pointer;
+      font-size: 12.5px;
+      color: #d6def5;
+      user-select: none;
+    }
+    .toggle-chip.on {
+      background: #1b2733;
+      border-color: var(--accent2);
+      color: #f3e4ff;
+    }
+
+    .combo-bar {
+      background: linear-gradient(135deg, #161c2b, #191d2b);
+      border: 1px solid #323c58;
+      border-radius: 12px;
+      padding: 13px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .combo-text {
+      font-size: 13px;
+      color: #dbe3fa;
+      line-height: 1.5;
+    }
+    .combo-text b { color: var(--accent); }
+    .copy-btn {
+      background: #233c3d;
+      color: #dffcf6;
+      border: 1px solid var(--accent);
+      border-radius: 8px;
+      padding: 7px 14px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .copy-btn:hover { background: #2c4e50; }
+
+    .eff-pill {
+      display: inline-flex;
+      align-items: center;
+      line-height: 1;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <!-- Live Terminal Stage -->
+    <div class="stage-sticky">
+      <div class="wt-top">
+        <span>Windows Terminal 实机效果（Consolas + ScienceLabBar 真实矢量字体 · 10fps）</span>
+        <div class="preset-bar">
+          <button class="preset-btn" data-preset="fresh">满血开局 0%</button>
+          <button class="preset-btn" data-preset="coding">日常编码 42%</button>
+          <button class="preset-btn" data-preset="turbo">爆速飙车 110 tps</button>
+          <button class="preset-btn" data-preset="critical">残血告急 88%</button>
+          <button class="preset-btn" data-preset="idle">待命 0 tps</button>
+        </div>
+      </div>
+
+      <div class="wt-body">
+        <div class="wt-bg"></div>
+        <div class="wt-term">
+          <div class="prompt-line"><span class="session-pill">aurora-lab</span></div>
+          <div class="status-row" id="liveRow1"></div>
+          <div class="status-row" id="liveRow2"></div>
+          <div id="liveRow3" style="margin-top:3px;color:#f38ba8;"></div>
+        </div>
+      </div>
+
+      <div class="knobs">
+        <label class="knob">已用上下文 <input type="range" id="pctSlider" min="0" max="100" value="36" /><b id="pctLabel">36%</b></label>
+        <label class="knob">实时 TPS <input type="range" id="tpsSlider" min="0" max="120" value="38" /><b id="tpsLabel">38</b></label>
+        <label class="knob">子代理数 <input type="range" id="agentSlider" min="0" max="4" value="3" /><b id="agentLabel">3</b></label>
+        <label class="knob">字号 <input type="range" id="sizeSlider" min="14" max="22" step="0.5" value="15.5" /><b id="sizeLabel">15.5px</b></label>
+      </div>
+    </div>
+
+    <!-- Tray 1: Progress Bar Stickers -->
+    <div class="tray">
+      <div class="tray-head">
+        <div class="tray-title">一、主进度条贴纸（满血消耗型）<span class="tray-tag">6 选 1</span></div>
+        <div class="tray-sub">0% 已用时整条满血点亮，越用越消耗，右边退成暗影轨道</div>
+      </div>
+      <div class="grid-bars" id="barGrid"></div>
+    </div>
+
+    <!-- Tray 2: Scientific Emblem Stickers (Model / Agent Badge) -->
+    <div class="tray">
+      <div class="tray-head">
+        <div class="tray-title">二、科学徽章贴纸（模型名旁 / 子代理运转灯）<span class="tray-tag">7 选 1</span></div>
+        <div class="tray-sub">有任务或子代理运转时加速公转，真正把物理/化学实验室搬进状态栏</div>
+      </div>
+      <div class="grid-icons" id="badgeGrid"></div>
+    </div>
+
+    <!-- Tray 3: Live TPS Instrument Stickers -->
+    <div class="tray">
+      <div class="tray-head">
+        <div class="tray-title">三、TPS 速率仪贴纸（紧贴 tps 左侧，与实时吐字速率联动）<span class="tray-tag">5 选 1</span></div>
+        <div class="tray-sub">拖动上方「实时 TPS」滑块感受心率 / 频谱 / 转速随吐字飙升</div>
+      </div>
+      <div class="grid-icons" id="tpsGrid"></div>
+    </div>
+
+    <!-- Tray 4: Polish Modifiers -->
+    <div class="tray">
+      <div class="tray-head">
+        <div class="tray-title">四、氛围微修饰（可自由叠加）<span class="tray-tag">多选</span></div>
+        <div class="tray-sub">小而克制的质感细节</div>
+      </div>
+      <div class="toggles" id="modToggles"></div>
+    </div>
+
+    <!-- Selected Combo Summary -->
+    <div class="combo-bar">
+      <div class="combo-text" id="comboSummary"></div>
+      <button class="copy-btn" id="copyBtn">复制当前搭配</button>
+    </div>
+  </div>
+
+  <script>
+    const PAL = {
+      aurora: [[148,226,213], [137,180,250], [224,168,248], [243,139,168]],
+      danger: [[243,139,168], [250,179,135], [243,139,168], [220,90,126]],
+      ecg:    [[148,226,213], [166,227,161], [148,226,213], [137,180,250]],
+      dim:    [76, 82, 106],
+      tip:    [255, 244, 252],
+    };
+
+    const BARS = [
+      { id: "dna",      name: "DNA 双螺旋",       desc: "3 碱基对立体旋转，消耗后退成暗影空壳双链（已装同款）" },
+      { id: "ecg",      name: "心电监护仪 ECG",    desc: "真实 P-QRS-T 窦性心律流动，上下文快耗尽时拉直成虚线" },
+      { id: "quantum",  name: "量子干涉波包",      desc: "薛定谔包络驻波高频振荡，消耗部分坍缩成量子本征基线" },
+      { id: "solenoid", name: "粒子对撞电磁线圈",  desc: "斜绕螺线管包裹高能粒子束飞驰，消耗段断电变暗灰线圈" },
+      { id: "vernier",  name: "实验室游标刻度尺",  desc: "精密三级动储刻度 + 菱形游标指针，极搭黑白胶片背景" },
+      { id: "pcb",      name: "PCB 示波电路板",    desc: "45° 印刷电路走线 + 焊盘过孔光脉冲，消耗段暗铜断路" },
+    ];
+
+    const BADGES = [
+      { id: "none",    name: "不加徽章",       desc: "保持最简洁的文字头部" },
+      { id: "atom",    name: "卢瑟福原子核",    desc: "3 条交叉椭圆轨道 + 3 颗电子公转（2 格无缝）" },
+      { id: "planet",  name: "黑洞吸积盘",      desc: "星际穿越 Gargantua 吸积环 + 光斑公转（2 格无缝）" },
+      { id: "cradle",  name: "牛顿摆",          desc: "4 颗钢球动量守恒交替碰撞摆动（2 格无缝）" },
+      { id: "radar",   name: "实验室圆盘雷达",  desc: "双同心距环 + 旋转扫描线 + 目标回波（2 格无缝）" },
+      { id: "benzene", name: "苯环共轭 π 键",   desc: "有机化学六元苯环，共轭双键持续共振（1 格）" },
+      { id: "isotope", name: "同位素核能三叶",  desc: "经典核能三叶标志，后台有代理时高速自转（1 格）" },
+    ];
+
+    const TPS_METERS = [
+      { id: "none",   name: "纯数字 TPS",      desc: "不加额外图形，仅保留 38 tps avg 25" },
+      { id: "ecg",    name: "迷你心电示波器",   desc: "4 格动态心电，TPS 越高心率越狂飙，0 时拉平" },
+      { id: "fft",    name: "8 通道科研频谱",   desc: "4 格双列细柱 + 峰值浮标，随吐字速率起伏" },
+      { id: "gyro",   name: "离心机转子",       desc: "1 格高速旋转涡轮，TPS 越高转得越快" },
+      { id: "cradle", name: "动量摆节拍器",     desc: "2 格牛顿摆，吐字越快摆动越急促" },
+    ];
+
+    const MODS = [
+      { id: "lowRed",  label: "残血告警呼吸（≥80% 已用时剩余条变暖红脉冲）" },
+      { id: "effPill", label: "思考强度矢量圆角胶囊（xhigh 两侧无缝半圆帽）" },
+      { id: "badgeRight", label: "徽章放到子代理状态旁（默认放模型名前）" },
+    ];
+
+    const state = {
+      bar: "dna",
+      badge: "atom",
+      tpsMeter: "ecg",
+      mods: { lowRed: true, effPill: false, badgeRight: false },
+      pct: 36,
+      tps: 38,
+      agents: 3,
+      phase: 0,
+      tpsPhase: 0,
+      badgePhase: 0,
+    };
+
+    function lerp(a, b, t) {
+      const k = Math.max(0, Math.min(1, t));
+      return [
+        Math.round(a[0] + (b[0] - a[0]) * k),
+        Math.round(a[1] + (b[1] - a[1]) * k),
+        Math.round(a[2] + (b[2] - a[2]) * k),
+      ];
+    }
+
+    function grad(stops, pos) {
+      const n = stops.length;
+      const w = ((pos % 1) + 1) % 1;
+      const s = w * n;
+      const i = Math.floor(s) % n;
+      const j = (i + 1) % n;
+      return lerp(stops[i], stops[j], s - Math.floor(s));
+    }
+
+    function rgb(c) { return `rgb(${c[0]},${c[1]},${c[2]})`; }
+
+    function renderBarHtml(kind, width, usedPct, phaseVal, lowRed) {
+      const rem = 100 - Math.max(0, Math.min(100, usedPct));
+      let filled = Math.round((rem / 100) * width);
+      if (rem > 0 && filled === 0) filled = 1;
+      if (rem < 100 && filled === width && width > 1) filled = width - 1;
+
+      const isCritical = lowRed && usedPct >= 80;
+      const stops = isCritical ? PAL.danger : (kind === "ecg" ? PAL.ecg : PAL.aurora);
+      const step = ((Math.floor(phaseVal) % 16) + 16) % 16;
+      const pulse = 0.35 + 0.35 * Math.sin(phaseVal * 0.55);
+      const dangerBreath = isCritical ? (0.72 + 0.28 * Math.sin(phaseVal * 0.7)) : 1.0;
+
+      let html = '<span class="sci">';
+      for (let i = 0; i < width; i++) {
+        const t = width <= 1 ? 0 : i / (width - 1);
+        const lit = i < filled;
+        const isTip = i === filled - 1 && filled < width;
+        let cp = 0x2500;
+
+        if (kind === "dna") {
+          const idx = (((i * 4 - step) % 16) + 16) % 16;
+          cp = (lit ? 0xE900 : 0xE920) + idx;
+        } else if (kind === "ecg") {
+          const idx = (((i * 4 + step) % 16) + 16) % 16;
+          cp = lit ? (0xE940 + idx) : 0xE950;
+        } else if (kind === "quantum") {
+          const idx = (((i * 4 - step) % 16) + 16) % 16;
+          cp = lit ? (0xE960 + idx) : 0xE970;
+        } else if (kind === "solenoid") {
+          const idx = (((-step) % 16) + 16) % 16;
+          cp = (lit ? 0xE980 : 0xE990) + idx;
+        } else if (kind === "vernier") {
+          if (isTip) cp = 0xE9A2;
+          else if (lit) cp = (i % 4 === 0) ? 0xE9A1 : 0xE9A0;
+          else cp = 0xE9A3;
+        } else if (kind === "pcb") {
+          const idx = (((i - Math.floor(step / 4)) % 4) + 4) % 4;
+          cp = (lit ? 0xE9A8 : 0xE9AC) + idx;
+        }
+
+        if (lit) {
+          let c = grad(stops, t * 0.85 - phaseVal * 0.025);
+          if (kind === "pcb") {
+            const wave = Math.pow(0.5 + 0.5 * Math.sin(i * 0.65 - phaseVal * 0.6), 5);
+            c = lerp(c, PAL.tip, wave * 0.55);
+          }
+          if (isCritical) {
+            c = [Math.round(c[0] * dangerBreath), Math.round(c[1] * dangerBreath), Math.round(c[2] * dangerBreath)];
+          }
+          if (isTip) {
+            c = lerp(c, PAL.tip, kind === "vernier" ? 0.75 : pulse);
+          }
+          html += `<span style="color:${rgb(c)}">${String.fromCodePoint(cp)}</span>`;
+        } else {
+          html += `<span style="color:${rgb(PAL.dim)}">${String.fromCodePoint(cp)}</span>`;
+        }
+      }
+      html += "</span>";
+      return html;
+    }
+
+    function renderBadgeHtml(id, phaseVal, colorHex) {
+      if (id === "none") return "";
+      const f16 = ((Math.floor(phaseVal) % 16) + 16) % 16;
+      const f8 = ((Math.floor(phaseVal * 0.6) % 8) + 8) % 8;
+      let str = "";
+      if (id === "atom") str = String.fromCodePoint(0xE9B0 + f16, 0xE9C0 + f16);
+      else if (id === "planet") str = String.fromCodePoint(0xE9D0 + f16, 0xE9E0 + f16);
+      else if (id === "cradle") str = String.fromCodePoint(0xEA50 + f16, 0xEA60 + f16);
+      else if (id === "radar") str = String.fromCodePoint(0xEA20 + f16, 0xEA30 + f16);
+      else if (id === "benzene") str = String.fromCodePoint(0xE9F0 + f8);
+      else if (id === "isotope") str = String.fromCodePoint(0xEA70 + f16);
+      return `<span class="sci" style="color:${colorHex}">${str}</span>`;
+    }
+
+    function renderTpsMeterHtml(id, tpsVal, tpsPhaseVal) {
+      if (id === "none") return "";
+      const col = tpsVal >= 45 ? "#94e2d5" : (tpsVal >= 15 ? "#f9d295" : (tpsVal > 0 ? "#f38ba8" : "#646b87"));
+      const f16 = ((Math.floor(tpsPhaseVal) % 16) + 16) % 16;
+      if (id === "ecg") {
+        if (tpsVal <= 0) {
+          return `<span class="sci" style="color:#5c637e">${String.fromCodePoint(0xE950).repeat(4)}</span> `;
+        }
+        let s = "";
+        for (let i = 0; i < 4; i++) {
+          const idx = (((i * 4 + f16) % 16) + 16) % 16;
+          s += String.fromCodePoint(0xE940 + idx);
+        }
+        return `<span class="sci" style="color:${col}">${s}</span> `;
+      }
+      if (id === "fft") {
+        let s = "";
+        const norm = Math.min(1, tpsVal / 90);
+        for (let i = 0; i < 4; i++) {
+          const osc = tpsVal <= 0 ? 0 : (0.5 + 0.5 * Math.sin(tpsPhaseVal * 0.75 + i * 1.45));
+          const lvl = tpsVal <= 0 ? 0 : Math.min(15, Math.max(1, Math.round((0.18 + 0.82 * norm * osc) * 15)));
+          s += String.fromCodePoint(0xEA10 + lvl);
+        }
+        return `<span class="sci" style="color:${col}">${s}</span> `;
+      }
+      if (id === "gyro") {
+        return `<span class="sci" style="color:${col}">${String.fromCodePoint(0xEA00 + f16)}</span> `;
+      }
+      if (id === "cradle") {
+        const f = tpsVal <= 0 ? 0 : f16;
+        return `<span class="sci" style="color:${col}">${String.fromCodePoint(0xEA50 + f, 0xEA60 + f)}</span> `;
+      }
+      return "";
+    }
+
+    function buildGrids() {
+      const barGrid = document.getElementById("barGrid");
+      barGrid.innerHTML = BARS.map((b) => `
+        <button class="sticker ${state.bar === b.id ? "selected" : ""}" data-bar="${b.id}">
+          <div class="sticker-preview" id="prev-bar-${b.id}"></div>
+          <div class="sticker-name">${b.name}</div>
+          <div class="sticker-desc">${b.desc}</div>
+        </button>
+      `).join("");
+
+      const badgeGrid = document.getElementById("badgeGrid");
+      badgeGrid.innerHTML = BADGES.map((b) => `
+        <button class="sticker ${state.badge === b.id ? "selected" : ""}" data-badge="${b.id}">
+          <div class="sticker-preview icon-big" id="prev-badge-${b.id}">${b.id === "none" ? '<span style="font-size:14px;color:#6c7390;">— 无 —</span>' : ""}</div>
+          <div class="sticker-name">${b.name}</div>
+          <div class="sticker-desc">${b.desc}</div>
+        </button>
+      `).join("");
+
+      const tpsGrid = document.getElementById("tpsGrid");
+      tpsGrid.innerHTML = TPS_METERS.map((m) => `
+        <button class="sticker ${state.tpsMeter === m.id ? "selected" : ""}" data-tps="${m.id}">
+          <div class="sticker-preview icon-big" id="prev-tps-${m.id}">${m.id === "none" ? '<span style="font-size:14px;color:#6c7390;">38 tps</span>' : ""}</div>
+          <div class="sticker-name">${m.name}</div>
+          <div class="sticker-desc">${m.desc}</div>
+        </button>
+      `).join("");
+
+      const modBox = document.getElementById("modToggles");
+      modBox.innerHTML = MODS.map((m) => `
+        <div class="toggle-chip ${state.mods[m.id] ? "on" : ""}" data-mod="${m.id}">
+          <span>${state.mods[m.id] ? "☑" : "☐"}</span>
+          <span>${m.label}</span>
+        </div>
+      `).join("");
+    }
+
+    function updateSummary() {
+      const bName = BARS.find((x) => x.id === state.bar).name;
+      const gName = BADGES.find((x) => x.id === state.badge).name;
+      const tName = TPS_METERS.find((x) => x.id === state.tpsMeter).name;
+      const extras = MODS.filter((m) => state.mods[m.id]).map((m) => m.label.split("（")[0]);
+      const extraTxt = extras.length ? extras.join(" + ") : "无";
+      document.getElementById("comboSummary").innerHTML =
+        `当前搭配：主进度条 <b>${bName}</b> · 科学徽章 <b>${gName}</b> · TPS 仪 <b>${tName}</b> · 修饰 <b>${extraTxt}</b>`;
+    }
+
+    function renderAll() {
+      const badgeColor = state.agents > 0 ? "#94e2d5" : "#8b93ad";
+      const badgeHtml = state.badge !== "none" ? renderBadgeHtml(state.badge, state.badgePhase, badgeColor) : "";
+
+      const effHtml = state.mods.effPill
+        ? `<span class="eff-pill"><span class="sci" style="color:#3b273c">${String.fromCodePoint(0xEA40)}</span><b style="background:#3b273c;color:#f8b2e0;padding:0 3px;">xhigh</b><span class="sci" style="color:#3b273c">${String.fromCodePoint(0xEA41)}</span></span>`
+        : `<b style="color:#f8b2e0">xhigh</b>`;
+
+      const leftBadge = (!state.mods.badgeRight && badgeHtml) ? `${badgeHtml} ` : "";
+      const rightAgentBadge = (state.mods.badgeRight && badgeHtml && state.agents > 0) ? `${badgeHtml} ` : "";
+
+      document.getElementById("liveRow1").innerHTML =
+        `<span class="sl">${leftBadge}<b style="color:#e4eafc">gemini-4-neon</b><span style="color:#98a0bc">-cc-format </span>${effHtml}<span style="color:#545a72"> • </span><span style="color:#acb4d0">Google</span></span>` +
+        `<span class="sr"><b style="color:#89b4fa">51.40M</b><span style="color:#888fa8"> tokens</span></span>`;
+
+      const pctCol = state.pct >= 80 ? "#f38ba8" : "#fab387";
+      const tpsCol = state.tps >= 45 ? "#94e2d5" : (state.tps >= 15 ? "#f9d295" : "#f38ba8");
+      const tpsPart = state.tps > 0
+        ? `${renderTpsMeterHtml(state.tpsMeter, state.tps, state.tpsPhase)}<b style="color:${tpsCol}">${state.tps}</b><span style="color:#888fa8"> tps  avg </span><span style="color:#f9e2af">25</span>`
+        : `${renderTpsMeterHtml(state.tpsMeter, 0, state.tpsPhase)}<span style="color:#888fa8">ready</span>`;
+
+      document.getElementById("liveRow2").innerHTML =
+        `<span class="sl"><b style="color:#94e2d5">1M</b><span style="color:#888fa8"> Context </span>${renderBarHtml(state.bar, 20, state.pct, state.phase, state.mods.lowRed)}<b style="color:${pctCol}"> ${state.pct}%</b><span style="color:#545a72"> · </span><span style="color:#888fa8">cache </span><span style="color:#a6e3a1">63%</span></span>` +
+        `<span class="sr">${tpsPart}</span>`;
+
+      const agentTxt = state.agents > 0
+        ? ` · ${rightAgentBadge}← ${state.agents} agents · ↓ to manage`
+        : "";
+      document.getElementById("liveRow3").innerHTML =
+        `▸▸ bypass permissions on <span style="color:#888fa8">(shift+tab to cycle)${agentTxt}</span>`;
+
+      // Animate every sticker card live!
+      for (const b of BARS) {
+        const el = document.getElementById(`prev-bar-${b.id}`);
+        if (el) el.innerHTML = renderBarHtml(b.id, 13, state.pct, state.phase, state.mods.lowRed);
+      }
+
+      const badgeCols = {
+        atom: "#94e2d5",
+        planet: "#f8b2e0",
+        cradle: "#f9e2af",
+        radar: "#a6e3a1",
+        benzene: "#fab387",
+        isotope: "#f38ba8",
+      };
+      for (const b of BADGES) {
+        if (b.id === "none") continue;
+        const el = document.getElementById(`prev-badge-${b.id}`);
+        if (el) el.innerHTML = renderBadgeHtml(b.id, state.badgePhase, badgeCols[b.id]);
+      }
+
+      for (const m of TPS_METERS) {
+        if (m.id === "none") continue;
+        const el = document.getElementById(`prev-tps-${m.id}`);
+        if (el) el.innerHTML = renderTpsMeterHtml(m.id, Math.max(24, state.tps), state.tpsPhase);
+      }
+    }
+
+    // Event wiring
+    document.getElementById("barGrid").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-bar]");
+      if (!btn) return;
+      state.bar = btn.dataset.bar;
+      buildGrids(); updateSummary(); renderAll();
+    });
+
+    document.getElementById("badgeGrid").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-badge]");
+      if (!btn) return;
+      state.badge = btn.dataset.badge;
+      buildGrids(); updateSummary(); renderAll();
+    });
+
+    document.getElementById("tpsGrid").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-tps]");
+      if (!btn) return;
+      state.tpsMeter = btn.dataset.tps;
+      buildGrids(); updateSummary(); renderAll();
+    });
+
+    document.getElementById("modToggles").addEventListener("click", (e) => {
+      const chip = e.target.closest("[data-mod]");
+      if (!chip) return;
+      const k = chip.dataset.mod;
+      state.mods[k] = !state.mods[k];
+      buildGrids(); updateSummary(); renderAll();
+    });
+
+    document.getElementById("pctSlider").addEventListener("input", (e) => {
+      state.pct = Number(e.target.value);
+      document.getElementById("pctLabel").textContent = `${state.pct}%`;
+      renderAll();
+    });
+
+    document.getElementById("tpsSlider").addEventListener("input", (e) => {
+      state.tps = Number(e.target.value);
+      document.getElementById("tpsLabel").textContent = `${state.tps}`;
+      renderAll();
+    });
+
+    document.getElementById("agentSlider").addEventListener("input", (e) => {
+      state.agents = Number(e.target.value);
+      document.getElementById("agentLabel").textContent = `${state.agents}`;
+      renderAll();
+    });
+
+    document.getElementById("sizeSlider").addEventListener("input", (e) => {
+      const sz = Number(e.target.value);
+      document.documentElement.style.setProperty("--term-size", `${sz}px`);
+      document.getElementById("sizeLabel").textContent = `${sz}px`;
+    });
+
+    document.querySelectorAll("[data-preset]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const p = btn.dataset.preset;
+        if (p === "fresh")    { state.pct = 0;  state.tps = 0;   state.agents = 0; }
+        if (p === "coding")   { state.pct = 42; state.tps = 36;  state.agents = 2; }
+        if (p === "turbo")    { state.pct = 54; state.tps = 110; state.agents = 3; }
+        if (p === "critical") { state.pct = 88; state.tps = 18;  state.agents = 1; }
+        if (p === "idle")     { state.pct = 25; state.tps = 0;   state.agents = 0; }
+        document.getElementById("pctSlider").value = state.pct;
+        document.getElementById("pctLabel").textContent = `${state.pct}%`;
+        document.getElementById("tpsSlider").value = state.tps;
+        document.getElementById("tpsLabel").textContent = `${state.tps}`;
+        document.getElementById("agentSlider").value = state.agents;
+        document.getElementById("agentLabel").textContent = `${state.agents}`;
+        renderAll();
+      });
+    });
+
+    document.getElementById("copyBtn").addEventListener("click", () => {
+      const txt = document.getElementById("comboSummary").textContent;
+      navigator.clipboard?.writeText(txt).catch(() => {});
+      const btn = document.getElementById("copyBtn");
+      btn.textContent = "已复制，直接发我就行";
+      setTimeout(() => { btn.textContent = "复制当前搭配"; }, 1800);
+    });
+
+    buildGrids();
+    updateSummary();
+    renderAll();
+
+    setInterval(() => {
+      state.phase += 0.52;
+      const tpsBoost = state.tps <= 0 ? 0.15 : (0.35 + (state.tps / 120) * 1.45);
+      state.tpsPhase += tpsBoost;
+      const badgeBoost = state.agents > 0 || state.tps > 0 ? 0.72 : 0.25;
+      state.badgePhase += badgeBoost;
+      renderAll();
+    }, 100);
+  </script>
+</body>
+</html>

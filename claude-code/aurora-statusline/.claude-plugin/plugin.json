@@ -1,0 +1,9 @@
+{
+  "name": "aurora-statusline",
+  "version": "0.2.0",
+  "license": "MIT",
+  "description": "In-process 10fps aurora shimmer status line with real-time turn.step streaming TPS",
+  "author": {
+    "name": "Aschenbath"
+  }
+}

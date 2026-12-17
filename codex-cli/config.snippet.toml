@@ -1,0 +1,11 @@
+# 合并到 ~/.codex/config.toml 中对应段落（请把路径替换为本机真实路径）
+
+[tui]
+status_line_provider = { server = "aurora", tool = "statusline" }
+status_line = ["model", "reasoning", "provider"]
+status_line_use_colors = true
+terminal_title = ["spinner", "project", "thread"]
+
+[mcp_servers.aurora]
+command = 'python.exe'
+args = ['-I', '-B', '-u', 'C:\Users\<USER>\.codex\aurora-statusline.py']

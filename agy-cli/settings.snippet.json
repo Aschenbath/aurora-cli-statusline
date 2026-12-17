@@ -1,0 +1,12 @@
+{
+  "statusLine": {
+    "type": "command",
+    "command": "node C:\\Users\\<USER>\\.gemini\\antigravity-cli\\statusline.cjs",
+    "enabled": true
+  },
+  "title": {
+    "type": "command",
+    "command": "node C:\\Users\\<USER>\\.gemini\\antigravity-cli\\title.cjs",
+    "enabled": true
+  }
+}
