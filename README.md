@@ -91,8 +91,8 @@ cd aurora-cli-statusline
 | CLI | 状态栏入口 | 会话标题位置 | 说明 |
 | --- | --- | --- | --- |
 | **Claude Code** | `claude-code/statusline.py` + `aurora-statusline` 插件 | 原生输入栏右上角 | 10fps 矢量动画、`/bar` 热切、3s 滑动窗口 TPS、`$.agent.list()` 实时汇总 |
-| **Codex CLI** | `codex-cli/statusline.py`（MCP `aurora`） | `[tui] terminal_title` | 与 CC 统一配色与字段顺序，右侧指标保留 2 列舒适边距 |
-| **Antigravity CLI (`agy`)** | `agy-cli/statusline.cjs` | `agy-cli/title.cjs` | 支持窄屏渐进退化，终端标题实时显示运行态图标 + 项目 + 会话名 |
+| **Codex CLI** | `codex-cli/statusline.py`（MCP `aurora`） | `[tui] terminal_title` | 同款科学矢量进度条 / 旋转徽章 / TPS 示波仪，自动读取 `/bar` 保存的 `prefs.json` 同步皮肤，右侧保留 2 列边距 |
+| **Antigravity CLI (`agy`)** | `agy-cli/statusline.cjs` | `agy-cli/title.cjs` | 同款科学矢量进度条 / 旋转徽章 / TPS 示波仪，自动读取 `prefs.json` 同步皮肤，支持窄屏渐进退化与终端标题 |
 
 ---
 
