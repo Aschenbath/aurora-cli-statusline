@@ -65,12 +65,14 @@
   <img src="./assets/three-cli-sync.gif" alt="Three CLI Unified StatusLine Sync" width="860" />
 </p>
 
-### 3. 六套满血消耗型 Context 进度条 + 残血告警
+### 3. 六套满血消耗型 Context 进度条（矢量原版 & 8-BIT 像素版全览）
 
 开局 `0%` 已用时整条满血点亮，随上下文消耗从右向左逐渐退成暗影空壳轨道；已用达到 `≥80%` 时切换暖红 / 琥珀呼吸脉冲，提醒你及时 `/compact` 或开新会话：
 
 <p align="center">
-  <img src="./assets/bars-showcase.gif" alt="6 Science Context Bars Showcase" width="860" />
+  <img src="./assets/studio-bars-vector.gif" alt="6 Science Context Bars - Vector Edition" width="860" />
+  <br />
+  <img src="./assets/studio-bars-pixel.gif" alt="6 Science Context Bars - 8-BIT Pixel Edition" width="860" />
 </p>
 
 ### 4. 六套旋转科学徽章 + 四套实时 TPS 示波仪表
@@ -353,6 +355,8 @@ aurora-cli-statusline/
 │   ├── hero-statusline.gif            # 主状态栏 2x Retina 10fps 动图
 │   ├── vector-vs-pixel.gif            # 矢量科学原版 vs 8-BIT 像素科学版同屏对比
 │   ├── three-cli-sync.gif             # Claude Code / Codex / agy 三端联动 + 86% 告警演示
+│   ├── studio-bars-vector.gif         # 6 套满血消耗进度条（矢量科学原版卡片动图）
+│   ├── studio-bars-pixel.gif          # 6 套满血消耗进度条（8-BIT 像素科学版卡片动图）
 │   ├── bars-showcase.gif              # 6 套满血消耗进度条 + 残血告警对比
 │   └── badges-meters.gif              # 6 套科学徽章 + 4 套 TPS 示波仪对比
 ├── font/
