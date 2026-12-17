@@ -29,13 +29,26 @@ const PALETTE = {
   coral: [243, 139, 168],
   dim: [136, 143, 168],
   rule: [84, 90, 114],
-  barEmpty: [60, 65, 84],
+  barEmpty: [76, 82, 106],
+  ecgIdle: [92, 99, 126],
   barTip: [255, 242, 252],
   barStops: [
     [148, 226, 213], // teal
     [137, 180, 250], // sky blue
     [224, 168, 248], // lavender magenta
     [243, 139, 168], // coral pink
+  ],
+  ecgBarStops: [
+    [148, 226, 213],
+    [166, 227, 161],
+    [148, 226, 213],
+    [137, 180, 250],
+  ],
+  dangerStops: [
+    [243, 139, 168],
+    [250, 179, 135],
+    [243, 139, 168],
+    [220, 90, 126],
   ],
   sheenTints: [
     [214, 255, 248], // pearl cyan
@@ -44,6 +57,103 @@ const PALETTE = {
     [224, 236, 255], // ice periwinkle
   ],
 };
+
+const PREFS_PATH = path.join(os.homedir(), '.claude', 'plugins', 'local', 'aurora-statusline', 'prefs.json');
+const DEFAULT_PREFS = { bar: 'pcb', badge: 'atom', badgePos: 'mid', tpsMeter: 'ecg', lowRed: true };
+
+function loadSciencePrefs() {
+  try {
+    const raw = JSON.parse(fs.readFileSync(PREFS_PATH, 'utf8'));
+    const prefs = { ...DEFAULT_PREFS };
+    if (raw && typeof raw === 'object') {
+      if (['pcb', 'dna', 'ecg', 'quantum', 'solenoid', 'vernier'].includes(raw.bar)) prefs.bar = raw.bar;
+      if (['atom', 'planet', 'cradle', 'radar', 'benzene', 'isotope', 'off'].includes(raw.badge)) prefs.badge = raw.badge;
+      if (['mid', 'left', 'right', 'footer'].includes(raw.badgePos)) prefs.badgePos = raw.badgePos;
+      if (['ecg', 'fft', 'gyro', 'cradle', 'off'].includes(raw.tpsMeter)) prefs.tpsMeter = raw.tpsMeter;
+      if (typeof raw.lowRed === 'boolean') prefs.lowRed = raw.lowRed;
+    }
+    return prefs;
+  } catch {
+    return DEFAULT_PREFS;
+  }
+}
+
+function scaleRgb(rgb, factor) {
+  return [
+    Math.max(0, Math.min(255, Math.round(rgb[0] * factor))),
+    Math.max(0, Math.min(255, Math.round(rgb[1] * factor))),
+    Math.max(0, Math.min(255, Math.round(rgb[2] * factor))),
+  ];
+}
+
+function badgeColor(style) {
+  if (style === 'planet') return PALETTE.effortFg;
+  if (style === 'cradle') return PALETTE.yellow;
+  if (style === 'radar') return PALETTE.green;
+  if (style === 'benzene') return PALETTE.orange;
+  if (style === 'isotope') return PALETTE.coral;
+  return PALETTE.teal;
+}
+
+function buildBadgeGlyph(style, phase) {
+  if (style === 'off') return '';
+  const f16 = ((Math.floor(phase * 5.2) % 16) + 16) % 16;
+  const f8 = ((Math.floor(phase * 3.1) % 8) + 8) % 8;
+  if (style === 'atom') return String.fromCodePoint(0xe9b0 + f16, 0xe9c0 + f16);
+  if (style === 'planet') return String.fromCodePoint(0xe9d0 + f16, 0xe9e0 + f16);
+  if (style === 'cradle') return String.fromCodePoint(0xea50 + f16, 0xea60 + f16);
+  if (style === 'radar') return String.fromCodePoint(0xea20 + f16, 0xea30 + f16);
+  if (style === 'benzene') return String.fromCodePoint(0xe9f0 + f8);
+  return String.fromCodePoint(0xea70 + f16);
+}
+
+function buildTpsMeterSpan(style, isActive, tpsVal, phase, activeRgb) {
+  if (style === 'off') return null;
+  const speed = isActive ? 0.35 + Math.min(1.45, ((tpsVal || 20) / 120) * 1.45) : 0;
+  const f16 = ((Math.floor(phase * (4.0 + speed * 4.5)) % 16) + 16) % 16;
+  if (style === 'ecg') {
+    if (!isActive) {
+      return { span: { text: String.fromCodePoint(0xe950).repeat(4), rgb: PALETTE.ecgIdle, sheen: 0.22 }, width: 4 };
+    }
+    let text = '';
+    for (let i = 0; i < 4; i += 1) {
+      text += String.fromCodePoint(0xe940 + (((i * 4 + f16) % 16) + 16) % 16);
+    }
+    return { span: { text, rgb: activeRgb, sheen: 0.78 }, width: 4 };
+  }
+  if (style === 'fft') {
+    const norm = Math.min(1, Math.max(0.15, (tpsVal || 20) / 90));
+    let text = '';
+    for (let i = 0; i < 4; i += 1) {
+      const osc = isActive ? 0.5 + 0.5 * Math.sin(phase * 5.2 + i * 1.45) : 0;
+      const lvl = isActive ? Math.min(15, Math.max(1, Math.round((0.18 + 0.82 * norm * osc) * 15))) : 0;
+      text += String.fromCodePoint(0xea10 + lvl);
+    }
+    return {
+      span: { text, rgb: isActive ? activeRgb : PALETTE.ecgIdle, sheen: isActive ? 0.78 : 0.22 },
+      width: 4,
+    };
+  }
+  if (style === 'gyro') {
+    return {
+      span: {
+        text: String.fromCodePoint(0xea00 + (isActive ? f16 : 0)),
+        rgb: isActive ? activeRgb : PALETTE.ecgIdle,
+        sheen: isActive ? 0.78 : 0.22,
+      },
+      width: 1,
+    };
+  }
+  const cf = isActive ? f16 : 0;
+  return {
+    span: {
+      text: String.fromCodePoint(0xea50 + cf, 0xea60 + cf),
+      rgb: isActive ? activeRgb : PALETTE.ecgIdle,
+      sheen: isActive ? 0.78 : 0.22,
+    },
+    width: 2,
+  };
+}
 
 function clamp01(v) {
   return v < 0 ? 0 : v > 1 ? 1 : v;
@@ -459,7 +569,7 @@ function buildTailSpans(tail) {
   return [{ text: tail, rgb: PALETTE.modelSub, sheen: 0.58 }];
 }
 
-function buildLine1Spans(head, effort, provider) {
+function buildLine1Spans(head, effort, provider, midBadge = null) {
   const spans = [...buildHeadSpans(head)];
   if (effort) {
     spans.push(
@@ -468,9 +578,23 @@ function buildLine1Spans(head, effort, provider) {
     );
   }
   if (provider) {
+    if (midBadge) {
+      spans.push(
+        { text: ' ', rgb: PALETTE.dim, sheen: 0 },
+        { text: midBadge.glyph, rgb: midBadge.rgb, sheen: 0.72 },
+        { text: ' ', rgb: PALETTE.dim, sheen: 0 },
+        ...buildTailSpans(provider),
+      );
+    } else {
+      spans.push(
+        { text: SEP_TEXT, rgb: PALETTE.rule, sheen: 0.3 },
+        ...buildTailSpans(provider),
+      );
+    }
+  } else if (midBadge) {
     spans.push(
-      { text: SEP_TEXT, rgb: PALETTE.rule, sheen: 0.3 },
-      ...buildTailSpans(provider),
+      { text: ' ', rgb: PALETTE.dim, sheen: 0 },
+      { text: midBadge.glyph, rgb: midBadge.rgb, sheen: 0.72 },
     );
   }
   return spans;
@@ -494,9 +618,10 @@ function buildRight1Spans(tokensText, mode) {
   };
 }
 
-function planLine1(modelHead, effort, provider, tokensText, rowWidth, minGap) {
+function planLine1(modelHead, effort, provider, tokensText, rowWidth, minGap, midBadge = null) {
   const prov = provider || '';
-  const sepW = displayWidth(SEP_TEXT);
+  const sepW = midBadge ? displayWidth(midBadge.glyph) + 2 : displayWidth(SEP_TEXT);
+  const soloBadgeW = midBadge ? displayWidth(midBadge.glyph) + 1 : 0;
   const effGapW = effort ? 1 + displayWidth(effort) : 0;
   const fullHeW = displayWidth(modelHead) + effGapW;
   const stripped = stripWeakModelSuffix(modelHead);
@@ -506,16 +631,20 @@ function planLine1(modelHead, effort, provider, tokensText, rowWidth, minGap) {
   const availFull = rowWidth - minGap - fullR1.width;
 
   if (prov && fullHeW + sepW + displayWidth(prov) <= availFull) {
-    const left1Spans = buildLine1Spans(modelHead, effort, prov);
+    const left1Spans = buildLine1Spans(modelHead, effort, prov, midBadge);
     return { left1Spans, left1W: fullHeW + sepW + displayWidth(prov), right1Spans: fullR1.spans, right1W: fullR1.width };
   }
   if (prov) {
     const availProv = availFull - fullHeW - sepW;
     if (availProv >= 8) {
       const shownProv = truncateDisplay(prov, availProv);
-      const left1Spans = buildLine1Spans(modelHead, effort, shownProv);
+      const left1Spans = buildLine1Spans(modelHead, effort, shownProv, midBadge);
       return { left1Spans, left1W: fullHeW + sepW + displayWidth(shownProv), right1Spans: fullR1.spans, right1W: fullR1.width };
     }
+  }
+  if (midBadge && fullHeW + soloBadgeW <= availFull) {
+    const left1Spans = buildLine1Spans(modelHead, effort, '', midBadge);
+    return { left1Spans, left1W: fullHeW + soloBadgeW, right1Spans: fullR1.spans, right1W: fullR1.width };
   }
   if (fullHeW <= availFull) {
     const left1Spans = buildLine1Spans(modelHead, effort, '');
@@ -556,41 +685,62 @@ function tpsColor(tpsVal) {
   return PALETTE.coral;
 }
 
-function buildBarSpans(percent, width, phase) {
-  let filled = 0;
+function buildBarSpans(percent, width, phase, style = 'pcb', lowRed = true) {
+  let filled = width;
   if (percent !== null && percent !== undefined) {
     const clamped = Math.max(0, Math.min(100, Number(percent)));
-    filled = Math.round((clamped / 100) * width);
-    if (clamped > 0 && filled === 0) filled = 1;
+    const remaining = 100 - clamped;
+    filled = Math.round((remaining / 100) * width);
+    if (remaining > 0 && filled === 0) filled = 1;
+    if (remaining < 100 && filled === width && width > 1) filled = width - 1;
   }
   filled = Math.max(0, Math.min(width, filled));
 
+  const isCritical = lowRed && percent !== null && percent !== undefined && Number(percent) >= 80;
+  const stops = isCritical ? PALETTE.dangerStops : (style === 'ecg' ? PALETTE.ecgBarStops : PALETTE.barStops);
   const denom = Math.max(1, width - 1);
   const colorPhase = (phase * 0.24) % 1;
   const pulse = 0.35 + 0.35 * Math.sin(phase * Math.PI * 1.4);
+  const dangerBreath = isCritical ? 0.72 + 0.28 * Math.sin(phase * 2.4) : 1.0;
+  const step16 = ((Math.floor(phase * 5.2) % 16) + 16) % 16;
+  const tileShift = Math.floor(phase * 1.3);
   const spans = [];
+
+  const pickCp = (i, lit, isTip) => {
+    if (style === 'dna') return (lit ? 0xe900 : 0xe920) + ((((i * 4 - step16) % 16) + 16) % 16);
+    if (style === 'ecg') return lit ? 0xe940 + ((((i * 4 + step16) % 16) + 16) % 16) : 0xe950;
+    if (style === 'quantum') return lit ? 0xe960 + ((((i * 4 - step16) % 16) + 16) % 16) : 0xe970;
+    if (style === 'solenoid') return (lit ? 0xe980 : 0xe990) + (((-step16 % 16) + 16) % 16);
+    if (style === 'vernier') {
+      if (isTip) return 0xe9a2;
+      if (lit) return i % 4 === 0 ? 0xe9a1 : 0xe9a0;
+      return 0xe9a3;
+    }
+    return (lit ? 0xe9a8 : 0xe9ac) + ((((i - tileShift) % 4) + 4) % 4);
+  };
 
   for (let i = 0; i < filled; i += 1) {
     const pos = i / denom;
-    const base = gradientRgb(PALETTE.barStops, pos * 0.85 - colorPhase);
     const isTip = i === filled - 1 && filled < width;
+    const glyph = String.fromCodePoint(pickCp(i, true, isTip));
+    let col = gradientRgb(stops, pos * 0.85 - colorPhase);
+    if (style === 'pcb') {
+      const wave = Math.pow(0.5 + 0.5 * Math.sin(i * 0.65 - phase * 2.1), 5);
+      col = lerpRgb(col, PALETTE.barTip, wave * 0.52);
+    }
+    if (isCritical) col = scaleRgb(col, dangerBreath);
     if (isTip) {
-      spans.push({
-        text: '╸',
-        rgb: lerpRgb(base, PALETTE.barTip, pulse),
-        sheen: 0.85,
-        bold: true,
-      });
+      spans.push({ text: glyph, rgb: lerpRgb(col, PALETTE.barTip, style === 'vernier' ? 0.78 : pulse), sheen: 0.85 });
     } else {
-      spans.push({ text: '━', rgb: base, sheen: 0.78 });
+      spans.push({ text: glyph, rgb: col, sheen: style === 'pcb' ? 0.72 : 0.78 });
     }
   }
   if (filled < width) {
-    spans.push({
-      text: '─'.repeat(width - filled),
-      rgb: PALETTE.barEmpty,
-      sheen: 0.34,
-    });
+    let emptyChars = '';
+    for (let i = filled; i < width; i += 1) {
+      emptyChars += String.fromCodePoint(pickCp(i, false, false));
+    }
+    spans.push({ text: emptyChars, rgb: PALETTE.barEmpty, sheen: 0.34 });
   }
   return spans;
 }
@@ -695,12 +845,19 @@ function render(state, options = {}) {
     ? convStats.cachePct
     : null;
 
+  const prefs = loadSciencePrefs();
+  const isBusy = Boolean(state?.is_working || state?.isWorking || state?.status === 'running' || state?.status === 'working');
   const tpsGap = cols < 80 ? ' ' : '  ';
   const shownLast = lastTpsText ?? avgTpsText ?? '--';
   const shownAvg = avgTpsText ?? lastTpsText ?? '--';
+  const tpsNum = Number.isFinite(Number(shownLast)) && Number(shownLast) > 0 ? Number(shownLast) : 0;
+  const meterRgb = hasTps ? tpsColor(shownLast) : PALETTE.teal;
 
   const buildRight2 = (mode) => {
     if (mode === 'none') return { spans: [], width: 0 };
+    const meter = mode === 'full-ecg' ? buildTpsMeterSpan(prefs.tpsMeter, isBusy || hasTps, tpsNum, phase, meterRgb) : null;
+    const meterPrefix = meter ? [meter.span, { text: ' ', rgb: PALETTE.dim, sheen: 0 }] : [];
+    const meterW = meter ? meter.width + 1 : 0;
     if (hasTps) {
       if (mode === 'no-avg') {
         return {
@@ -713,27 +870,48 @@ function render(state, options = {}) {
       }
       return {
         spans: [
+          ...meterPrefix,
           { text: shownLast, rgb: tpsColor(shownLast), sheen: 0.78, bold: true },
           { text: ` tps${tpsGap}avg `, rgb: PALETTE.dim, sheen: 0.32 },
           { text: shownAvg, rgb: PALETTE.yellow, sheen: 0.72 },
         ],
-        width: displayWidth(`${shownLast} tps${tpsGap}avg ${shownAvg}`),
+        width: meterW + displayWidth(`${shownLast} tps${tpsGap}avg ${shownAvg}`),
       };
     }
     return {
-      spans: [{ text: 'ready', rgb: PALETTE.dim, sheen: 0.55 }],
-      width: displayWidth('ready'),
+      spans: [...meterPrefix, { text: 'ready', rgb: PALETTE.dim, sheen: 0.55 }],
+      width: meterW + displayWidth('ready'),
     };
   };
 
-  const { left1Spans, left1W, right1Spans, right1W } = planLine1(
+  const badgeGlyph = prefs.badge !== 'off' ? buildBadgeGlyph(prefs.badge, phase) : '';
+  const badgeW = badgeGlyph ? displayWidth(badgeGlyph) : 0;
+  const badgeRgb = isBusy ? badgeColor(prefs.badge) : lerpRgb(badgeColor(prefs.badge), PALETTE.dim, 0.28);
+  const useMidBadge = prefs.badgePos === 'mid' && badgeW > 0 && rowWidth >= 46;
+  const useLeftBadge = prefs.badgePos === 'left' && badgeW > 0 && rowWidth >= 46;
+  const useRightBadge = prefs.badgePos === 'right' && badgeW > 0 && rowWidth >= 50;
+  const leftBadgeReserve = useLeftBadge ? badgeW + 1 : 0;
+  const rightBadgeReserve = useRightBadge ? badgeW + 3 : 0;
+
+  const planned1 = planLine1(
     modelLabel,
     effort,
     modelProvider,
     tokensText,
-    rowWidth,
+    Math.max(20, rowWidth - leftBadgeReserve - rightBadgeReserve),
     minGap,
+    useMidBadge ? { glyph: badgeGlyph, rgb: badgeRgb } : null,
   );
+  const left1Spans = useLeftBadge
+    ? [{ text: badgeGlyph, rgb: badgeRgb, sheen: 0.72 }, { text: ' ', rgb: PALETTE.dim, sheen: 0 }, ...planned1.left1Spans]
+    : planned1.left1Spans;
+  const left1W = planned1.left1W + leftBadgeReserve;
+  const right1Spans = useRightBadge && planned1.right1Spans.length > 0
+    ? [{ text: badgeGlyph, rgb: badgeRgb, sheen: 0.72 }, { text: ' · ', rgb: PALETTE.rule, sheen: 0.28 }, ...planned1.right1Spans]
+    : planned1.right1Spans;
+  const right1W = useRightBadge && planned1.right1Spans.length > 0
+    ? planned1.right1W + rightBadgeReserve
+    : planned1.right1W;
 
   const hasCache = cachePct !== null;
   const cacheW = hasCache ? displayWidth(` · cache ${cachePct}%`) : 0;
@@ -742,7 +920,8 @@ function render(state, options = {}) {
   const minBarFull = cols < 80 ? 6 : MIN_BAR_WIDTH;
 
   const stages = [
-    { showContext: true, showMax: true, showCache: hasCache, hasBar: true, minBar: minBarFull, right2Mode: 'full' },
+    { showContext: true, showMax: true, showCache: hasCache, hasBar: true, minBar: minBarFull, right2Mode: 'full-ecg' },
+    { showContext: false, showMax: true, showCache: hasCache, hasBar: true, minBar: 5, right2Mode: 'full-ecg' },
     { showContext: false, showMax: true, showCache: hasCache, hasBar: true, minBar: 5, right2Mode: 'full' },
     { showContext: false, showMax: true, showCache: false, hasBar: true, minBar: 5, right2Mode: 'full' },
     { showContext: false, showMax: false, showCache: false, hasBar: true, minBar: 4, right2Mode: 'full' },
@@ -800,7 +979,7 @@ function render(state, options = {}) {
     left2Spans.push({ text: ' ', rgb: PALETTE.dim, sheen: 0 });
   }
   if (chosen.hasBar && barWidth > 0) {
-    left2Spans.push(...buildBarSpans(ctxPct, barWidth, phase));
+    left2Spans.push(...buildBarSpans(ctxPct, barWidth, phase, prefs.bar, prefs.lowRed));
     left2Spans.push({ text: ' ', rgb: PALETTE.dim, sheen: 0 });
   }
   left2Spans.push({ text: pctText, rgb: pctRgb, sheen: 0.74, bold: true });

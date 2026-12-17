@@ -541,8 +541,100 @@ def fmt_tps(value):
 MODEL, MODEL_MUTED, SUB, TAG, EFFORT = '#e4eafc', '#98a0bc', '#acb4d0', '#7e86a0', '#f8b2e0'
 TEAL, BLUE, GREEN, ORANGE = '#94e2d5', '#89b4fa', '#a6e3a1', '#fab387'
 GOLD, YELLOW, CORAL, DIM, RULE = '#f9d295', '#f9e2af', '#f38ba8', '#888fa8', '#545a72'
-BAR_EMPTY, BAR_TIP = '#3c4154', '#fff2fc'
+BAR_EMPTY, ECG_IDLE, BAR_TIP = '#4c526a', '#5c637e', '#fff2fc'
 STOPS = (TEAL, BLUE, '#e0a8f8', CORAL)
+ECG_STOPS = (TEAL, GREEN, TEAL, BLUE)
+DANGER_STOPS = (CORAL, ORANGE, CORAL, '#dc5a7e')
+
+PREFS_PATH = Path.home() / '.claude' / 'plugins' / 'local' / 'aurora-statusline' / 'prefs.json'
+_PREFS_CACHE = {'mtime': None, 'data': None}
+_DEFAULT_PREFS = {'bar': 'pcb', 'badge': 'atom', 'badgePos': 'mid', 'tpsMeter': 'ecg', 'lowRed': True}
+
+
+def load_science_prefs():
+    try:
+        st = PREFS_PATH.stat()
+        mtime = st.st_mtime_ns
+        if _PREFS_CACHE['mtime'] == mtime and _PREFS_CACHE['data'] is not None:
+            return _PREFS_CACHE['data']
+        raw = json.loads(PREFS_PATH.read_text(encoding='utf-8'))
+        prefs = dict(_DEFAULT_PREFS)
+        if isinstance(raw, dict):
+            if raw.get('bar') in ('pcb', 'dna', 'ecg', 'quantum', 'solenoid', 'vernier'):
+                prefs['bar'] = raw['bar']
+            if raw.get('badge') in ('atom', 'planet', 'cradle', 'radar', 'benzene', 'isotope', 'off'):
+                prefs['badge'] = raw['badge']
+            if raw.get('badgePos') in ('mid', 'left', 'right', 'footer'):
+                prefs['badgePos'] = raw['badgePos']
+            if raw.get('tpsMeter') in ('ecg', 'fft', 'gyro', 'cradle', 'off'):
+                prefs['tpsMeter'] = raw['tpsMeter']
+            if isinstance(raw.get('lowRed'), bool):
+                prefs['lowRed'] = raw['lowRed']
+        _PREFS_CACHE['mtime'] = mtime
+        _PREFS_CACHE['data'] = prefs
+        return prefs
+    except OSError:
+        return _DEFAULT_PREFS
+    except Exception:
+        return _DEFAULT_PREFS
+
+
+def scale_hex(hex_color, factor):
+    r, g, b = bytes.fromhex(hex_color[1:])
+    return f'#{min(255, max(0, round(r * factor))):02x}{min(255, max(0, round(g * factor))):02x}{min(255, max(0, round(b * factor))):02x}'
+
+
+def badge_color(style):
+    return {
+        'planet': EFFORT,
+        'cradle': YELLOW,
+        'radar': GREEN,
+        'benzene': ORANGE,
+        'isotope': CORAL,
+    }.get(style, TEAL)
+
+
+def build_badge_glyph(style, phase):
+    if style == 'off':
+        return ''
+    f16 = int(phase * 5.2) % 16
+    f8 = int(phase * 3.1) % 8
+    if style == 'atom':
+        return chr(0xE9B0 + f16) + chr(0xE9C0 + f16)
+    if style == 'planet':
+        return chr(0xE9D0 + f16) + chr(0xE9E0 + f16)
+    if style == 'cradle':
+        return chr(0xEA50 + f16) + chr(0xEA60 + f16)
+    if style == 'radar':
+        return chr(0xEA20 + f16) + chr(0xEA30 + f16)
+    if style == 'benzene':
+        return chr(0xE9F0 + f8)
+    return chr(0xEA70 + f16)
+
+
+def build_tps_meter_node(style, active, tps_val, phase, active_color):
+    if style == 'off':
+        return None
+    speed = 0.35 + min(1.45, ((tps_val or 20) / 120.0) * 1.45) if active else 0.0
+    f16 = int(phase * (4.0 + speed * 4.5)) % 16
+    if style == 'ecg':
+        if not active:
+            return text(chr(0xE950) * 4, ECG_IDLE)
+        s = ''.join(chr(0xE940 + ((i * 4 + f16) % 16)) for i in range(4))
+        return text(s, active_color)
+    if style == 'fft':
+        if not active:
+            return text(chr(0xEA10) * 4, ECG_IDLE)
+        norm = min(1.0, max(0.15, (tps_val or 20) / 90.0))
+        s = ''.join(
+            chr(0xEA10 + min(15, max(1, round((0.18 + 0.82 * norm * (0.5 + 0.5 * math.sin(phase * 5.2 + i * 1.45))) * 15))))
+            for i in range(4)
+        )
+        return text(s, active_color)
+    if style == 'gyro':
+        return text(chr(0xEA00 + (f16 if active else 0)), active_color if active else ECG_IDLE)
+    cf = f16 if active else 0
+    return text(chr(0xEA50 + cf) + chr(0xEA60 + cf), active_color if active else ECG_IDLE)
 
 
 def tps_color(value):
@@ -554,6 +646,7 @@ def tps_color(value):
 
 
 def mix(a, b, t):
+    t = 0.0 if t < 0.0 else (1.0 if t > 1.0 else t)
     return '#' + ''.join(f'{round(x + (y - x) * t):02x}'
                          for x, y in zip(bytes.fromhex(a[1:]), bytes.fromhex(b[1:])))
 
@@ -565,19 +658,57 @@ def text(value, color, bold=False):
     return {'type': 'text', 'props': props, 'children': [value]}
 
 
-def bar(pct, length, phase):
-    filled = min(length, max(int(pct > 0), round(length * pct / 100)))
+def bar(pct, length, phase, style='pcb', low_red=True):
+    clamped = min(100, max(0, pct or 0))
+    remaining = 100 - clamped
+    filled = round(length * remaining / 100)
+    if remaining > 0 and filled == 0:
+        filled = 1
+    if remaining < 100 and filled == length and length > 1:
+        filled = length - 1
+    filled = min(length, max(0, filled))
+
+    is_crit = bool(low_red) and clamped >= 80
+    stops = DANGER_STOPS if is_crit else (ECG_STOPS if style == 'ecg' else STOPS)
+    step16 = int(phase * 5.2) % 16
+    tile_shift = int(phase * 1.3)
+    breath = (0.72 + 0.28 * math.sin(phase * 3.8)) if is_crit else 1.0
+    pulse = 0.35 + 0.35 * math.sin(phase * 4.4)
+
+    def pick_cp(i, lit, is_tip):
+        if style == 'dna':
+            return (0xE900 if lit else 0xE920) + ((i * 4 - step16) % 16)
+        if style == 'ecg':
+            return (0xE940 + ((i * 4 + step16) % 16)) if lit else 0xE950
+        if style == 'quantum':
+            return (0xE960 + ((i * 4 - step16) % 16)) if lit else 0xE970
+        if style == 'solenoid':
+            return (0xE980 if lit else 0xE990) + ((-step16) % 16)
+        if style == 'vernier':
+            if is_tip:
+                return 0xE9A2
+            if lit:
+                return 0xE9A1 if (i % 4 == 0) else 0xE9A0
+            return 0xE9A3
+        return (0xE9A8 if lit else 0xE9AC) + ((i - tile_shift) % 4)
+
     for i in range(filled):
-        pos = (i / max(1, length - 1) * 0.85 - phase / 18) % 1 * len(STOPS)
+        is_tip = (i + 1 == filled < length)
+        pos = (i / max(1, length - 1) * 0.85 - phase * 0.14) % 1 * len(stops)
         j = int(pos)
-        color = mix(STOPS[j], STOPS[(j + 1) % len(STOPS)], pos - j)
-        if i + 1 == filled < length:
-            color = mix(color, BAR_TIP, 0.25 + 0.2 * math.sin(phase))
-            yield text('╸', color, True)
-        else:
-            yield text('━', color)
+        color = mix(stops[j], stops[(j + 1) % len(stops)], pos - j)
+        if style == 'pcb':
+            wave = math.pow(0.5 + 0.5 * math.sin(i * 0.65 - phase * 3.4), 5)
+            color = mix(color, BAR_TIP, wave * 0.52)
+        if is_crit:
+            color = scale_hex(color, breath)
+        if is_tip:
+            color = mix(color, BAR_TIP, 0.78 if style == 'vernier' else pulse)
+        yield text(chr(pick_cp(i, True, is_tip)), color)
+
     if length > filled:
-        yield text('─' * (length - filled), BAR_EMPTY)
+        empty_chars = ''.join(chr(pick_cp(i, False, False)) for i in range(filled, length))
+        yield text(empty_chars, BAR_EMPTY)
 
 
 def size(parts):
@@ -678,44 +809,70 @@ def render(state):
         total_tokens = None
     tokens = fmt_tokens(total_tokens)
 
+    prefs = load_science_prefs()
+    now_phase = time.monotonic()
+    agent_state = (thread.get('agent') or {}).get('state')
+    is_busy = bool(streaming_est > 0 or (isinstance(agent_state, str) and agent_state.lower() in ('running', 'working', 'streaming', 'thinking')))
+
+    badge_glyph = build_badge_glyph(prefs['badge'], now_phase)
+    b_col = badge_color(prefs['badge']) if is_busy else mix(badge_color(prefs['badge']), DIM, 0.30)
+
     hit = f'{min(100, round(cached * 100 / inputs))}%' if inputs and cached is not None else ''
-    right1 = row(text(tokens, BLUE, True), text('tokens', DIM), justify='end')
+    right1_items = [text(tokens, BLUE, True), text('tokens', DIM)]
+    if badge_glyph and prefs['badgePos'] == 'right':
+        right1_items = [text(badge_glyph, b_col), text('·', RULE)] + right1_items
+    right1 = row(*right1_items, justify='end')
 
     last_text = fmt_tps(display_last)
+    meter_color = tps_color(display_last) if last_text is not None else TEAL
+    meter_node = build_tps_meter_node(prefs['tpsMeter'], is_busy, display_last or 0, now_phase, meter_color)
     if last_text is not None:
         avg_text = fmt_tps(display_avg) or '--'
+        last_group = [text(last_text, tps_color(display_last), True), text('tps', DIM)]
+        if meter_node is not None:
+            last_group = [meter_node] + last_group
         right2 = row(
-            row(text(last_text, tps_color(display_last), True), text('tps', DIM)),
+            row(*last_group),
             row(text('avg', DIM), text(avg_text, YELLOW)),
             gap=2,
             justify='end',
         )
     else:
-        right2 = row(text('ready', DIM), justify='end')
+        r2_items = [meter_node, text('ready', DIM)] if meter_node is not None else [text('ready', DIM)]
+        right2 = row(*r2_items, justify='end')
 
     # The stdio server may be shared by multiple terminals. Only the TUI knows their widths.
     dot = text(' • ', RULE)
     capacity = fmt_tokens(window)
     head = model_nodes(fit(name, 32))
+    if badge_glyph and prefs['badgePos'] == 'left':
+        head = [text(badge_glyph, b_col), text(' ', DIM)] + head
     if effort:
         head += [text(' ', DIM), text(effort, EFFORT, True)]
     # 旧启动器的隐藏标记只隐藏无信息的 astradoor; Any-尾号仍按正常顺序展示。
     astra_account = name == 'GPT-6-Astra' and embedded_source.startswith('Any-')
     hide_source = (bool(os.environ.get('ASTRADOOR_HIDE_PROVIDER')) or source.casefold() == 'astradoor') and not astra_account
-    if source and not hide_source and source.casefold() != name.casefold():
+    show_source = bool(source and not hide_source and source.casefold() != name.casefold())
+    if show_source:
         shown = fit(source, 24)
         base, _, tag = shown.partition(' [')
-        head += [dot, text(base, SUB)]
+        if badge_glyph and prefs['badgePos'] == 'mid':
+            head += [text(' ', DIM), text(badge_glyph, b_col), text(' ', DIM), text(base, SUB)]
+        else:
+            head += [dot, text(base, SUB)]
         if tag:
             head.append(text(' [' + tag, TAG))
+    elif badge_glyph and prefs['badgePos'] == 'mid':
+        head += [text(' ', DIM), text(badge_glyph, b_col)]
+
     fixed = len(capacity) + len(' Context  ') + len(percent) + (len(' · cache ' + hit) if hit else 0)
     natural = size(head) - fixed
-    length = min(10 if UUID.fullmatch(tid) else 34, natural if natural >= 8 else 14)
+    length = min(14 if UUID.fullmatch(tid) else 34, natural if natural >= 8 else 14)
     left1 = clamp(*head)
     meter = [
         text(capacity, TEAL, True),
         clamp(text('Context', DIM)),
-        clamp(*bar(pct or 0, length, time.monotonic())),
+        clamp(*bar(pct or 0, length, now_phase, prefs['bar'], prefs['lowRed'])),
         text(percent, CORAL if (pct or 0) >= 80 else ORANGE, True),
     ]
     if hit:
