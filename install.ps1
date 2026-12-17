@@ -1,5 +1,7 @@
 ﻿[CmdletBinding()]
 param(
+  [switch]$Pixel,
+  [switch]$Uninstall,
   [switch]$DryRun,
   [switch]$SkipWT,
   [switch]$SkipClaude,
@@ -10,19 +12,20 @@ param(
 $ErrorActionPreference = 'Stop'
 $RepoRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 
+$FontName = if ($Pixel) { 'SciencePixelBar' } else { 'ScienceLabBar' }
+$OtherFontName = if ($Pixel) { 'ScienceLabBar' } else { 'SciencePixelBar' }
+$FontFile = "$FontName.ttf"
+
 function Resolve-RealPython {
-  $candidates = @(
-    (Get-Command python.exe -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source)
-  )
-  foreach ($c in $candidates) {
-    if (-not $c) { continue }
-    if ($c -like '*WindowsApps*') {
+  $cmd = Get-Command python.exe -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source
+  if ($cmd) {
+    if ($cmd -like '*WindowsApps*') {
       try {
-        $real = & $c -c "import sys; print(sys.executable)" 2>$null
+        $real = & $cmd -c "import sys; print(sys.executable)" 2>$null
         if ($real -and (Test-Path $real)) { return $real.Trim() }
       } catch {}
     }
-    if (Test-Path $c) { return $c }
+    if (Test-Path $cmd) { return $cmd }
   }
   return 'python.exe'
 }
@@ -39,43 +42,101 @@ function Ensure-JsonObject($obj, [string]$prop) {
   }
 }
 
-Write-Host "=== Aurora Science CLI Statusline Installer ===" -ForegroundColor Cyan
-Write-Host "Repo: $RepoRoot"
-if ($DryRun) { Write-Host "[DryRun] 仅预览，不写入文件" -ForegroundColor Yellow }
+function Find-WTSettings {
+  return Get-ChildItem -Path (Join-Path $env:LOCALAPPDATA 'Packages') -Filter 'Microsoft.WindowsTerminal*' -Directory -ErrorAction SilentlyContinue |
+    ForEach-Object { Join-Path $_.FullName 'LocalState\settings.json' } |
+    Where-Object { Test-Path $_ } |
+    Select-Object -First 1
+}
 
-# 1. Install ScienceLabBar.ttf to Windows user fonts
-$fontSrc = Join-Path $RepoRoot 'font\ScienceLabBar.ttf'
-$userFontsDir = Join-Path $env:LOCALAPPDATA 'Microsoft\Windows\Fonts'
-$fontDst = Join-Path $userFontsDir 'ScienceLabBar.ttf'
-Write-Host "`n[1/5] 安装自定义矢量字体 ScienceLabBar.ttf -> $fontDst" -ForegroundColor Green
-if (-not $DryRun) {
-  New-Item -ItemType Directory -Force -Path $userFontsDir | Out-Null
-  Copy-Item -LiteralPath $fontSrc -Destination $fontDst -Force
-  Set-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Fonts' -Name 'ScienceLabBar (TrueType)' -Value $fontDst
+function Broadcast-FontChange([string]$fontPath, [bool]$remove = $false) {
   Add-Type -TypeDefinition @"
 using System;
 using System.Runtime.InteropServices;
 public static class AuroraFontNotify {
   [DllImport("gdi32.dll", CharSet = CharSet.Unicode)]
   public static extern int AddFontResourceW(string lpFileName);
+  [DllImport("gdi32.dll", CharSet = CharSet.Unicode)]
+  public static extern int RemoveFontResourceW(string lpFileName);
   [DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Auto)]
   public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint Msg, UIntPtr wParam, IntPtr lParam, uint fuFlags, uint uTimeout, out UIntPtr lpdwResult);
 }
 "@ -ErrorAction SilentlyContinue
   try {
-    [void][AuroraFontNotify]::AddFontResourceW($fontDst)
+    if ($remove) {
+      [void][AuroraFontNotify]::RemoveFontResourceW($fontPath)
+    } else {
+      [void][AuroraFontNotify]::AddFontResourceW($fontPath)
+    }
     $res = [UIntPtr]::Zero
     [void][AuroraFontNotify]::SendMessageTimeout([IntPtr]0xffff, 0x001D, [UIntPtr]::Zero, [IntPtr]::Zero, 2, 1000, [ref]$res)
   } catch {}
 }
 
-# 2. Configure Windows Terminal font fallback ("<CurrentFont>, ScienceLabBar")
-if (-not $SkipWT) {
-  $wtSettings = Get-ChildItem -Path (Join-Path $env:LOCALAPPDATA 'Packages') -Filter 'Microsoft.WindowsTerminal*' -Directory -ErrorAction SilentlyContinue |
-    ForEach-Object { Join-Path $_.FullName 'LocalState\settings.json' } |
-    Where-Object { Test-Path $_ } |
-    Select-Object -First 1
+$userFontsDir = Join-Path $env:LOCALAPPDATA 'Microsoft\Windows\Fonts'
 
+# ---------------------------------------------------------------------------
+# Uninstall / Revert mode
+# ---------------------------------------------------------------------------
+if ($Uninstall) {
+  Write-Host "=== Aurora Science CLI Statusline Uninstaller ===" -ForegroundColor Yellow
+  if ($DryRun) { Write-Host "[DryRun] 仅预览，不修改任何文件" -ForegroundColor Yellow }
+
+  if (-not $SkipWT) {
+    $wtSettings = Find-WTSettings
+    if ($wtSettings) {
+      $wtJson = Get-Content -Raw -Encoding UTF8 $wtSettings | ConvertFrom-Json
+      $curFace = [string]$wtJson.profiles.defaults.font.face
+      $cleanFace = (($curFace -split ',') | ForEach-Object { $_.Trim() } | Where-Object { $_ -and $_ -notin @('ScienceLabBar', 'SciencePixelBar', 'DNAHelixBar') }) -join ', '
+      if (-not $cleanFace) { $cleanFace = 'Consolas' }
+      Write-Host "[1/2] 还原 Windows Terminal font.face: `"$curFace`" -> `"$cleanFace`""
+      if (-not $DryRun) {
+        $wtJson.profiles.defaults.font | Add-Member -NotePropertyName 'face' -NotePropertyValue $cleanFace -Force
+        $wtJson | ConvertTo-Json -Depth 32 | Set-Content -LiteralPath $wtSettings -Encoding UTF8
+      }
+    }
+  }
+
+  Write-Host "[2/2] 移除用户目录补丁字体与注册表项"
+  foreach ($fn in @('ScienceLabBar', 'SciencePixelBar', 'DNAHelixBar')) {
+    $p = Join-Path $userFontsDir "$fn.ttf"
+    if (Test-Path $p) {
+      Write-Host "  删除 $p"
+      if (-not $DryRun) {
+        Broadcast-FontChange $p $true
+        Remove-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Fonts' -Name "$fn (TrueType)" -ErrorAction SilentlyContinue
+        Remove-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue
+      }
+    }
+  }
+
+  Write-Host "`n卸载完成：如需同时停用 Claude Code / agy 状态栏，可在各自 settings.json 中删除 statusLine 或 CLAUDE_CODE_PLUGIN_DIRS 对应条目。" -ForegroundColor Cyan
+  exit 0
+}
+
+# ---------------------------------------------------------------------------
+# Install mode
+# ---------------------------------------------------------------------------
+$modeLabel = if ($Pixel) { '8-BIT 像素科学版 (SciencePixelBar)' } else { '矢量科学原版 (ScienceLabBar)' }
+Write-Host "=== Aurora Science CLI Statusline Installer ===" -ForegroundColor Cyan
+Write-Host "字体风格: $modeLabel"
+Write-Host "仓库目录: $RepoRoot"
+if ($DryRun) { Write-Host "[DryRun] 仅预览，不写入文件" -ForegroundColor Yellow }
+
+# 1. Install selected font (ScienceLabBar.ttf or SciencePixelBar.ttf)
+$fontSrc = Join-Path $RepoRoot "font\$FontFile"
+$fontDst = Join-Path $userFontsDir $FontFile
+Write-Host "`n[1/5] 安装自定义矢量补丁字体 $FontFile -> $fontDst" -ForegroundColor Green
+if (-not $DryRun) {
+  New-Item -ItemType Directory -Force -Path $userFontsDir | Out-Null
+  Copy-Item -LiteralPath $fontSrc -Destination $fontDst -Force
+  Set-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Fonts' -Name "$FontName (TrueType)" -Value $fontDst
+  Broadcast-FontChange $fontDst $false
+}
+
+# 2. Configure Windows Terminal font fallback ("<PrimaryFont>, ScienceLabBar" or "SciencePixelBar")
+if (-not $SkipWT) {
+  $wtSettings = Find-WTSettings
   if ($wtSettings) {
     Write-Host "`n[2/5] 配置 Windows Terminal 回退字体: $wtSettings" -ForegroundColor Green
     $wtJson = Get-Content -Raw -Encoding UTF8 $wtSettings | ConvertFrom-Json
@@ -83,19 +144,20 @@ if (-not $SkipWT) {
     Ensure-JsonObject $wtJson.profiles 'defaults'
     Ensure-JsonObject $wtJson.profiles.defaults 'font'
     $curFace = [string]$wtJson.profiles.defaults.font.face
-    if ([string]::IsNullOrWhiteSpace($curFace)) { $curFace = 'Consolas' }
-    if ($curFace -notmatch '(?i)\bScienceLabBar\b') {
-      $newFace = "$curFace, ScienceLabBar"
+    $baseParts = ($curFace -split ',') | ForEach-Object { $_.Trim() } | Where-Object { $_ -and $_ -notin @('ScienceLabBar', 'SciencePixelBar', 'DNAHelixBar') }
+    if (-not $baseParts) { $baseParts = @('Consolas') }
+    $newFace = ($baseParts + $FontName) -join ', '
+    if ($curFace -ne $newFace) {
       Write-Host "  font.face: `"$curFace`" -> `"$newFace`""
       if (-not $DryRun) {
         $wtJson.profiles.defaults.font | Add-Member -NotePropertyName 'face' -NotePropertyValue $newFace -Force
         $wtJson | ConvertTo-Json -Depth 32 | Set-Content -LiteralPath $wtSettings -Encoding UTF8
       }
     } else {
-      Write-Host "  已包含 ScienceLabBar，跳过。"
+      Write-Host "  已是 `"$newFace`"，跳过。"
     }
   } else {
-    Write-Host "`n[2/5] 未检测到 Windows Terminal settings.json，跳过。" -ForegroundColor Yellow
+    Write-Host "`n[2/5] 未检测到 Windows Terminal settings.json，跳过（非 WT 终端请手动将 $FontName 设为回退字体）。" -ForegroundColor Yellow
   }
 }
 
@@ -199,5 +261,6 @@ if (-not $SkipAgy) {
 }
 
 Write-Host "`n=== 安装完成 ===" -ForegroundColor Cyan
-Write-Host "1. 首次安装字体后，请关闭所有 Windows Terminal 窗口并重新打开一次。"
-Write-Host "2. 在 Claude Code 内执行 /reload-plugins，之后用 /bar 实时切换 6 套科学进度条、6 套徽章与 4 套 TPS 仪。"
+Write-Host "第 1 步（必做）：关闭所有 Windows Terminal 窗口后重新打开一次（刷新字体缓存）。"
+Write-Host "第 2 步：打开 Claude Code（已打开的会话执行 /reload-plugins），输入 /bar next 或 /bar dna 实时切换皮肤。"
+Write-Host "提示：切完后 Codex CLI 和 agy CLI 会自动读取同一份 prefs.json 同步换肤！"

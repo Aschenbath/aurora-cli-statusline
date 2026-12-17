@@ -2,11 +2,11 @@
 
 # Aurora Science CLI Statusline
 
-**三端 AI CLI（Claude Code · Codex CLI · Antigravity CLI）统一极光状态栏 +「走近科学」自定义矢量贴纸字体套件**
+**Claude Code · Codex CLI · Antigravity CLI (`agy`) 统一极光状态栏 +「走近科学」矢量 & 8-BIT 像素贴纸字体套件**
 
-*不改原英文字体（Consolas）与中文字体（微软雅黑），仅用 91 KB 私有区矢量补丁字体 + 10fps 进程内动画，把实验室仪表搬进终端状态栏。*
+*不改你原本的英文字体（Consolas）和中文字体（微软雅黑），只挂载一个几十 KB 的私有区补丁字体，把旋转原子核、DNA 双螺旋、PCB 电路板、心电监护仪搬进终端状态栏。*
 
-**[在线体验「走近科学 · 终端贴纸工坊」交互展板 →](https://usemagpie.ai/a/t5wqqdbsmc4l4pjn)**
+**[在线互动展板：矢量原版 ↔ 8-BIT 像素版实时试戴 →](https://usemagpie.ai/a/t5wqqdbsmc4l4pjn)**
 
 <br />
 
@@ -16,11 +16,11 @@
 
 ---
 
-## 视觉展示
+## 一、效果预览
 
 ### 1. 六套满血消耗型 Context 进度条 + 残血呼吸告警
 
-开局 `0%` 已用时整条满血点亮，随上下文消耗从右向左退成暗影轨道；已用达到 `≥ 80%` 时自动切换暖红 / 琥珀呼吸脉冲告警。随时通过 `/bar 1..6` 或 `/bar next` 秒切：
+开局 `0%` 已用时整条满血点亮，随上下文消耗从右向左逐渐退成暗影轨道；已用达到 `≥ 80%` 时自动切换暖红 / 琥珀呼吸脉冲提醒你及时 `/compact` 或开新会话：
 
 <p align="center">
   <img src="./assets/bars-showcase.gif" alt="6 Science Context Bars Showcase" width="860" />
@@ -28,7 +28,7 @@
 
 ### 2. 六套旋转科学徽章 + 四套实时 TPS 示波仪表
 
-科学徽章默认以亮青色嵌入思考强度与供应商之间（`xhigh ⚛ Google`），左侧模型名与下方 `1M Context` 严丝合缝对齐；TPS 示波仪随实时吐字速率加速心率 / 频谱 / 转速，空闲自动拉平成静态基线：
+科学徽章默认嵌在思考强度与供应商之间（`xhigh ⚛ Google`），左边缘与 `1M Context` 严格对齐；TPS 示波仪随实时吐字速度自动加速心率 / 频谱 / 转速，空闲时自动拉平成基线：
 
 <p align="center">
   <img src="./assets/badges-meters.gif" alt="6 Science Badges and 4 Live TPS Meters" width="860" />
@@ -36,114 +36,184 @@
 
 ---
 
-## 核心特性
+## 二、3 步安装指南（Windows 照抄即可）
 
-| 模块 | 能力说明 |
-| --- | --- |
-| **自定义矢量补丁字体** | `font/ScienceLabBar.ttf`（`91 KB`，`298` 个私有区 `U+E900–U+EA7F` 矢量字形），字宽与光学中轴严格对齐 `Consolas`，作为 Windows Terminal 回退字体（`"Consolas, ScienceLabBar"`），零侵入原英文字体与中文字体 |
-| **本地实时热切 `/bar`** | 在 Claude Code 任意对话中（甚至模型吐字期间）输入 `/bar ...` 即可秒切进度条、徽章、徽章位置、TPS 示波器与告警开关，**不发模型请求、不消耗 Token**，自动持久化到 `prefs.json` |
-| **实时滑动窗口 TPS + 子代理汇总** | Hook `turn.step` 3 秒 30 桶环形缓冲实时算瞬时 TPS；叠加纯内存 `$.agent.list()` 同步（活动 `1s` / 空闲 `3s`，零磁盘扫描），重载插件前已在运行的子代理也能 1 秒内补齐总 `tokens` |
-| **四分之一窄屏自适应退化** | 按优先级逐步隐藏低权重装饰段（渠道名 → 弱后缀 → `Context` → TPS 仪 → `cache` → `1M`），优先保住 `tps` 与 `avg`，30 列窄窗格下零换行、零字符撕裂 |
-| **三端 CLI 统一布局与标题** | Claude Code / Codex CLI / Antigravity CLI 统一采用 `<模型名> <思考强度> · <供应商>`；会话名移至原生输入栏右上角或终端窗口/标签标题栏，不再挤占状态栏 |
-| **「走近科学」贴纸工坊** | 完整保留 [`studio/index.html`](./studio/index.html) 交互式贴纸搭配页与 [`font/build_science_font.py`](./font/build_science_font.py) `fontTools` 矢量源码，随时二次定制新字形 |
+### 前置要求
+- **Windows 10 / 11 + Windows Terminal**（支持回退字体链，不替换你原本的等宽字体与中文字体）
+- **Python 3**（用于 Claude Code / Codex 状态栏脚本）
+- **Node.js**（仅使用 `agy CLI` 时需要）
 
----
-
-## 换电脑一键开箱即用（Windows）
+### 第 1 步：克隆仓库
+打开 PowerShell，执行：
 
 ```powershell
 git clone https://github.com/Aschenbath/aurora-cli-statusline.git
 cd aurora-cli-statusline
+```
+
+### 第 2 步：运行一键安装脚本（按需求任选一条）
+
+```powershell
+# ① 默认推荐：安装「矢量科学原版」+ Claude Code / Codex / agy 全部配置
 .\install.ps1
+
+# ② 想要 8-BIT 像素风科学版（同一个码点，一行代码不改）：
+.\install.ps1 -Pixel
+
+# ③ 只装 Claude Code（不动 Codex 和 agy）：
+.\install.ps1 -SkipCodex -SkipAgy
+
+# ④ 只想先看看脚本会改哪些路径，不实际写入：
+.\install.ps1 -DryRun
 ```
 
-> 可选开关：`-DryRun`（仅预览变更不写入）、`-SkipWT`、`-SkipClaude`、`-SkipCodex`、`-SkipAgy`。
+> **安装脚本会自动完成 5 件事**：
+> 1. 把 `ScienceLabBar.ttf`（或 `-Pixel` 时的 `SciencePixelBar.ttf`）装到当前用户字体目录 `%LOCALAPPDATA%\Microsoft\Windows\Fonts\`；
+> 2. 在 Windows Terminal 的 `settings.json` 中把 `profiles.defaults.font.face` 追加为 `"<你原来的字体>, ScienceLabBar"`（英文和中文保持原字体不变）；
+> 3. 把 `statusline.py` 和 `aurora-statusline` 插件复制到 `~/.claude/` 并写入 `~/.claude/settings.json`；
+> 4. 把 Codex 状态栏复制到 `~/.codex/aurora-statusline.py`（若 `~/.codex/config.toml` 尚未配置 `[mcp_servers.aurora]`，脚本会打印精确配置片段供你粘贴）；
+> 5. 把 `agy` 状态栏与终端标题脚本复制到 `~/.gemini/antigravity-cli/` 并更新其 `settings.json`。
 
-安装完成后只需两步：
-1. **关闭所有 Windows Terminal 窗口并重新打开一次**（DirectWrite 仅在进程启动时扫描新装的用户字体）。
-2. 在 Claude Code 中执行 `/reload-plugins`（新开会话会自动加载）。
-3. 若 Codex 的 `~/.codex/config.toml` 尚未配置 `[mcp_servers.aurora]`，按脚本输出的片段合并即可（模板见 [`codex-cli/config.snippet.toml`](./codex-cli/config.snippet.toml)）。
+### 第 3 步：重启终端生效（关键！）
+1. **关闭所有 Windows Terminal 窗口并重新打开一次**（DirectWrite 仅在进程启动时读取新安装的用户字体，不重开会暂时显示 `◆?` 或 `□`）。
+2. 打开 `claude`（或已有会话执行 `/reload-plugins`），立即看到 10fps 旋转状态栏！
+3. 如果同时用 Codex CLI，重开一次 `codex` 会话即可加载新版 MCP 状态栏。
 
 ---
 
-## `/bar` 实时热切命令速查
+## 三、命令行实时换肤指南（`/bar` 零重启秒切）
 
-| 命令 | 说明 |
+安装后**不需要改任何代码**——在 Claude Code 任意对话输入框（甚至模型正在输出时）直接输入 `/bar` 命令即可实时换肤，**不发模型请求、不消耗 Token**，并自动保存到 `~/.claude/plugins/local/aurora-statusline/prefs.json`。
+
+> **三端自动联动**：你在 Claude Code 里用 `/bar` 切完皮肤后，**Codex CLI** 和 **`agy CLI`** 下一次刷新状态栏会自动读取同一份 `prefs.json` 跟着同步变身！
+
+### 常用场景直接照抄
+
+```text
+# 盲挑进度条：每敲一次顺切下一套（pcb → dna → ecg → quantum → solenoid → vernier）
+/bar next
+
+# 直接指定某一套 Context 进度条
+/bar pcb         # 1. PCB 示波电路板（默认）
+/bar dna         # 2. DNA 双螺旋（3 碱基对立体旋转）
+/bar ecg         # 3. 心电监护仪 ECG（耗尽变平直虚线）
+/bar quantum     # 4. 量子干涉波包（耗尽坍缩为基线）
+/bar solenoid    # 5. 粒子对撞电磁线圈
+/bar vernier     # 6. 实验室精密游标刻度尺
+
+# 换科学徽章（或关掉）
+/bar badge atom      # 卢瑟福原子核（默认）
+/bar badge planet    # 黑洞吸积盘
+/bar badge cradle    # 牛顿摆
+/bar badge radar     # 实验室圆盘雷达
+/bar badge benzene   # 苯环共轭大 π 键
+/bar badge isotope   # 同位素核能三叶
+/bar badge off       # 关闭徽章，恢复普通圆点 •
+
+# 调整科学徽章的位置
+/bar badge mid       # 放在思考强度与供应商之间（默认：xhigh ⚛ Google）
+/bar badge left      # 放在模型名最前面（⚛ gemini-4-neon ...）
+/bar badge right     # 放在右上角 tokens 左侧（⚛ 3 · 51.40M tokens）
+/bar badge footer    # 放在底部 SessionMode 行
+
+# 换实时 TPS 示波器（紧贴 tps 左侧）
+/bar tps ecg         # 4 格实时心电示波器（默认）
+/bar tps fft         # 4 格 8 通道科研频谱柱
+/bar tps gyro        # 1 格高速离心机转子
+/bar tps cradle      # 2 格牛顿摆节拍器
+/bar tps off         # 只要纯数字
+
+# 开关 ≥80% 残血告警呼吸 / 查看当前状态 / 恢复默认
+/bar red on          # 开启残血变红呼吸（默认）
+/bar red off         # 关闭残血变红
+/bar                 # 查看当前搭配与命令清单
+/bar reset           # 一键恢复默认搭配
+```
+
+### 想在「矢量版」和「8-BIT 像素版」之间切换？
+因为两套字体的私有区码点完全一致（`U+E900–U+EA7F`），只需重新跑一条安装命令并重开 Windows Terminal 即可：
+- 切回 **矢量科学原版**：`.\install.ps1 -SkipClaude -SkipCodex -SkipAgy`
+- 切到 **8-BIT 像素科学版**：`.\install.ps1 -Pixel -SkipClaude -SkipCodex -SkipAgy`
+
+---
+
+## 四、常见问题排障
+
+| 现象 | 原因与解决方法 |
 | --- | --- |
-| `/bar` | 查看当前贴纸搭配与全部命令 |
-| `/bar next` | 一键轮换下一套 Context 进度条（边看边盲挑） |
-| `/bar pcb` 或 `/bar 1` | PCB 示波电路板（默认） |
-| `/bar dna` 或 `/bar 2` | DNA 双螺旋（经典 3 碱基对立体旋转） |
-| `/bar ecg` 或 `/bar 3` | 心电监护仪 ECG（P-QRS-T 波形 → 耗尽拉直虚线） |
-| `/bar quantum` 或 `/bar 4` | 量子干涉波包（薛定谔驻波 → 坍缩本征基线） |
-| `/bar solenoid` 或 `/bar 5` | 粒子对撞电磁线圈（螺线管 + 高能粒子束） |
-| `/bar vernier` 或 `/bar 6` | 实验室游标刻度尺（精密三级刻度 + 菱形指针） |
-| `/bar badge atom\|planet\|cradle\|radar\|benzene\|isotope\|off` | 切换科学徽章（默认 `atom` 卢瑟福原子核） |
-| `/bar badge mid\|left\|right\|footer` | 切换徽章位置（默认 `mid` 位于思考强度与供应商之间） |
-| `/bar tps ecg\|fft\|gyro\|cradle\|off` | 切换 TPS 示波仪（默认 `ecg` 4 格心电） |
-| `/bar red on\|off` | 开关 `≥ 80%` 残血告警呼吸脉冲 |
-| `/bar reset` | 恢复默认搭配 |
+| 进度条或徽章显示成 **`◆?`** 或 **`□`** | Windows Terminal 启动后会缓存字体表。**把所有 WT 窗口全部关掉再重开一次**即可正常显示。若仍不行，检查 WT `settings.json` 的 `profiles.defaults.font.face` 是否包含 `ScienceLabBar`（或 `SciencePixelBar`）。 |
+| 在 Claude Code 里输入 `/bar` 提示未知命令 | 在会话里执行一次 `/reload-plugins`，确认 `~/.claude/settings.json` 的 `env.CLAUDE_CODE_PLUGIN_DIRS` 指向了 `~/.claude/plugins/local/aurora-statusline`。 |
+| Codex CLI 状态栏没变化 | 确认 `~/.codex/config.toml` 已合并 [`codex-cli/config.snippet.toml`](./codex-cli/config.snippet.toml) 里的 `[tui]` 与 `[mcp_servers.aurora]`，然后重开一次 `codex` 会话（重载 MCP 子进程）。 |
+| 四分之一窄屏会不会换行错乱？ | 不会。已内置多级自适应退化（依次省略渠道名、弱后缀、`Context`、TPS 仪、`cache`、`1M`），优先保住 `tps` 与 `avg`，30 列窄窗格下零换行。 |
 
 ---
 
-## 三端 CLI 对应关系
+## 五、macOS / Linux / 其他终端手动配置
 
-| CLI | 状态栏入口 | 会话标题位置 | 说明 |
-| --- | --- | --- | --- |
-| **Claude Code** | `claude-code/statusline.py` + `aurora-statusline` 插件 | 原生输入栏右上角 | 10fps 矢量动画、`/bar` 热切、3s 滑动窗口 TPS、`$.agent.list()` 实时汇总 |
-| **Codex CLI** | `codex-cli/statusline.py`（MCP `aurora`） | `[tui] terminal_title` | 同款科学矢量进度条 / 旋转徽章 / TPS 示波仪，自动读取 `/bar` 保存的 `prefs.json` 同步皮肤，右侧保留 2 列边距 |
-| **Antigravity CLI (`agy`)** | `agy-cli/statusline.cjs` | `agy-cli/title.cjs` | 同款科学矢量进度条 / 旋转徽章 / TPS 示波仪，自动读取 `prefs.json` 同步皮肤，支持窄屏渐进退化与终端标题 |
-
----
-
-## 贴纸工坊预览 & 二次开发
-
-### 在线互动展板（免安装直接试戴）
-- **「走近科学 · 终端贴纸工坊」**：https://usemagpie.ai/a/t5wqqdbsmc4l4pjn
-
-### 本地打开「走近科学 · 终端贴纸工坊」
-```powershell
-python -m http.server 8765
-# 浏览器访问 http://127.0.0.1:8765/studio/
-```
-
-### 修改矢量字形并重新生成 `ScienceLabBar.ttf`
-```powershell
-pip install fonttools
-python font/build_science_font.py
-Copy-Item font\ScienceLabBar.ttf claude-code\aurora-statusline\fonts\ScienceLabBar.ttf -Force
-```
-
-### 运行 Claude Code 插件校验与单元测试（12 项）
-```powershell
-claude plugin validate "$HOME\.claude\plugins\local\aurora-statusline"
-claude plugin test "$HOME\.claude\plugins\local\aurora-statusline"
-```
+状态栏代码本身跨平台（Python / Node / TypeScript）。在非 Windows Terminal 终端里，只需安装 [`font/ScienceLabBar.ttf`](./font/ScienceLabBar.ttf)（或 [`font/SciencePixelBar.ttf`](./font/SciencePixelBar.ttf)）并配置为回退字体：
+- **WezTerm**：`config.font = wezterm.font_with_fallback({ 'JetBrains Mono', 'ScienceLabBar' })`
+- **Kitty**：`symbol_map U+E900-U+EA7F ScienceLabBar`
+- **iTerm2**：Profiles → Text → 勾选 Use a different font for non-ASCII text，或配合 Nerd/Fallback 配置。
 
 ---
 
-## 仓库目录结构
+## 六、一键卸载 / 还原
+
+想还原 Windows Terminal 字体配置并移除补丁字体，执行：
+
+```powershell
+.\install.ps1 -Uninstall
+```
+
+执行后重开 Windows Terminal 即可恢复原状。
+
+---
+
+## 七、贴纸工坊预览 & 二次定制字形
+
+- **在线展板（免安装试戴矢量 + 像素双版）**：https://usemagpie.ai/a/t5wqqdbsmc4l4pjn
+- **本地启动贴纸工坊**：
+  ```powershell
+  python -m http.server 8765
+  # 浏览器访问 http://127.0.0.1:8765/studio/
+  ```
+- **修改矢量或像素字形并重新编译字体**（依赖 `pip install fonttools`）：
+  ```powershell
+  python font/build_science_font.py          # 重新生成 font/ScienceLabBar.ttf
+  python font/build_pixel_science_font.py    # 重新生成 font/SciencePixelBar.ttf
+  ```
+- **运行 Claude Code 插件校验与 12 项单元测试**：
+  ```powershell
+  claude plugin validate "$HOME\.claude\plugins\local\aurora-statusline"
+  claude plugin test "$HOME\.claude\plugins\local\aurora-statusline"
+  ```
+
+---
+
+## 八、仓库目录结构
 
 ```text
 aurora-cli-statusline/
-├── install.ps1                        # Windows 一键开箱安装脚本
+├── install.ps1                        # Windows 一键安装 / 切像素版 / 卸载脚本
 ├── assets/
-│   ├── hero-statusline.gif            # 主状态栏 10fps 实机动画
+│   ├── hero-statusline.gif            # 主状态栏 2x Retina 10fps 动图
 │   ├── bars-showcase.gif              # 6 套满血消耗进度条 + 残血告警对比
 │   └── badges-meters.gif              # 6 套科学徽章 + 4 套 TPS 示波仪对比
 ├── font/
-│   ├── ScienceLabBar.ttf              # 91 KB 矢量补丁字体（298 字形）
-│   └── build_science_font.py          # fontTools 矢量字形生成源码
+│   ├── ScienceLabBar.ttf              # 91 KB 矢量科学补丁字体（298 字形）
+│   ├── SciencePixelBar.ttf            # 61 KB 8-BIT 像素科学补丁字体（296 字形）
+│   ├── build_science_font.py          # 矢量科学字体 fontTools 源码
+│   └── build_pixel_science_font.py    # 像素科学字体 fontTools 源码
 ├── studio/
-│   └── index.html                     # 「走近科学 · 终端贴纸工坊」交互预览页
+│   └── index.html                     # 「走近科学 · 终端贴纸工坊」双模式交互预览页
 ├── claude-code/
-│   ├── statusline.py                  # ~/.claude/statusline.py
-│   └── aurora-statusline/             # CC 进程内状态栏插件（源码 + 12 项测试）
+│   ├── statusline.py                  # ~/.claude/statusline.py（增量偏移缓存）
+│   └── aurora-statusline/             # CC 进程内 10fps 插件（/bar 热切 + 实时 TPS + 子代理汇总 + 12 项测试）
 ├── codex-cli/
-│   ├── statusline.py                  # Codex CLI MCP 状态栏脚本
+│   ├── statusline.py                  # Codex CLI MCP 状态栏（自动联动 prefs.json）
 │   └── config.snippet.toml            # ~/.codex/config.toml 参考配置
 └── agy-cli/
-    ├── statusline.cjs                 # agy CLI 状态栏脚本
+    ├── statusline.cjs                 # agy CLI 状态栏（自动联动 prefs.json）
     ├── title.cjs                      # agy CLI 终端标题脚本
     └── settings.snippet.json          # ~/.gemini/antigravity-cli/settings.json 参考配置
 ```

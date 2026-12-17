@@ -1,10 +1,17 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>走近科学 · 终端贴纸工坊</title>
+  <title>走近科学 · 8-BIT 像素版 vs 矢量原版对比</title>
   <style>
+        @font-face {
+      font-family: "SciencePixelBar";
+      src: url("../font/SciencePixelBar.ttf") format("truetype");
+      font-weight: normal;
+      font-style: normal;
+      font-display: block;
+    }
     @font-face {
       font-family: "ScienceLabBar";
       src: url("../font/ScienceLabBar.ttf") format("truetype");
@@ -72,6 +79,12 @@
       gap: 8px;
     }
 
+    .mode-btn.active {
+      border-color: #94e2d5 !important;
+      background: #1d3538 !important;
+      color: #dffcf6 !important;
+    }
+
     .preset-bar {
       display: flex;
       flex-wrap: wrap;
@@ -109,17 +122,22 @@
     .wt-term {
       position: relative;
       z-index: 1;
-      font-family: "Consolas", "ScienceLabBar", "Microsoft YaHei UI", monospace;
+      font-family: "Consolas", var(--sci-font, "ScienceLabBar"), "Microsoft YaHei UI", monospace;
       font-size: var(--term-size);
       line-height: 1.5;
-      white-space: pre;
+      white-space: normal;
       font-variant-ligatures: none;
       -webkit-font-smoothing: antialiased;
     }
 
     .sci {
-      font-family: "ScienceLabBar", "Consolas", monospace;
+      font-family: var(--sci-font, "ScienceLabBar"), "Consolas", monospace;
       letter-spacing: 0;
+    }
+
+    .sp {
+      display: inline-block;
+      width: 1ch;
     }
 
     .prompt-line {
@@ -259,7 +277,7 @@
     }
 
     .sticker-preview {
-      font-family: "Consolas", "ScienceLabBar", monospace;
+      font-family: "Consolas", var(--sci-font, "SciencePixelBar"), monospace;
       font-size: 20px;
       line-height: 1.3;
       white-space: pre;
@@ -353,7 +371,7 @@
     <!-- Live Terminal Stage -->
     <div class="stage-sticky">
       <div class="wt-top">
-        <span>Windows Terminal 实机效果（Consolas + ScienceLabBar 真实矢量字体 · 10fps）</span>
+        <span style="display:inline-flex;align-items:center;gap:8px;"><strong style="color:#f9e2af;">渲染风格：</strong><button class="preset-btn mode-btn active" id="modeVecBtn">矢量科学原版</button><button class="preset-btn mode-btn" id="modePixelBtn">8-BIT 像素科学版</button></span>
         <div class="preset-bar">
           <button class="preset-btn" data-preset="fresh">满血开局 0%</button>
           <button class="preset-btn" data-preset="coding">日常编码 42%</button>
@@ -463,11 +481,12 @@
     const MODS = [
       { id: "lowRed",  label: "残血告警呼吸（≥80% 已用时剩余条变暖红脉冲）" },
       { id: "effPill", label: "思考强度矢量圆角胶囊（xhigh 两侧无缝半圆帽）" },
-      { id: "badgeRight", label: "徽章放到子代理状态旁（默认放模型名前）" },
+      { id: "badgeRight", label: "徽章放到子代理状态旁（默认放思考强度与 Google 之间）" },
     ];
 
     const state = {
-      bar: "dna",
+      fontMode: "vector",
+      bar: "pcb",
       badge: "atom",
       tpsMeter: "ecg",
       mods: { lowRed: true, effPill: false, badgeRight: false },
@@ -580,14 +599,14 @@
       const f16 = ((Math.floor(tpsPhaseVal) % 16) + 16) % 16;
       if (id === "ecg") {
         if (tpsVal <= 0) {
-          return `<span class="sci" style="color:#5c637e">${String.fromCodePoint(0xE950).repeat(4)}</span> `;
+          return `<span class="sci" style="color:#5c637e">${String.fromCodePoint(0xE950).repeat(4)}</span><span class="sp"></span>`;
         }
         let s = "";
         for (let i = 0; i < 4; i++) {
           const idx = (((i * 4 + f16) % 16) + 16) % 16;
           s += String.fromCodePoint(0xE940 + idx);
         }
-        return `<span class="sci" style="color:${col}">${s}</span> `;
+        return `<span class="sci" style="color:${col}">${s}</span><span class="sp"></span>`;
       }
       if (id === "fft") {
         let s = "";
@@ -597,14 +616,14 @@
           const lvl = tpsVal <= 0 ? 0 : Math.min(15, Math.max(1, Math.round((0.18 + 0.82 * norm * osc) * 15)));
           s += String.fromCodePoint(0xEA10 + lvl);
         }
-        return `<span class="sci" style="color:${col}">${s}</span> `;
+        return `<span class="sci" style="color:${col}">${s}</span><span class="sp"></span>`;
       }
       if (id === "gyro") {
-        return `<span class="sci" style="color:${col}">${String.fromCodePoint(0xEA00 + f16)}</span> `;
+        return `<span class="sci" style="color:${col}">${String.fromCodePoint(0xEA00 + f16)}</span><span class="sp"></span>`;
       }
       if (id === "cradle") {
         const f = tpsVal <= 0 ? 0 : f16;
-        return `<span class="sci" style="color:${col}">${String.fromCodePoint(0xEA50 + f, 0xEA60 + f)}</span> `;
+        return `<span class="sci" style="color:${col}">${String.fromCodePoint(0xEA50 + f, 0xEA60 + f)}</span><span class="sp"></span>`;
       }
       return "";
     }
@@ -652,8 +671,9 @@
       const tName = TPS_METERS.find((x) => x.id === state.tpsMeter).name;
       const extras = MODS.filter((m) => state.mods[m.id]).map((m) => m.label.split("（")[0]);
       const extraTxt = extras.length ? extras.join(" + ") : "无";
+      const modeLabel = state.fontMode === "pixel" ? "8-BIT 像素科学版" : "矢量科学原版";
       document.getElementById("comboSummary").innerHTML =
-        `当前搭配：主进度条 <b>${bName}</b> · 科学徽章 <b>${gName}</b> · TPS 仪 <b>${tName}</b> · 修饰 <b>${extraTxt}</b>`;
+        `当前搭配（<b>${modeLabel}</b>）：主进度条 <b>${bName}</b> · 科学徽章 <b>${gName}</b> · TPS 仪 <b>${tName}</b> · 修饰 <b>${extraTxt}</b>`;
     }
 
     function renderAll() {
@@ -664,11 +684,13 @@
         ? `<span class="eff-pill"><span class="sci" style="color:#3b273c">${String.fromCodePoint(0xEA40)}</span><b style="background:#3b273c;color:#f8b2e0;padding:0 3px;">xhigh</b><span class="sci" style="color:#3b273c">${String.fromCodePoint(0xEA41)}</span></span>`
         : `<b style="color:#f8b2e0">xhigh</b>`;
 
-      const leftBadge = (!state.mods.badgeRight && badgeHtml) ? `${badgeHtml} ` : "";
-      const rightAgentBadge = (state.mods.badgeRight && badgeHtml && state.agents > 0) ? `${badgeHtml} ` : "";
+      const midSep = (!state.mods.badgeRight && badgeHtml)
+        ? `<span class="sp"></span>${badgeHtml}<span class="sp"></span>`
+        : `<span style="color:#545a72"> • </span>`;
+      const rightAgentBadge = (state.mods.badgeRight && badgeHtml && state.agents > 0) ? `${badgeHtml}<span class="sp"></span>` : "";
 
       document.getElementById("liveRow1").innerHTML =
-        `<span class="sl">${leftBadge}<b style="color:#e4eafc">gemini-4-neon</b><span style="color:#98a0bc">-cc-format </span>${effHtml}<span style="color:#545a72"> • </span><span style="color:#acb4d0">Google</span></span>` +
+        `<span class="sl"><b style="color:#e4eafc">gemini-4-neon</b><span style="color:#98a0bc">-cc-format </span>${effHtml}${midSep}<span style="color:#acb4d0">Google</span></span>` +
         `<span class="sr"><b style="color:#89b4fa">51.40M</b><span style="color:#888fa8"> tokens</span></span>`;
 
       const pctCol = state.pct >= 80 ? "#f38ba8" : "#fab387";
@@ -714,7 +736,20 @@
       }
     }
 
+    function setFontMode(mode) {
+      state.fontMode = mode === "pixel" ? "pixel" : "vector";
+      const isPixel = state.fontMode === "pixel";
+      document.documentElement.style.setProperty("--sci-font", isPixel ? '"SciencePixelBar"' : '"ScienceLabBar"');
+      document.getElementById("modePixelBtn")?.classList.toggle("active", isPixel);
+      document.getElementById("modeVecBtn")?.classList.toggle("active", !isPixel);
+      updateSummary();
+      renderAll();
+    }
+
     // Event wiring
+    document.getElementById("modePixelBtn")?.addEventListener("click", () => setFontMode("pixel"));
+    document.getElementById("modeVecBtn")?.addEventListener("click", () => setFontMode("vector"));
+
     document.getElementById("barGrid").addEventListener("click", (e) => {
       const btn = e.target.closest("[data-bar]");
       if (!btn) return;
@@ -795,8 +830,7 @@
     });
 
     buildGrids();
-    updateSummary();
-    renderAll();
+    setFontMode("vector");
 
     setInterval(() => {
       state.phase += 0.52;
@@ -809,3 +843,4 @@
   </script>
 </body>
 </html>
+
