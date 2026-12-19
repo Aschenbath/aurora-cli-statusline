@@ -59,23 +59,59 @@ const PALETTE = {
 };
 
 const PREFS_PATH = path.join(os.homedir(), '.claude', 'plugins', 'local', 'aurora-statusline', 'prefs.json');
-const DEFAULT_PREFS = { bar: 'pcb', badge: 'atom', badgePos: 'mid', tpsMeter: 'ecg', lowRed: true };
+const BAR_ORDER = [
+  'pcb', 'dna', 'ecg', 'quantum', 'solenoid', 'vernier',
+  'eye', 'fiber', 'tape', 'polymer', 'axon', 'chirp', 'vortex', 'gears', 'feynman', 'warp',
+];
+const BADGE_SET = ['atom', 'planet', 'cradle', 'radar', 'benzene', 'isotope', 'helix', 'prism', 'pulsar', 'pendulum', 'magnet', 'crystal', 'off'];
+const TPS_SET = ['ecg', 'fft', 'gyro', 'cradle', 'osc', 'gauge', 'binary', 'off'];
+const CYCLE_TRIGGER_PCT = 95;
+const CYCLE_RESET_PCT = 80;
+const DEFAULT_PREFS = { bar: 'pcb', badge: 'atom', badgePos: 'mid', tpsMeter: 'ecg', lowRed: true, cycle: false, doppler: false, phaseShift: false };
 
 function loadSciencePrefs() {
   try {
     const raw = JSON.parse(fs.readFileSync(PREFS_PATH, 'utf8'));
     const prefs = { ...DEFAULT_PREFS };
     if (raw && typeof raw === 'object') {
-      if (['pcb', 'dna', 'ecg', 'quantum', 'solenoid', 'vernier'].includes(raw.bar)) prefs.bar = raw.bar;
-      if (['atom', 'planet', 'cradle', 'radar', 'benzene', 'isotope', 'off'].includes(raw.badge)) prefs.badge = raw.badge;
+      if (BAR_ORDER.includes(raw.bar)) prefs.bar = raw.bar;
+      if (BADGE_SET.includes(raw.badge)) prefs.badge = raw.badge;
       if (['mid', 'left', 'right', 'footer'].includes(raw.badgePos)) prefs.badgePos = raw.badgePos;
-      if (['ecg', 'fft', 'gyro', 'cradle', 'off'].includes(raw.tpsMeter)) prefs.tpsMeter = raw.tpsMeter;
+      if (TPS_SET.includes(raw.tpsMeter)) prefs.tpsMeter = raw.tpsMeter;
       if (typeof raw.lowRed === 'boolean') prefs.lowRed = raw.lowRed;
+      if (typeof raw.cycle === 'boolean') prefs.cycle = raw.cycle;
+      if (typeof raw.doppler === 'boolean') prefs.doppler = raw.doppler;
+      if (typeof raw.phaseShift === 'boolean') prefs.phaseShift = raw.phaseShift;
     }
     return prefs;
   } catch {
     return DEFAULT_PREFS;
   }
+}
+
+function maybeCycleBar(prefs, state, ctxPct) {
+  if (!prefs.cycle || ctxPct === null || ctxPct === undefined || !Number.isFinite(Number(ctxPct))) {
+    return prefs;
+  }
+  const pct = Number(ctxPct);
+  const dirs = resolveAppDataDirs(state);
+  const statePath = path.join(dirs[0] || path.join(os.homedir(), '.gemini', 'antigravity-cli'), 'cache', 'statusline-cycle-state.json');
+  const cid = safeConversationId(state) || '__default__';
+  const map = readJsonSafe(statePath) || {};
+  const armed = map[cid] !== false;
+  if (pct >= CYCLE_TRIGGER_PCT && armed) {
+    const idx = BAR_ORDER.indexOf(prefs.bar);
+    const nextPrefs = { ...prefs, bar: BAR_ORDER[(idx + 1) % BAR_ORDER.length] };
+    writeJsonAtomic(PREFS_PATH, nextPrefs);
+    map[cid] = false;
+    writeJsonAtomic(statePath, map);
+    return nextPrefs;
+  }
+  if (pct <= CYCLE_RESET_PCT && !armed) {
+    map[cid] = true;
+    writeJsonAtomic(statePath, map);
+  }
+  return prefs;
 }
 
 function scaleRgb(rgb, factor) {
@@ -87,11 +123,12 @@ function scaleRgb(rgb, factor) {
 }
 
 function badgeColor(style) {
-  if (style === 'planet') return PALETTE.effortFg;
-  if (style === 'cradle') return PALETTE.yellow;
-  if (style === 'radar') return PALETTE.green;
-  if (style === 'benzene') return PALETTE.orange;
-  if (style === 'isotope') return PALETTE.coral;
+  if (style === 'planet' || style === 'prism') return PALETTE.effortFg;
+  if (style === 'cradle' || style === 'pendulum') return PALETTE.yellow;
+  if (style === 'radar' || style === 'helix') return PALETTE.green;
+  if (style === 'benzene' || style === 'magnet') return PALETTE.orange;
+  if (style === 'isotope' || style === 'pulsar') return PALETTE.coral;
+  if (style === 'crystal') return PALETTE.blue;
   return PALETTE.teal;
 }
 
@@ -104,6 +141,12 @@ function buildBadgeGlyph(style, phase) {
   if (style === 'cradle') return String.fromCodePoint(0xea50 + f16, 0xea60 + f16);
   if (style === 'radar') return String.fromCodePoint(0xea20 + f16, 0xea30 + f16);
   if (style === 'benzene') return String.fromCodePoint(0xe9f0 + f8);
+  if (style === 'helix') return String.fromCodePoint(0xebc0 + f16);
+  if (style === 'prism') return String.fromCodePoint(0xebd0 + f16, 0xebe0 + f16);
+  if (style === 'pulsar') return String.fromCodePoint(0xebf0 + f16, 0xec00 + f16);
+  if (style === 'pendulum') return String.fromCodePoint(0xec10 + f16, 0xec20 + f16);
+  if (style === 'magnet') return String.fromCodePoint(0xec30 + f16);
+  if (style === 'crystal') return String.fromCodePoint(0xec40 + f16);
   return String.fromCodePoint(0xea70 + f16);
 }
 
@@ -142,6 +185,38 @@ function buildTpsMeterSpan(style, isActive, tpsVal, phase, activeRgb) {
         sheen: isActive ? 0.78 : 0.22,
       },
       width: 1,
+    };
+  }
+  if (style === 'osc') {
+    if (!isActive) {
+      return { span: { text: String.fromCodePoint(0xe950).repeat(4), rgb: PALETTE.ecgIdle, sheen: 0.22 }, width: 4 };
+    }
+    let text = '';
+    for (let i = 0; i < 4; i += 1) {
+      text += String.fromCodePoint(0xec50 + (((i * 4 + f16) % 16) + 16) % 16);
+    }
+    return { span: { text, rgb: activeRgb, sheen: 0.78 }, width: 4 };
+  }
+  if (style === 'gauge') {
+    const lvl = isActive ? Math.min(15, Math.max(1, Math.round((Math.min(120, tpsVal || 20) / 120) * 15))) : 0;
+    return {
+      span: {
+        text: String.fromCodePoint(0xec60 + lvl, 0xec70 + lvl),
+        rgb: isActive ? activeRgb : PALETTE.ecgIdle,
+        sheen: isActive ? 0.78 : 0.22,
+      },
+      width: 2,
+    };
+  }
+  if (style === 'binary') {
+    const f2 = ((f16 + 7) % 16 + 16) % 16;
+    return {
+      span: {
+        text: String.fromCodePoint(0xec80 + (isActive ? f16 : 0), 0xec80 + (isActive ? f2 : 0)),
+        rgb: isActive ? activeRgb : PALETTE.ecgIdle,
+        sheen: isActive ? 0.78 : 0.22,
+      },
+      width: 2,
     };
   }
   const cf = isActive ? f16 : 0;
@@ -685,10 +760,20 @@ function tpsColor(tpsVal) {
   return PALETTE.coral;
 }
 
-function buildBarSpans(percent, width, phase, style = 'pcb', lowRed = true) {
+function dopplerBarStops(percent) {
+  const p = Number(percent) || 0;
+  if (p < 35) return [[120, 165, 255], [148, 226, 255], [160, 140, 255], [137, 180, 250]];
+  if (p < 65) return [[148, 226, 213], [166, 227, 161], [249, 226, 155], [148, 226, 213]];
+  if (p < 80) return [[249, 210, 149], [250, 179, 135], [245, 155, 130], [249, 210, 149]];
+  return PALETTE.dangerStops;
+}
+
+function buildBarSpans(percent, width, phase, style = 'pcb', lowRed = true, doppler = false, phaseShift = false) {
+  const numPct = percent !== null && percent !== undefined ? Number(percent) : 0;
+  const effStyle = phaseShift ? (numPct < 40 ? 'warp' : (numPct < 75 ? 'eye' : 'chirp')) : style;
   let filled = width;
   if (percent !== null && percent !== undefined) {
-    const clamped = Math.max(0, Math.min(100, Number(percent)));
+    const clamped = Math.max(0, Math.min(100, numPct));
     const remaining = 100 - clamped;
     filled = Math.round((remaining / 100) * width);
     if (remaining > 0 && filled === 0) filled = 1;
@@ -696,8 +781,8 @@ function buildBarSpans(percent, width, phase, style = 'pcb', lowRed = true) {
   }
   filled = Math.max(0, Math.min(width, filled));
 
-  const isCritical = lowRed && percent !== null && percent !== undefined && Number(percent) >= 80;
-  const stops = isCritical ? PALETTE.dangerStops : (style === 'ecg' ? PALETTE.ecgBarStops : PALETTE.barStops);
+  const isCritical = lowRed && percent !== null && percent !== undefined && numPct >= 80;
+  const stops = doppler ? dopplerBarStops(numPct) : (isCritical ? PALETTE.dangerStops : (effStyle === 'ecg' ? PALETTE.ecgBarStops : PALETTE.barStops));
   const denom = Math.max(1, width - 1);
   const colorPhase = (phase * 0.24) % 1;
   const pulse = 0.35 + 0.35 * Math.sin(phase * Math.PI * 1.4);
@@ -705,17 +790,41 @@ function buildBarSpans(percent, width, phase, style = 'pcb', lowRed = true) {
   const step16 = ((Math.floor(phase * 5.2) % 16) + 16) % 16;
   const tileShift = Math.floor(phase * 1.3);
   const spans = [];
+  let chirpPh = ((-step16 % 8) + 8) % 8;
 
   const pickCp = (i, lit, isTip) => {
-    if (style === 'dna') return (lit ? 0xe900 : 0xe920) + ((((i * 4 - step16) % 16) + 16) % 16);
-    if (style === 'ecg') return lit ? 0xe940 + ((((i * 4 + step16) % 16) + 16) % 16) : 0xe950;
-    if (style === 'quantum') return lit ? 0xe960 + ((((i * 4 - step16) % 16) + 16) % 16) : 0xe970;
-    if (style === 'solenoid') return (lit ? 0xe980 : 0xe990) + (((-step16 % 16) + 16) % 16);
-    if (style === 'vernier') {
+    if (effStyle === 'dna') return (lit ? 0xe900 : 0xe920) + ((((i * 4 - step16) % 16) + 16) % 16);
+    if (effStyle === 'ecg') return lit ? 0xe940 + ((((i * 4 + step16) % 16) + 16) % 16) : 0xe950;
+    if (effStyle === 'quantum') return lit ? 0xe960 + ((((i * 4 - step16) % 16) + 16) % 16) : 0xe970;
+    if (effStyle === 'solenoid') return (lit ? 0xe980 : 0xe990) + (((-step16 % 16) + 16) % 16);
+    if (effStyle === 'vernier') {
       if (isTip) return 0xe9a2;
       if (lit) return i % 4 === 0 ? 0xe9a1 : 0xe9a0;
       return 0xe9a3;
     }
+    if (effStyle === 'eye') return lit ? 0xea80 + ((((i * 8 - step16) % 16) + 16) % 16) : 0xea90;
+    if (effStyle === 'fiber') return lit ? 0xeaa0 + ((((i * 8 - step16) % 16) + 16) % 16) : 0xeab0;
+    if (effStyle === 'tape') return lit ? 0xeac0 + ((((i * 4 - step16) % 16) + 16) % 16) : 0xead0;
+    if (effStyle === 'polymer') return (lit ? 0xeae0 : 0xeaf0) + ((((i * 4 - step16) % 16) + 16) % 16);
+    if (effStyle === 'axon') return (lit ? 0xeb00 : 0xeb10) + ((((i * 8 - step16) % 16) + 16) % 16);
+    if (effStyle === 'chirp') {
+      if (!lit) return 0xeb38;
+      const frac = filled <= 1 ? 1 : i / (filled - 1);
+      const tier = isCritical ? 2 : (frac < 0.36 ? 0 : (frac < 0.72 ? 1 : 2));
+      const cp = 0xeb20 + tier * 8 + (chirpPh % 8);
+      chirpPh = (chirpPh + (tier === 0 ? 2 : (tier === 1 ? 4 : 8))) % 8;
+      return cp;
+    }
+    if (effStyle === 'vortex') return lit ? 0xeb40 + ((((i * 8 - step16) % 16) + 16) % 16) : 0xeb50;
+    if (effStyle === 'gears') {
+      if (!lit) return 0xeb70;
+      return 0xeb60 + (i % 2 === 0 ? (((-step16 % 16) + 16) % 16) : (((step16 + 8) % 16) + 16) % 16);
+    }
+    if (effStyle === 'feynman') {
+      if (isTip) return 0xeb90;
+      return lit ? 0xeb80 + ((((i * 4 - step16) % 16) + 16) % 16) : 0xeb91;
+    }
+    if (effStyle === 'warp') return lit ? 0xeba0 + ((((i * 4 - step16) % 16) + 16) % 16) : 0xebb0 + (i % 4);
     return (lit ? 0xe9a8 : 0xe9ac) + ((((i - tileShift) % 4) + 4) % 4);
   };
 
@@ -724,15 +833,15 @@ function buildBarSpans(percent, width, phase, style = 'pcb', lowRed = true) {
     const isTip = i === filled - 1 && filled < width;
     const glyph = String.fromCodePoint(pickCp(i, true, isTip));
     let col = gradientRgb(stops, pos * 0.85 - colorPhase);
-    if (style === 'pcb') {
+    if (effStyle === 'pcb' || effStyle === 'axon' || effStyle === 'fiber' || effStyle === 'feynman') {
       const wave = Math.pow(0.5 + 0.5 * Math.sin(i * 0.65 - phase * 2.1), 5);
-      col = lerpRgb(col, PALETTE.barTip, wave * 0.52);
+      col = lerpRgb(col, PALETTE.barTip, wave * 0.5);
     }
     if (isCritical) col = scaleRgb(col, dangerBreath);
     if (isTip) {
-      spans.push({ text: glyph, rgb: lerpRgb(col, PALETTE.barTip, style === 'vernier' ? 0.78 : pulse), sheen: 0.85 });
+      spans.push({ text: glyph, rgb: lerpRgb(col, PALETTE.barTip, effStyle === 'vernier' || effStyle === 'feynman' ? 0.78 : pulse), sheen: 0.85 });
     } else {
-      spans.push({ text: glyph, rgb: col, sheen: style === 'pcb' ? 0.72 : 0.78 });
+      spans.push({ text: glyph, rgb: col, sheen: effStyle === 'pcb' ? 0.72 : 0.78 });
     }
   }
   if (filled < width) {
@@ -845,7 +954,7 @@ function render(state, options = {}) {
     ? convStats.cachePct
     : null;
 
-  const prefs = loadSciencePrefs();
+  const prefs = maybeCycleBar(loadSciencePrefs(), state, ctxPct);
   const isBusy = Boolean(state?.is_working || state?.isWorking || state?.status === 'running' || state?.status === 'working');
   const tpsGap = cols < 80 ? ' ' : '  ';
   const shownLast = lastTpsText ?? avgTpsText ?? '--';
@@ -979,7 +1088,7 @@ function render(state, options = {}) {
     left2Spans.push({ text: ' ', rgb: PALETTE.dim, sheen: 0 });
   }
   if (chosen.hasBar && barWidth > 0) {
-    left2Spans.push(...buildBarSpans(ctxPct, barWidth, phase, prefs.bar, prefs.lowRed));
+    left2Spans.push(...buildBarSpans(ctxPct, barWidth, phase, prefs.bar, prefs.lowRed, prefs.doppler, prefs.phaseShift));
     left2Spans.push({ text: ' ', rgb: PALETTE.dim, sheen: 0 });
   }
   left2Spans.push({ text: pctText, rgb: pctRgb, sheen: 0.74, bold: true });

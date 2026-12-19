@@ -1,6 +1,13 @@
 import type { AgentInfo } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
-import { parseStatusText } from './register.tsx'
+import {
+  completeBarSuggestions,
+  computeOverlapLastTps,
+  intervalsDurationMs,
+  mergeIntervals,
+  parseStatusText,
+  resolveUniqueBarPrefix,
+} from './register.tsx'
 
 const ACTIVE_TEXT = [
   '\x1b[38;2;226;232;250mgemini-4-neon-cc-format\x1b[0m \x1b[38;2;243;166;214mxhigh\x1b[0m \x1b[38;2;69;71;90m•\x1b[0m \x1b[38;2;166;173;200mGoogle [demo]\x1b[0m              \x1b[38;2;137;180;250m5.45M\x1b[0m tokens',
@@ -23,12 +30,12 @@ const SETTLED_FROM_SCRIPT_TEXT = [
 ].join('\n')
 
 const CJK_FALLBACK_TEXT = [
-  'GPT-6.3 Astra medium • 演示渠道 2  │  12.4K tokens',
+  'GPT-6.3 Astra medium • 星光 2  │  12.4K tokens',
   '1M Context ━━──────── 18% · cache 81%  │  52 tps  avg 46',
 ].join('\n')
 
 const LEGACY_TEXT = [
-  '\x1b[38;2;226;232;250mgemini-4-neon-cc-format · google-cloud [demo]\x1b[0m · \x1b[38;2;243;166;214mhigh\x1b[0m                    \x1b[38;2;137;180;250m5.45M\x1b[0m tokens',
+  '\x1b[38;2;226;232;250mgemini-4-neon-cc-format · Google [demo]\x1b[0m · \x1b[38;2;243;166;214mhigh\x1b[0m                    \x1b[38;2;137;180;250m5.45M\x1b[0m tokens',
   '\x1b[38;2;148;226;213m1M\x1b[0m Context ━━━━━━────────── 38% · cache 94%                    24 tps  avg 31',
 ].join('\n')
 
@@ -505,7 +512,7 @@ test('parses CJK model names and fallback divider output', async ($, on) => {
   expect(await ui.keepsBeneath()).toBe(false)
 
   const fullText = collectText(await ui.findAll({ type: 'Text' }))
-  expect(fullText).toMatch(/GPT-6\.3 Astra medium [\uE9B0-\uE9BF][\uE9C0-\uE9CF] 演示渠道 2/)
+  expect(fullText).toMatch(/GPT-6\.3 Astra medium [\uE9B0-\uE9BF][\uE9C0-\uE9CF] 星光 2/)
   expect(fullText).toContain('52 tps')
   expect(fullText).toContain('avg 46')
 
@@ -530,9 +537,9 @@ test('keeps legacy format compatibility and puts effort right after model', asyn
   })
   expect(await legacy.keepsBeneath()).toBe(false)
   const legacyText = collectText(await legacy.findAll({ type: 'Text' }))
-  expect(legacyText).toMatch(/gemini-4-neon-cc-format high [\uE9B0-\uE9BF][\uE9C0-\uE9CF] google-cloud \[demo\]/)
+  expect(legacyText).toMatch(/gemini-4-neon-cc-format high [\uE9B0-\uE9BF][\uE9C0-\uE9CF] Google \[demo\]/)
   const parsedLegacy = parseStatusText(LEGACY_TEXT)
-  expect(parsedLegacy?.provider).toBe('google-cloud [demo]')
+  expect(parsedLegacy?.provider).toBe('Google [demo]')
   await legacy.unmount()
 })
 
@@ -583,7 +590,7 @@ test('degrades cleanly on quarter-screen widths while keeping tps and avg', asyn
   on('session.start', (_, e) => ({ cwd: e.cwd }))
 
   const narrowInput = [
-    'gemini-4-neon-cc-format xhigh • Google [demo]            136.40M tokens',
+    'gemini-4-neon-cc-format xhigh • Google [demo]      136.40M tokens',
     '1M Context ━━━━━━━━━━ 81% · cache 86%                    5.2 tps avg 28',
   ].join('\n')
 
@@ -833,5 +840,516 @@ test('switches Context bars, badges, and TPS meters live via /bar command', asyn
   expect(modeText).toMatch(/[\uE9B0-\uE9BF][\uE9C0-\uE9CF]/)
 
   await modeUi.unmount()
+  await ui.unmount()
+})
+
+test('computes interval-union avg and overlap-weighted last TPS across parallel subagents', async ($, on) => {
+  const clock = mock.clock(on)
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+
+  // Unit check pure interval helpers first
+  const merged = mergeIntervals([
+    { start: 1000, end: 5000 },
+    { start: 3000, end: 8000 },
+    { start: 10000, end: 12000 },
+  ])
+  expect(merged).toEqual([
+    { start: 1000, end: 8000 },
+    { start: 10000, end: 12000 },
+  ])
+  expect(intervalsDurationMs(merged)).toBe(9000)
+
+  // Partial overlap: A runs [0, 20s] at 30 tps (600 tok), B runs [10s, 20s] at 40 tps (400 tok)
+  // During latest step [10s, 20s]: aggregate throughput = 30 + 40 = 70 tps
+  const overlapTps = computeOverlapLastTps([
+    { startMs: 0, endMs: 20_000, outTokens: 600 },
+    { startMs: 10_000, endMs: 20_000, outTokens: 400 },
+  ])
+  expect(overlapTps).not.toBeNull()
+  expect(Math.abs((overlapTps ?? 0) - 70)).toBeLessThan(0.001)
+
+  let releaseAll!: () => void
+  const waitAll = new Promise<void>((resolve) => {
+    releaseAll = resolve
+  })
+
+  on('turn.step', async function* (_, e) {
+    yield { kind: 'text', index: 0, text: 'parallel output '.repeat(10) }
+    await waitAll
+    const usage = {
+      input_tokens: 1000,
+      output_tokens: 100,
+      cache_read_input_tokens: 0,
+      cache_creation_input_tokens: 0,
+      model: e.model,
+    }
+    yield { kind: 'stop', stopReason: 'end_turn', usage }
+    return {
+      turnId: e.turnId,
+      index: e.index,
+      answer: 'done',
+      toolUses: [],
+      stopReason: 'end_turn',
+      usage,
+    }
+  })
+
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  const ui = await $.ui.mount({
+    plugin: 'aurora-statusline',
+    component: 'StatusLine',
+    surface: 'terminal',
+    props: {
+      text: READY_SHORT_TEXT,
+      isManaged: false,
+      isWorking: true,
+      maxRows: 2,
+      columns: 100,
+    },
+  })
+  expect(await ui.keepsBeneath()).toBe(false)
+
+  // Start 3 subagents in parallel over the exact same 2.0s wall-clock span (each 100 tok -> 50 tps individually)
+  const s1 = $.turn.step({ turnId: 't1', index: 0, model: 'opus', messageCount: 1, agentId: 'sub-1' })
+  const s2 = $.turn.step({ turnId: 't2', index: 0, model: 'opus', messageCount: 1, agentId: 'sub-2' })
+  const s3 = $.turn.step({ turnId: 't3', index: 0, model: 'opus', messageCount: 1, agentId: 'sub-3' })
+  await Promise.all([s1.next(), s2.next(), s3.next()])
+
+  await clock.advance(2000)
+  releaseAll()
+  await Promise.all([
+    (async () => {
+      for await (const _c of s1) {}
+    })(),
+    (async () => {
+      for await (const _c of s2) {}
+    })(),
+    (async () => {
+      for await (const _c of s3) {}
+    })(),
+  ])
+
+  await clock.advance(100)
+  const settledText = collectText(await ui.findAll({ type: 'Text' }))
+  // Aggregate concurrent throughput = 300 tokens / 2.0s union wall time = 150 tps (NOT 300 / 6s = 50!)
+  expect(settledText).toContain('150 tps')
+  expect(settledText).toContain('avg 150')
+  expect(settledText).toContain('3.3K tokens')
+
+  await ui.unmount()
+})
+
+test('preserves v4 disk baseline on resumed session and merges pending subagents without double-counting', async ($, on) => {
+  const clock = mock.clock(on, { now: 1_700_000_100_000 })
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+
+  const transcriptPath = 'C:\\Users\\demo\\.claude\\projects\\C--Users-demo\\sess-resume.jsonl'
+  const t0 = clock.now()
+
+  let cachePayload: Record<string, unknown> = {
+    [transcriptPath]: {
+      version: 4,
+      tokens: 10_000_000,
+      total_out: 1_000,
+      active_wall_ms: 20_000,
+      last_tps: 50,
+      avg_tps: 50,
+      source_tokens: { __main__: 8_000_000, 'sub-old': 2_000_000 },
+      source_watermarks: { __main__: [t0 - 5000, t0 - 1000], 'sub-old': [t0 - 4000, t0 - 1000] },
+      merged_tail: [[t0 - 5000, t0 - 1000]],
+      tail_steps: [[t0 - 5000, t0 - 1000, 200]],
+    },
+  }
+
+  let cacheReads = 0
+  on('session.info', () => ({ value: { transcriptPath } }))
+  on('fs.read', (_, e) => {
+    if (e.path.replace(/\\/g, '/').endsWith('/.claude/statusline-token-cache.json')) {
+      cacheReads += 1
+      return { value: JSON.stringify(cachePayload) }
+    }
+    return { value: '{}' }
+  })
+
+  let releaseStep!: () => void
+  const waitStep = new Promise<void>((resolve) => {
+    releaseStep = resolve
+  })
+
+  on('turn.step', async function* (_, e) {
+    yield { kind: 'text', index: 0, text: 'fast subagent burst' }
+    await waitStep
+    const usage = {
+      input_tokens: 99_600,
+      output_tokens: 400,
+      cache_read_input_tokens: 0,
+      cache_creation_input_tokens: 0,
+      model: e.model,
+    }
+    yield { kind: 'stop', stopReason: 'end_turn', usage }
+    return {
+      turnId: e.turnId,
+      index: e.index,
+      answer: 'fast subagent burst',
+      toolUses: [],
+      stopReason: 'end_turn',
+      usage,
+    }
+  })
+
+  const RESUMED_SCRIPT_TEXT = [
+    'opus high                                                   10M tokens',
+    '1M Context ━━━━────────── 30% · cache 85%               50 tps  avg 50',
+  ].join('\n')
+
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  const ui = await $.ui.mount({
+    plugin: 'aurora-statusline',
+    component: 'StatusLine',
+    surface: 'terminal',
+    props: {
+      text: RESUMED_SCRIPT_TEXT,
+      isManaged: false,
+      isWorking: true,
+      maxRows: 2,
+      columns: 100,
+    },
+  })
+  expect(await ui.keepsBeneath()).toBe(false)
+
+  // Allow initial syncBaseline to resolve
+  await clock.advance(100)
+  expect(cacheReads).toBeGreaterThanOrEqual(1)
+  const initialText = collectText(await ui.findAll({ type: 'Text' }))
+  expect(initialText).toContain('10M tokens')
+  expect(initialText).toContain('avg 50')
+
+  // Run a 2s subagent step with 400 out tokens (200 tps) and 100K total tokens
+  await clock.advance(900)
+  const subStart = clock.now()
+  const subStream = $.turn.step({
+    turnId: 'turn-sub-fast',
+    index: 0,
+    model: 'opus',
+    messageCount: 1,
+    agentId: 'sub-new',
+  })
+  await subStream.next()
+  await clock.advance(2_000)
+  releaseStep()
+  for await (const _c of subStream) {}
+  const subEnd = clock.now()
+  await clock.advance(100)
+
+  const afterSubText = collectText(await ui.findAll({ type: 'Text' }))
+  // tokens immediately reflects 10M + 100K = 10.10M
+  expect(afterSubText).toContain('10.10M tokens')
+  // last tps reflects the just-finished 200 tps subagent step
+  expect(afterSubText).toContain('200 tps')
+  // avg MUST merge with disk history: (1_000 + 400) / (20 + 2) = 63.64 -> avg 64 (neither stale 50 nor partial 200!)
+  expect(afterSubText).toContain('avg 64')
+
+  // Now simulate statusline.py catching up and absorbing sub-new into disk v4 cache
+  cachePayload = {
+    [transcriptPath]: {
+      version: 4,
+      tokens: 10_100_000,
+      total_out: 1_400,
+      active_wall_ms: 22_000,
+      last_tps: 200,
+      avg_tps: 1_400 / 22,
+      source_tokens: { __main__: 8_000_000, 'sub-old': 2_000_000, 'sub-new': 100_000 },
+      source_watermarks: {
+        __main__: [t0 - 5000, t0 - 1000],
+        'sub-old': [t0 - 4000, t0 - 1000],
+        'sub-new': [subStart + 10, subEnd - 10],
+      },
+      merged_tail: [
+        [t0 - 5000, t0 - 1000],
+        [subStart, subEnd],
+      ],
+      tail_steps: [
+        [t0 - 5000, t0 - 1000, 200],
+        [subStart, subEnd, 400],
+      ],
+    },
+  }
+  await ui.redraw({
+    text: [
+      'opus high                                                10.10M tokens',
+      '1M Context ━━━━────────── 30% · cache 85%              200 tps  avg 64',
+    ].join('\n'),
+    isManaged: false,
+    isWorking: false,
+    maxRows: 2,
+    columns: 100,
+  })
+  await clock.advance(100)
+
+  const handoffText = collectText(await ui.findAll({ type: 'Text' }))
+  // Zero double-counting: stays 10.10M (NOT 10.20M!) and stays avg 64
+  expect(handoffText).toContain('10.10M tokens')
+  expect(handoffText).not.toContain('10.20M')
+  expect(handoffText).toContain('200 tps')
+  expect(handoffText).toContain('avg 64')
+
+  await ui.unmount()
+})
+
+test('autocompletes /bar arguments on prefix and accepts Tab via prompt.fill + prefix command matching', async ($, on) => {
+  mock.clock(on)
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  let savedJson = ''
+  on('fs.write', (_, e) => {
+    if (typeof e.text === 'string') savedJson = e.text
+    return { value: undefined }
+  })
+
+  // Direct suggestion helper checks
+  const basePrefs = {
+    bar: 'pcb' as const,
+    badge: 'atom' as const,
+    badgePos: 'mid' as const,
+    tpsMeter: 'ecg' as const,
+    lowRed: true,
+    cycle: false,
+    doppler: false,
+    phaseShift: false,
+  }
+  const pSugs = completeBarSuggestions('/bar p', 6, 'p', 5, basePrefs)
+  expect(pSugs[0]?.text).toBe('pcb')
+  expect(pSugs.some((s) => s.text === 'planet')).toBe(true)
+
+  const qSugs = completeBarSuggestions('/bar q', 6, 'q', 5, basePrefs)
+  expect(qSugs[0]?.text).toBe('quantum')
+
+  const badgePosSugs = completeBarSuggestions('/bar badge pl', 13, 'pl', 11, basePrefs)
+  expect(badgePosSugs[0]?.text).toBe('planet')
+
+  const tpsSugs = completeBarSuggestions('/bar tps f', 10, 'f', 9, basePrefs)
+  expect(tpsSugs[0]?.text).toBe('fft')
+
+  const cycleSugs = completeBarSuggestions('/bar cy', 7, 'cy', 5, basePrefs)
+  expect(cycleSugs[0]?.text).toBe('cycle')
+
+  const nonBarSugs = completeBarSuggestions('hello p', 7, 'p', 6, basePrefs)
+  expect(nonBarSugs).toEqual([])
+
+  expect(resolveUniqueBarPrefix('q', ['pcb', 'dna', 'quantum'])).toBe('quantum')
+  expect(resolveUniqueBarPrefix('p', ['pcb', 'planet'])).toBeNull()
+
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+
+  // Running /bar with unambiguous prefix directly works too (e.g. /bar q -> quantum, /bar badge pl -> planet)
+  const runBar = (args: string) =>
+    $.command.run({
+      command: 'bar',
+      args,
+      origin: { kind: 'composer' },
+      presentation: { isFullscreen: false, columns: 120 },
+    })
+
+  const rQ = await runBar('q')
+  expect(rQ.text).toContain('quantum')
+  expect(savedJson).toContain('"bar": "quantum"')
+
+  const rBadge = await runBar('badge pl')
+  expect(rBadge.text).toContain('planet')
+  expect(savedJson).toContain('"badge": "planet"')
+
+  const rTps = await runBar('tps f')
+  expect(rTps.text).toContain('fft')
+  expect(savedJson).toContain('"tpsMeter": "fft"')
+})
+
+test('auto-cycles bar style when context fills up, compacts, or clears with hysteresis', async ($, on) => {
+  mock.clock(on)
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('session.end', (_, e) => ({ sessionId: e.sessionId }))
+  const sampleCompactMessages = [{ role: 'user' as const, text: 'summary', toolUses: [] }]
+  on('session.compact', () => ({ messages: sampleCompactMessages }))
+  let savedJson = ''
+  on('fs.write', (_, e) => {
+    if (typeof e.text === 'string') savedJson = e.text
+    return { value: undefined }
+  })
+
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+
+  const runBar = (args: string) =>
+    $.command.run({
+      command: 'bar',
+      args,
+      origin: { kind: 'composer' },
+      presentation: { isFullscreen: false, columns: 120 },
+    })
+
+  const makeStatus = (pct: number) =>
+    [
+      'opus high                                                   1.2M tokens',
+      `1M Context ━━━━━━━━━━━━━━ ${pct}% · cache 88%              42 tps  avg 38`,
+    ].join('\n')
+
+  // Enable /bar cycle (default starts at pcb)
+  const rOn = await runBar('cycle on')
+  expect(rOn.text).toContain('满载轮换=开')
+  expect(savedJson).toContain('"cycle": true')
+
+  const ui = await $.ui.mount({
+    plugin: 'aurora-statusline',
+    component: 'StatusLine',
+    surface: 'terminal',
+    props: {
+      text: makeStatus(40),
+      isManaged: false,
+      isWorking: true,
+      maxRows: 2,
+      columns: 100,
+    },
+  })
+  expect(await ui.keepsBeneath()).toBe(false)
+  // Still pcb at 40%
+  expect(collectText(await ui.findAll({ type: 'Text' }))).toMatch(/[\uE9A8-\uE9AB]+[\uE9AC-\uE9AF]+/)
+
+  // Hits 96% -> auto-cycles once from pcb -> dna
+  await ui.redraw({
+    text: makeStatus(96),
+    isManaged: false,
+    isWorking: true,
+    maxRows: 2,
+    columns: 100,
+  })
+  expect(savedJson).toContain('"bar": "dna"')
+  expect(collectText(await ui.findAll({ type: 'Text' }))).toMatch(/[\uE900-\uE90F]+[\uE920-\uE92F]+/)
+
+  // Staying at 98% does NOT advance again (hysteresis)
+  await ui.redraw({
+    text: makeStatus(98),
+    isManaged: false,
+    isWorking: true,
+    maxRows: 2,
+    columns: 100,
+  })
+  expect(savedJson).toContain('"bar": "dna"')
+
+  // After /compact (already advanced at 96%), does not double-advance; re-arms for next full fill
+  await $.session.compact({ trigger: 'auto', messages: sampleCompactMessages })
+  expect(savedJson).toContain('"bar": "dna"')
+
+  // Drops back to 25%, then fills to 95% again -> advances dna -> ecg
+  await ui.redraw({
+    text: makeStatus(25),
+    isManaged: false,
+    isWorking: true,
+    maxRows: 2,
+    columns: 100,
+  })
+  await ui.redraw({
+    text: makeStatus(95),
+    isManaged: false,
+    isWorking: true,
+    maxRows: 2,
+    columns: 100,
+  })
+  expect(savedJson).toContain('"bar": "ecg"')
+  expect(collectText(await ui.findAll({ type: 'Text' }))).toMatch(/[\uE940-\uE94F]+\uE950+/)
+
+  // Manual /compact while at 50% (armed) -> advances ecg -> quantum
+  await ui.redraw({
+    text: makeStatus(50),
+    isManaged: false,
+    isWorking: false,
+    maxRows: 2,
+    columns: 100,
+  })
+  await $.session.compact({ trigger: 'manual', messages: sampleCompactMessages })
+  expect(savedJson).toContain('"bar": "quantum"')
+
+  // Subagent compaction or precompute must NOT advance main bar style
+  await $.session.compact({ trigger: 'precompute', messages: sampleCompactMessages })
+  await $.session.compact({ trigger: 'auto', agentId: 'sub-1', messages: sampleCompactMessages })
+  expect(savedJson).toContain('"bar": "quantum"')
+
+  // /clear advances quantum -> solenoid
+  await $.session.end({
+    reason: 'clear',
+    sessionId: 'sess-cycle-clear',
+    resume: { id: 'sess-cycle-clear' },
+  })
+  expect(savedJson).toContain('"bar": "solenoid"')
+
+  // Turning cycle off stops auto-advancing
+  await runBar('cycle off')
+  expect(savedJson).toContain('"cycle": false')
+  await ui.redraw({
+    text: makeStatus(99),
+    isManaged: false,
+    isWorking: true,
+    maxRows: 2,
+    columns: 100,
+  })
+  expect(savedJson).toContain('"bar": "solenoid"')
+
+  await ui.unmount()
+})
+
+test('supports Vol.2 bars, badges, TPS meters, doppler and phase-shift modes via /bar', async ($, on) => {
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  let savedJson = ''
+  on('fs.write', (_, e) => {
+    if (typeof e.text === 'string') savedJson = e.text
+    return { value: undefined }
+  })
+
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+
+  const runBar = (args: string) =>
+    $.command.run({
+      command: 'bar',
+      args,
+      origin: { kind: 'composer' },
+      presentation: { isFullscreen: false, columns: 120 },
+    })
+
+  const makeStatus = (pct: number) =>
+    [
+      'opus high • Google                                           2.1M tokens',
+      `1M Context ━━━━━━━━━━━━━━ ${pct}% · cache 90%              64 tps  avg 40`,
+    ].join('\n')
+
+  await runBar('gears')
+  await runBar('badge prism')
+  await runBar('tps gauge')
+  await runBar('doppler on')
+  expect(savedJson).toContain('"bar": "gears"')
+  expect(savedJson).toContain('"badge": "prism"')
+  expect(savedJson).toContain('"tpsMeter": "gauge"')
+  expect(savedJson).toContain('"doppler": true')
+
+  const ui = await $.ui.mount({
+    plugin: 'aurora-statusline',
+    component: 'StatusLine',
+    surface: 'terminal',
+    props: {
+      text: makeStatus(36),
+      isManaged: false,
+      isWorking: true,
+      maxRows: 2,
+      columns: 110,
+    },
+  })
+  const txt1 = collectText(await ui.findAll({ type: 'Text' }))
+  expect(txt1).toMatch(/[\uEB60-\uEB6F]+\uEB70+/)
+  expect(txt1).toMatch(/[\uEBD0-\uEBDF][\uEBE0-\uEBEF]/)
+  expect(txt1).toMatch(/[\uEC60-\uEC6F][\uEC70-\uEC7F]/)
+
+  await runBar('phase on')
+  await ui.redraw({ text: makeStatus(20), isManaged: false, isWorking: true, maxRows: 2, columns: 110 })
+  expect(collectText(await ui.findAll({ type: 'Text' }))).toMatch(/[\uEBA0-\uEBAF]+/)
+  await ui.redraw({ text: makeStatus(55), isManaged: false, isWorking: true, maxRows: 2, columns: 110 })
+  expect(collectText(await ui.findAll({ type: 'Text' }))).toMatch(/[\uEA80-\uEA8F]+\uEA90+/)
+  await ui.redraw({ text: makeStatus(85), isManaged: false, isWorking: true, maxRows: 2, columns: 110 })
+  expect(collectText(await ui.findAll({ type: 'Text' }))).toMatch(/[\uEB30-\uEB37]+\uEB38+/)
+
   await ui.unmount()
 })

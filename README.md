@@ -1,6 +1,6 @@
 <div align="center">
 
-# Aurora Science CLI Statusline
+# Aurora Science CLI Statusline v2.0
 
 <p align="center">
   <a href="https://linux.do" alt="LINUX DO">
@@ -10,20 +10,21 @@
     <img src="https://img.shields.io/badge/License-MIT-94e2d5.svg" alt="MIT License" />
   </a>
   <img src="https://img.shields.io/badge/CLIs-Claude%20Code%20%7C%20Codex%20%7C%20agy-89b4fa.svg" alt="Supported CLIs" />
-  <img src="https://img.shields.io/badge/Glyphs-298%20Vector%20%2F%20296%20Pixel-e0a8f8.svg" alt="Custom PUA Fonts" />
-  <img src="https://img.shields.io/badge/Tests-12%2F12%20Passing-a6e3a1.svg" alt="Plugin Tests Passing" />
+  <img src="https://img.shields.io/badge/Vol.1%2B2-16%20Bars%20%C2%B7%2012%20Badges%20%C2%B7%207%20TPS-e0a8f8.svg" alt="Vol.2 Complete Collection" />
+  <img src="https://img.shields.io/badge/Glyphs-718%20Vector%20%2F%20716%20Pixel-fab387.svg" alt="Custom PUA Fonts" />
+  <img src="https://img.shields.io/badge/Tests-17%2F17%20Passing-a6e3a1.svg" alt="Plugin Tests Passing" />
   <a href="https://usemagpie.ai/a/t5wqqdbsmc4l4pjn">
-    <img src="https://img.shields.io/badge/Online%20Studio-Live%20Preview-f38ba8.svg" alt="Online Interactive Studio" />
+    <img src="https://img.shields.io/badge/Online%20Studio-v2.0%20Live-f38ba8.svg" alt="Online Interactive Studio" />
   </a>
 </p>
 
-**Claude Code · Codex CLI · Antigravity CLI (`agy`) 统一极光状态栏 +「走近科学」矢量 & 8-BIT 像素贴纸字体套件**
+**Claude Code · Codex CLI · Antigravity CLI (`agy`) 统一极光状态栏 +「走近科学」Vol.1 & Vol.2 全套矢量 & 8-BIT 像素贴纸套件**
 
-*不改你原本的英文字体（Consolas / JetBrains Mono）和中文字体（微软雅黑），只挂载一个几十 KB 的私有区补丁字体，把旋转卢瑟福原子核、DNA 双螺旋、PCB 示波电路板、心电监护仪搬进终端状态栏。*
+*不改你原本的英文字体（Consolas / JetBrains Mono）和中文字体（微软雅黑），只挂载一个私有区回退字体（718 矢量字形 / 716 像素字形），把 DNA 双螺旋、透明咬合齿轮、LIGO 引力波啁啾、费曼图、牛顿三棱镜、模拟指针转速表搬进终端状态栏。*
 
-[效果预览](#二高清效果预览) · [核心亮点](#一核心亮点) · [贴纸图鉴](#三走近科学贴纸图鉴) · [3 步安装](#四3-步安装指南windows-照抄即可) · [`/bar` 换肤](#五命令行实时换肤指南bar-零重启秒切) · [技术原理](#六技术原理与架构设计) · [排障指南](#八常见问题-faq--排障)
+[效果全览](#二高清效果全览全部-16-条进度条--12-款挂件--7-款-tps-仪表) · [核心亮点](#一核心亮点) · [贴纸图鉴](#三走近科学全套贴纸图鉴) · [3 步安装](#四3-步安装指南windows-照抄即可) · [`/bar` 换肤](#五命令行实时换肤指南bar-零重启秒切) · [技术原理](#六技术原理与架构设计) · [排障指南](#八常见问题-faq--排障)
 
-**[点此打开在线互动展板：免安装实时试戴「矢量原版 ↔ 8-BIT 像素版」→](https://usemagpie.ai/a/t5wqqdbsmc4l4pjn)**
+**[点此打开在线互动展板 v2.0：免安装实时试戴全部 16 款进度条 + 12 款挂件 + 7 款 TPS 仪（矢量 ↔ 8-BIT 像素秒切）→](https://usemagpie.ai/a/t5wqqdbsmc4l4pjn)**
 
 <br />
 
@@ -35,23 +36,21 @@
 
 ## 一、核心亮点
 
-| 维度 | 传统 CLI 状态栏 | Aurora Science CLI Statusline |
+| 维度 | 传统 CLI 状态栏 | Aurora Science CLI Statusline v2.0 |
 | --- | --- | --- |
-| **字体侵入性** | 往往要求整套换 Nerd Font，影响原有英文/中文排版 | **零侵入回退字体**：只占用私有区 `U+E900–U+EA7F`（91 KB 矢量 / 61 KB 像素），原有 Consolas + 微软雅黑纹丝不动 |
-| **上下文进度条** | 单调的 `███░░░` 静态方块，快爆仓不明显 | **6 套 10fps 满血消耗型科学仪表**（PCB / DNA / ECG / 量子波包 / 电磁线圈 / 游标卡尺），`≥80%` 自动触发红橙呼吸告警 |
-| **风格切换** | 换风格要重写代码 | **矢量原版 & 8-BIT 像素版共用完全相同的码点**，一行代码不改，`-Pixel` 参数一键切换画风 |
-| **皮肤热切换** | 改完脚本要重启 CLI | 在 Claude Code 里敲 **`/bar`** 零 Token 消耗即时秒切，且 **Codex CLI / `agy CLI` 自动读取同一份 `prefs.json` 同步换肤** |
-| **TPS & 子代理统计** | 刷新慢、子代理需等结算才入账 | Claude Code 进程内直接读内存 `$.agent.list()`（**零磁盘轮询**），子代理运行期间实时汇总 Token，搭配 4 款动态 TPS 示波仪 |
-| **四分之一窄屏适配** | 窗格拉窄直接换行错位、状态栏炸裂 | **多级自适应退化**：窄屏下依次省略装饰图形与次要字段，死守 `tps` / `avg` / Context 百分比，30 列零换行 |
-| **会话名展示** | 挤在状态栏里被截断成 `...` 很丑 | **移入终端标签/窗口标题栏**（Codex `[tui].terminal_title` + `agy` 原生 `title.cjs`），把宽度全留给核心指标 |
+| **字体侵入性** | 往往要求整套换 Nerd Font，影响原有英文/中文排版 | **零侵入回退字体**：只占用私有区 `U+E900–U+EC8F`（`190 KB` 矢量 / `124 KB` 像素），原有 Consolas + 微软雅黑纹丝不动 |
+| **上下文进度条** | 单调的 `███░░░` 静态方块 | **16 套 10fps 满血消耗型科学仪表**（Vol.1 6 款 + Vol.2 10 款），支持 `≥80%` 残血红橙呼吸告警、**多普勒红移光谱**与**物理相变模式** |
+| **小挂件 & TPS 仪** | 静态符号或纯数字 | **12 款旋转科学挂件**（原子核 / 黑洞 / 三棱镜 / 脉冲星 / 3D 晶格等）+ **7 款实时 TPS 仪表**（含随吐字真实甩针的模拟转速表 `gauge`） |
+| **双画风秒切** | 换风格要重写代码 | **矢量原版 & 8-BIT 像素版共用完全相同的码点**，一行代码不改，`-Pixel` 参数一键切换画风 |
+| **皮肤热切换与联动** | 改完脚本要重启 CLI | Claude Code 内敲 **`/bar`**（支持前缀 Tab 补全、`/bar cycle` 满载自动轮换）零 Token 消耗即时秒切，**Codex CLI / `agy CLI` 自动读取 `prefs.json` 同步换肤** |
+| **TPS & 子代理统计** | 刷新慢、子代理需等结算才入账 | Claude Code 进程内直接读内存 `$.agent.list()`（**零磁盘轮询**），并行子代理区间并集精准算 `avg` / `last tps` |
+| **四分之一窄屏适配** | 窗格拉窄直接换行错位 | **多级自适应退化**：窄屏依次省略装饰图形与次要字段，死守 `tps` / `avg` / Context 百分比，30 列零换行 |
 
 ---
 
-## 二、高清效果预览
+## 二、高清效果全览（全部 16 条进度条 + 12 款挂件 + 7 款 TPS 仪表）
 
 ### 1. 矢量科学原版 vs 8-BIT 像素科学版（同一码点，零改代码秒切）
-
-两套字体共享同一组私有区码点（`U+E900–U+EA7F`）。无论你是喜欢丝滑高精度仪器风，还是复古硬核 8-BIT 像素风，都只需一条命令切换：
 
 <p align="center">
   <img src="./assets/vector-vs-pixel.gif" alt="Vector Science vs 8-BIT Pixel Science" width="860" />
@@ -59,73 +58,110 @@
 
 ### 2. 三端统一联动（Claude Code / Codex CLI / `agy CLI`）
 
-一份配置驱动三个主力 AI CLI：在 Claude Code 里用 `/bar` 选好皮肤，Codex CLI 与 `agy CLI` 下一次刷新自动同步。下图中 `agy CLI` 同时演示了 **`≥80%` 残血红橙呼吸告警**：
+一份 `prefs.json` 驱动三个主力 AI CLI，`/bar` 一处换肤三端自动同步；`≥80%` 自动触发残血红橙呼吸告警：
 
 <p align="center">
   <img src="./assets/three-cli-sync.gif" alt="Three CLI Unified StatusLine Sync" width="860" />
 </p>
 
-### 3. 六套满血消耗型 Context 进度条（矢量原版 & 8-BIT 像素版全览）
+### 3. Vol.1 经典 6 款 Context 进度条（矢量原版 & 8-BIT 像素版）
 
-开局 `0%` 已用时整条满血点亮，随上下文消耗从右向左逐渐退成暗影空壳轨道；已用达到 `≥80%` 时切换暖红 / 琥珀呼吸脉冲，提醒你及时 `/compact` 或开新会话：
+`pcb` · `dna` · `ecg` · `quantum` · `solenoid` · `vernier`
 
 <p align="center">
-  <img src="./assets/studio-bars-vector.gif" alt="6 Science Context Bars - Vector Edition" width="860" />
+  <img src="./assets/studio-bars-vector.gif" alt="Vol.1 6 Science Context Bars - Vector Edition" width="860" />
   <br />
-  <img src="./assets/studio-bars-pixel.gif" alt="6 Science Context Bars - 8-BIT Pixel Edition" width="860" />
+  <img src="./assets/studio-bars-pixel.gif" alt="Vol.1 6 Science Context Bars - 8-BIT Pixel Edition" width="860" />
 </p>
 
-### 4. 六套旋转科学徽章 + 四套实时 TPS 示波仪表
+### 4. Vol.2 新增 10 款 Context 进度条全览（矢量原版 & 8-BIT 像素版）
 
-科学徽章默认嵌在思考强度与供应商之间（`xhigh ⚛ Google`），支持 4 个挂载位置；TPS 示波仪随实时吐字速度自动加速心率 / 频谱 / 转速，空闲时自动拉平成基线：
+`eye` · `fiber` · `tape` · `polymer` · `axon` · `chirp` · `vortex` · `gears` · `feynman` · `warp`
 
 <p align="center">
-  <img src="./assets/badges-meters.gif" alt="6 Science Badges and 4 Live TPS Meters" width="860" />
+  <img src="./assets/vol2-bars-vector.gif" alt="Vol.2 10 New Science Context Bars - Vector Edition" width="860" />
+  <br />
+  <img src="./assets/vol2-bars-pixel.gif" alt="Vol.2 10 New Science Context Bars - 8-BIT Pixel Edition" width="860" />
+</p>
+
+### 5. Vol.1 经典 6 款科学挂件 + 4 款 TPS 示波仪
+
+`atom` · `planet` · `cradle` · `radar` · `benzene` · `isotope` | `ecg` · `fft` · `gyro` · `cradle`
+
+<p align="center">
+  <img src="./assets/badges-meters.gif" alt="Vol.1 6 Science Badges and 4 Live TPS Meters" width="860" />
+</p>
+
+### 6. Vol.2 新增 6 款科学挂件 + 3 款 TPS 仪表（矢量 / 像素同屏对比）
+
+`helix` · `prism` · `pulsar` · `pendulum` · `magnet` · `crystal` | `osc` · `gauge` · `binary`
+
+<p align="center">
+  <img src="./assets/vol2-badges-meters.gif" alt="Vol.2 6 New Science Badges and 3 New TPS Meters" width="860" />
 </p>
 
 ---
 
-## 三、「走近科学」贴纸图鉴
+## 三、「走近科学」全套贴纸图鉴
 
 <details open>
-<summary><b>一、主 Context 进度条（6 选 1，满血消耗型，18 格宽）</b></summary>
+<summary><b>一、全部 16 款主 Context 进度条（满血消耗型，支持 <code>/bar 1</code> ~ <code>/bar 16</code> 或名称秒切）</b></summary>
 
 | 编号 | 名称 | `/bar` 命令 | 视觉特征与消耗表现 |
 | :---: | --- | --- | --- |
-| `1` | **PCB 示波电路板**（默认） | `/bar pcb` | 45° 印刷电路走线 + 焊盘过孔光脉冲巡游，消耗段断电为暗铜断路 |
+| `1` | **PCB 示波电路板**（默认） | `/bar pcb` | 45° 印刷电路走线 + 焊盘过孔光脉冲巡游，消耗段暗铜断路 |
 | `2` | **DNA 双螺旋** | `/bar dna` | 3 碱基对立体旋转双链，消耗段退成暗影空壳双链 |
-| `3` | **心电监护仪 ECG** | `/bar ecg` | 真实 P-QRS-T 窦性心律流动，上下文快耗尽时拉直为虚线基线 |
-| `4` | **量子干涉波包** | `/bar quantum` | 薛定谔包络驻波高频振荡，消耗部分坍缩为量子本征基线 |
-| `5` | **粒子对撞电磁线圈** | `/bar solenoid` | 斜绕螺线管包裹高能粒子束飞驰，消耗段断电变暗灰线圈 |
-| `6` | **实验室游标刻度尺** | `/bar vernier` | 精密三级动储刻度 + 菱形游标指针，极搭黑白胶片/极简终端背景 |
+| `3` | **心电监护仪 ECG** | `/bar ecg` | 真实 P-QRS-T 窦性心律流动，耗尽拉直成虚线基线 |
+| `4` | **量子干涉波包** | `/bar quantum` | 薛定谔包络驻波高频振荡，消耗坍缩为量子本征基线 |
+| `5` | **粒子对撞电磁线圈** | `/bar solenoid` | 斜绕螺线管包裹高能粒子束飞驰，消耗段断电变暗灰 |
+| `6` | **实验室游标刻度尺** | `/bar vernier` | 精密三级动储刻度 + 菱形游标指针，极搭胶片/极简终端 |
+| `7` | **高速差分眼图** `NEW` | `/bar eye` | SerDes 交叉菱形信号眼图 + 上下时钟刻度，消耗拉低为 0V 基线 |
+| `8` | **光纤全反射波导** `NEW` | `/bar fiber` | 精密玻璃纤壁 + 45° 锯齿全反射光束与撞壁光斑，消耗变空光纤管 |
+| `9` | **图灵穿孔纸带** `NEW` | `/bar tape` | 阿波罗计算机双轨二进制/摩斯穿孔带 + 中轴导孔滚过 |
+| `10` | **共轭苯环碳链** `NEW` | `/bar polymer` | 芳香六元苯环串联锯齿共轭双键碳骨架，消耗断键成暗链 |
+| `11` | **神经元髓鞘传导** `NEW` | `/bar axon` | 胶囊髓鞘 + 郎飞结动作电位电光跳跃传导，消耗回静息电位 |
+| `12` | **LIGO 引力波啁啾** `NEW` | `/bar chirp` | 左疏右密三级变频啁啾波，逼近消耗高频震颤，消耗为平直时空 |
+| `13` | **卡门涡街** `NEW` | `/bar vortex` | 流体力学经典：上下交错反向旋转涡旋沿尾流漂移，消耗归于层流 |
+| `14` | **透明咬合齿轮链** `NEW` | `/bar gears` | 奇偶格正反转严丝合缝真实啮合传动，镂空表芯，消耗停摆为空齿廓 |
+| `15` | **费曼粒子传播子** `NEW` | `/bar feynman` | 上下费米子动量世界线 + 斜向波浪光子交换 + 碰撞星芒顶角 |
+| `16` | **曲速星轨** `NEW` | `/bar warp` | 多层长短光速星轨彗尾飞驰，消耗退回静谧深空星点 |
 
 </details>
 
 <details open>
-<summary><b>二、旋转科学徽章（6 选 1 + 可关闭，支持 4 个挂载位）</b></summary>
+<summary><b>二、全部 12 款旋转科学挂件（支持 <code>mid</code> / <code>left</code> / <code>right</code> / <code>footer</code> 4 个位置）</b></summary>
 
 | 名称 | `/bar` 命令 | 占宽 | 动态细节 |
 | --- | --- | :---: | --- |
-| **卢瑟福原子核**（默认） | `/bar badge atom` | 2 格无缝 | 3 条交叉椭圆轨道 + 3 颗电子公转，有子代理运转时加速 |
-| **黑洞吸积盘** | `/bar badge planet` | 2 格无缝 | 星际穿越 Gargantua 吸积环 + 相对论光斑公转 |
+| **卢瑟福原子核**（默认） | `/bar badge atom` | 2 格无缝 | 3 条交叉椭圆轨道 + 3 颗电子公转 |
+| **黑洞吸积盘** | `/bar badge planet` | 2 格无缝 | Gargantua 吸积环 + 相对论光斑公转 |
 | **牛顿摆** | `/bar badge cradle` | 2 格无缝 | 4 颗钢球动量守恒交替碰撞摆动 |
-| **实验室圆盘雷达** | `/bar badge radar` | 2 格无缝 | 双同心距环 + 旋转扫描线 + 目标回波闪烁 |
-| **苯环共轭 π 键** | `/bar badge benzene` | 1 格 | 有机化学六元苯环，共轭双键持续共振 |
+| **实验室圆盘雷达** | `/bar badge radar` | 2 格无缝 | 双同心距环 + 旋转扫描线 + 目标回波 |
+| **苯环共轭 π 键** | `/bar badge benzene` | 1 格 | 有机化学六元苯环共轭双键共振 |
 | **同位素核能三叶** | `/bar badge isotope` | 1 格 | 核能三叶标志自转 |
-| **关闭徽章** | `/bar badge off` | — | 恢复极简圆点 `•` |
+| **竖版迷你 DNA** `NEW` | `/bar badge helix` | 1 格 | 竖立旋转迷你基因双螺旋挂件 |
+| **牛顿三棱镜色散** `NEW` | `/bar badge prism` | 2 格无缝 | 入射白光经棱镜折射为三束流动光谱 |
+| **灯塔脉冲星** `NEW` | `/bar badge pulsar` | 2 格无缝 | 旋转中子星磁轴双极相对论光束扫射 |
+| **混沌双摆** `NEW` | `/bar badge pendulum` | 2 格无缝 | 双连杆摆球非周期优雅甩动 + 运动尾迹 |
+| **磁场双极子** `NEW` | `/bar badge magnet` | 1 格 | 条形磁芯 + 脉动向外扩散磁感线弧环 |
+| **3D 旋转晶格** `NEW` | `/bar badge crystal` | 1 格 | 正八面体晶胞线框流畅 3D 绕轴自转 |
+| **关闭挂件** | `/bar badge off` | — | 恢复极简圆点 `•` |
 
 </details>
 
 <details open>
-<summary><b>三、实时 TPS 示波仪（4 选 1 + 可关闭，紧贴 tps 左侧）</b></summary>
+<summary><b>三、全部 7 款实时 TPS 仪表（紧贴 tps 左侧，与实时吐字速率联动）</b></summary>
 
 | 名称 | `/bar` 命令 | 占宽 | 速率联动机制 |
 | --- | --- | :---: | --- |
 | **迷你心电示波器**（默认） | `/bar tps ecg` | 4 格 | TPS 越高心率越狂飙，空闲 `0 tps` 自动拉成水平基线 |
-| **8 通道科研频谱** | `/bar tps fft` | 4 格 | 4 格双列细柱 + 峰值浮标，随吐字速率高低起伏 |
-| **高速离心机转子** | `/bar tps gyro` | 1 格 | 紧凑单格旋转涡轮，窄屏友好 |
+| **8 通道科研频谱** | `/bar tps fft` | 4 格 | 4 格双列细柱 + 峰值浮标随吐字高低起伏 |
+| **离心机转子** | `/bar tps gyro` | 1 格 | 紧凑单格高速涡轮，极窄屏友好 |
 | **牛顿摆节拍器** | `/bar tps cradle` | 2 格 | 吐字越快摆动越急促 |
-| **纯数字模式** | `/bar tps off` | — | 只显示 `38 tps  avg 25` |
+| **李萨如示波驻波** `NEW` | `/bar tps osc` | 4 格 | 双频相干正弦驻波实时示波 |
+| **模拟指针转速表** `NEW` | `/bar tps gauge` | 2 格无缝 | 半圆刻度表盘 + 指针随实时 TPS（`0~120+`）真实甩针打表！ |
+| **矩阵 LED 流水灯** `NEW` | `/bar tps binary` | 2 格 | 3×3 二进制点阵 LED 高速跳动指示 |
+| **纯数字模式** | `/bar tps off` | — | 只显示 `64 tps  avg 38` |
 
 </details>
 
@@ -138,11 +174,12 @@
 - **Python 3**（用于 Claude Code 兜底脚本与 Codex MCP 状态栏）
 - **Node.js**（仅使用 `agy CLI` 时需要）
 
-### 第 1 步：克隆仓库
+### 第 1 步：克隆（或拉取最新）仓库
 
 ```powershell
 git clone https://github.com/Aschenbath/aurora-cli-statusline.git
 cd aurora-cli-statusline
+# 已克隆过的用户直接升级：git pull
 ```
 
 ### 第 2 步：运行一键安装脚本（按需求任选一条）
@@ -157,96 +194,56 @@ cd aurora-cli-statusline
 # ③ 只装 Claude Code（不动 Codex 和 agy）：
 .\install.ps1 -SkipCodex -SkipAgy
 
-# ④ 只想先看看脚本会改哪些路径，不实际落盘：
+# ④ 仅预览将修改的文件，不实际写入：
 .\install.ps1 -DryRun
 ```
 
-> **若 PowerShell 提示禁止运行脚本**：先执行一次 `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`（或用 `powershell -ExecutionPolicy Bypass -File .\install.ps1`）。
-
-<details>
-<summary><b>查看 <code>install.ps1</code> 全部参数与自动化操作清单</b></summary>
-
-| 参数 | 说明 |
-| --- | --- |
-| *(无参数)* | 安装矢量版 `ScienceLabBar.ttf` + 配置 WT + 部署 CC / Codex / agy |
-| `-Pixel` | 改用 8-BIT 像素版 `SciencePixelBar.ttf` |
-| `-DryRun` | 仅预览会修改的文件与字体字符串，不写入磁盘 |
-| `-Uninstall` | 卸载补丁字体并将 Windows Terminal `font.face` 还原为原字体 |
-| `-SkipWT` | 不修改 Windows Terminal 的 `settings.json` |
-| `-SkipClaude` | 不部署 Claude Code 状态栏与 `aurora-statusline` 插件 |
-| `-SkipCodex` | 不部署 Codex CLI 状态栏 |
-| `-SkipAgy` | 不部署 `agy CLI` 状态栏与标题脚本 |
-
-**脚本自动完成的 5 件事**：
-1. 安装 `ScienceLabBar.ttf`（或 `-Pixel` 时的 `SciencePixelBar.ttf`）到 `%LOCALAPPDATA%\Microsoft\Windows\Fonts\` 并注册到 `HKCU\Software\Microsoft\Windows NT\CurrentVersion\Fonts`；
-2. 将 Windows Terminal `settings.json` 中的 `profiles.defaults.font.face` 更新为 `"<原字体>, ScienceLabBar"`（若原本未指定则设为 `"Consolas, ScienceLabBar"`）；
-3. 复制 `claude-code/statusline.py` 和 `claude-code/aurora-statusline` 到 `~/.claude/` 并更新 `~/.claude/settings.json`；
-4. 复制 `codex-cli/statusline.py` 到 `~/.codex/aurora-statusline.py`（若 `~/.codex/config.toml` 尚未配置 `[mcp_servers.aurora]`，会打印精确 TOML 片段提示粘贴）；
-5. 复制 `agy-cli/statusline.cjs` 与 `title.cjs` 到 `~/.gemini/antigravity-cli/` 并更新其 `settings.json`。
-
-</details>
+> **升级免报错**：如果升级时 Windows Terminal 正在打开占用旧 `.ttf` 文件，`install.ps1` 会自动写入新版带时间戳的字体文件并切换 HKCU 字体注册表，不再报占用错误。
 
 ### 第 3 步：重启终端生效（关键！）
 
-1. **关闭所有 Windows Terminal 窗口并重新打开一次**（DirectWrite 仅在进程启动时读取新安装的用户字体，不重开会暂时显示 `◆?` 或 `□`）。
-2. 启动 `claude`（或已有会话输入 `/reload-plugins`），立即看到 10fps 极光科学状态栏。
-3. 使用 Codex CLI 时，重开一次 `codex` 会话即可加载新版 MCP 状态栏。
+1. **关闭所有 Windows Terminal 窗口并重新打开一次**（DirectWrite 仅在进程启动时读取新安装/更新的用户字体，不重开的话新增字形会暂时显示成 `◆?` 或 `□`）。
+2. 启动 `claude`（或已有会话执行 `/reload-plugins`），立即生效。
+3. 使用 Codex CLI 时，重开一次 `codex` 会话即可重载新版 MCP 状态栏。
 
 ---
 
 ## 五、命令行实时换肤指南（`/bar` 零重启秒切）
 
-在 Claude Code 任意输入框（甚至模型正在输出时）敲 `/bar` 即可即时换肤，**不发模型请求、不消耗 Token**，配置持久化在 `~/.claude/plugins/local/aurora-statusline/prefs.json`，**Codex CLI** 和 **`agy CLI`** 自动读取联动。
+在 Claude Code 任意输入框输入 `/bar`（支持 **前缀 + Tab 自动补全**），**不发模型请求、不消耗 Token**，配置保存在 `~/.claude/plugins/local/aurora-statusline/prefs.json`，**Codex CLI** 与 **`agy CLI`** 自动读取联动。
 
-### 3 套推荐预设配方（直接复制）
+### 4 套推荐高颜值配方（直接复制）
 
-- **默认实验台风**（PCB 示波板 + 原子核 + 心电 TPS）：
-  `/bar reset`
-- **星际极客风**（DNA 双螺旋 + 黑洞吸积盘 + 8 通道频谱）：
-  `/bar dna` → `/bar badge planet` → `/bar tps fft`
-- **极简胶片专注风**（实验室游标卡尺 + 苯环徽章 + 纯数字 TPS）：
-  `/bar vernier` → `/bar badge benzene` → `/bar tps off`
+- **星际高能风**（LIGO 引力波啁啾 + 灯塔脉冲星 + 模拟转速表 + 多普勒红移）：
+  `/bar chirp` → `/bar badge pulsar` → `/bar tps gauge` → `/bar doppler on`
+- **瑞士精密机械风**（透明咬合齿轮链 + 3D 旋转晶格 + 模拟转速表）：
+  `/bar gears` → `/bar badge crystal` → `/bar tps gauge`
+- **有机生化双绝**（共轭苯环碳链 + 竖版迷你 DNA + 心电示波器）：
+  `/bar polymer` → `/bar badge helix` → `/bar tps ecg`
+- **全自动形态相变**（0% 曲速星轨 → 40% 差分眼图 → 75%+ LIGO 残血红移啁啾）：
+  `/bar phase on` → `/bar doppler on` → `/bar badge prism`
 
 ### 全部 `/bar` 命令速查
 
 ```text
-/bar                                  查看当前搭配与全部可选项
-/bar next                             顺切下一套进度条（pcb → dna → ecg → quantum → solenoid → vernier）
-/bar pcb | dna | ecg | quantum | solenoid | vernier    指定主进度条（也支持 /bar 1 ~ /bar 6）
-
-/bar badge atom | planet | cradle | radar | benzene | isotope | off   换科学徽章
-/bar badge mid | left | right | footer                                调徽章位置（默认 mid：强度与供应商之间）
-
-/bar tps ecg | fft | gyro | cradle | off                              换实时 TPS 示波器
-/bar red on | off                                                     开关 ≥80% 残血红橙呼吸告警
-/bar reset                                                            一键恢复默认搭配
+/bar                                    查看当前搭配与全部 16 条进度条 / 12 挂件 / 7 TPS 仪
+/bar next                               顺切下一套进度条（1 ~ 16 循环）
+/bar <名称或 1~16>                      切换主进度条（如 /bar gears、/bar feynman、/bar 14）
+/bar badge <挂件名|off> [mid|left|right|footer]   换挂件样式 / 挂载位置（也可直接 /bar prism）
+/bar tps <ecg|fft|gyro|cradle|osc|gauge|binary|off>   换实时 TPS 仪表
+/bar red on | off                       开关 ≥80% 残血红橙呼吸告警（默认开）
+/bar doppler on | off                   开关多普勒红移光谱配色（0% 蓝移 → 50% 翠金 → 80%+ 深红）
+/bar phase on | off                     开关物理相变模式（随上下文消耗自动演进形态）
+/bar cycle on | off                     开关满载自动轮换（上下文 ≥95% 或 /compact /clear 后自动换下一条）
+/bar reset                              一键恢复默认搭配
 ```
 
-### 随时在「矢量版 ↔ 8-BIT 像素版」之间无痛互切
-
-两套字体码点 100% 一致，切换只需更新字体并重开 Windows Terminal：
+### 随时在「矢量原版 ↔ 8-BIT 像素版」之间无痛互切
 
 ```powershell
 .\install.ps1 -SkipClaude -SkipCodex -SkipAgy          # 切回 矢量科学原版
 .\install.ps1 -Pixel -SkipClaude -SkipCodex -SkipAgy   # 切到 8-BIT 像素科学版
 ```
-
-<details>
-<summary><b>查看三端共享的 <code>prefs.json</code> 格式（也可手动编辑）</b></summary>
-
-文件路径：`~/.claude/plugins/local/aurora-statusline/prefs.json`
-
-```json
-{
-  "bar": "pcb",
-  "badge": "atom",
-  "badgePos": "mid",
-  "tpsMeter": "ecg",
-  "lowRed": true
-}
-```
-
-</details>
 
 ---
 
@@ -256,58 +253,55 @@ cd aurora-cli-statusline
 
 ```mermaid
 flowchart LR
-  User["在 Claude Code 输入 /bar"] -->|immediate: true 零模型调用| Prefs["~/.claude/plugins/local/aurora-statusline/prefs.json"]
+  User["Claude Code 输入 /bar (支持前缀 Tab 补全)"] -->|immediate: true 零模型调用| Prefs["~/.claude/plugins/local/aurora-statusline/prefs.json"]
   Prefs -->|实时内存生效| CC["Claude Code 插件 (10fps + $.agent.list() 子代理汇总)"]
   Prefs -->|mtime_ns 缓存热读| Codex["Codex CLI MCP Footer (statusline.py)"]
   Prefs -->|mtime_ns 缓存热读| Agy["Antigravity CLI (statusline.cjs)"]
-  CC & Codex & Agy -->|输出 U+E900~U+EA7F Truecolor ANSI| WT["Windows Terminal / WezTerm / Kitty"]
-  Font["ScienceLabBar.ttf 或 SciencePixelBar.ttf"] -.->|回退字体链渲染| WT
+  CC & Codex & Agy -->|输出 U+E900~U+EC8F Truecolor ANSI| WT["Windows Terminal / WezTerm / Kitty"]
+  Font["ScienceLabBar.ttf (718字形) 或 SciencePixelBar.ttf (716字形)"] -.->|回退字体链渲染| WT
 ```
 
-### 2. 为什么既不改主字体，又不会出现中缝/错位？
+### 2. 私有区码点分区表（`U+E900–U+EC8F`）
 
-- **严格对齐 Consolas 网格**：两套字体均按 `2048 UPM`、`advanceWidth = 1126` 构建，精确匹配 `Consolas` 单格宽高比，绝不挤歪英文字母与中文方块字。
-- **2 格无缝拼接（零中缝）**：像原子核、黑洞吸积盘、牛顿摆、圆盘雷达这类 2 格宽图形，在 TrueType 构建阶段显式执行 `recalcBounds(glyf)` 修正 `hmtx.lsb`，并在左右半幅接缝处叠加 `22` 单位微出血，彻底消除终端字符单元格之间的 1px 竖缝。
-- **零磁盘 I/O 的子代理实时汇总**：Claude Code 插件每 `1s`（活跃）/ `3s`（空闲）直接查询进程内 `$.agent.list()`，按 `agent.id` 合并 `agent.usage` 与 `turn.step` 增量，避免重复计数，并在子代理结束被回收后保持峰值直到 `/clear`。
-- **窄屏退化优先级**：针对四分之一分屏等极窄窗口，状态栏内置逐级裁剪策略——优先依次省略渠道名、弱后缀、`Context` 文字、TPS 装饰仪、`cache`、`1M`，**把最后的空间留给 `tps`、`avg` 和 Context 百分比**，实测 `34–110` 列全程零换行。
-
-### 3. 私有区码点分区表（`U+E900–U+EA7F`）
-
-方便二次开发或自己画新皮肤时直接对照：
+<details>
+<summary><b>展开查看全部 718 个字形的 PUA 码点映射（方便二次开发新皮肤）</b></summary>
 
 | 码点区间 | 字形用途 | 占宽 / 帧数 |
 | --- | --- | --- |
-| `U+E900–E90F` / `U+E920–E92F` | DNA 双螺旋（点亮 / 暗影空壳） | 1 格 × 16 帧 |
+| `U+E900–E90F` / `U+E920–E92F` | DNA 双螺旋（点亮 / 暗影空壳） | 1 格 × 16 帧 × 2 |
 | `U+E940–E94F` / `U+E950` | 心电监护仪 ECG（波形 / 平直虚线） | 1 格 × 16 帧 + 1 |
 | `U+E960–E96F` / `U+E970` | 量子干涉波包（波包 / 坍缩基线） | 1 格 × 16 帧 + 1 |
 | `U+E980–E98F` / `U+E990–E99F` | 粒子对撞电磁线圈（通电 / 断电） | 1 格 × 16 帧 × 2 |
 | `U+E9A0–E9A3` | 实验室游标刻度尺（普通 / 主刻 / 指针 / 空） | 1 格 × 4 态 |
-| `U+E9A8–E9AB` / `U+E9AC–E9AF` | PCB 示波电路板（通电走线 / 暗铜断路） | 1 格 × 4 节 × 2 |
-| `U+E9B0–E9BF` + `U+E9C0–E9CF` | 卢瑟福原子核（左半 + 右半） | 2 格无缝 × 16 帧 |
-| `U+E9D0–E9DF` + `U+E9E0–E9EF` | 黑洞吸积盘（左半 + 右半） | 2 格无缝 × 16 帧 |
-| `U+E9F0–E9F7` | 苯环共轭 π 键 | 1 格 × 8 帧 |
-| `U+EA00–EA0F` | 高速离心机转子 (`gyro`) | 1 格 × 16 帧 |
-| `U+EA10–EA1F` | 8 通道双列科研频谱 (`fft`) | 1 格 × 16 级 |
-| `U+EA20–EA2F` + `U+EA30–EA3F` | 实验室圆盘雷达（左半 + 右半） | 2 格无缝 × 16 帧 |
-| `U+EA40–EA41` | 矢量圆角胶囊左右半圆帽 | 1 格 × 2 |
-| `U+EA50–EA5F` + `U+EA60–EA6F` | 牛顿摆（左半 + 右半） | 2 格无缝 × 16 帧 |
-| `U+EA70–EA7F` | 同位素核能三叶 | 1 格 × 16 帧 |
+| `U+E9A8–E9AB` / `U+E9AC–E9AF` | PCB 示波电路板（通电 / 暗铜断路） | 1 格 × 4 节 × 2 |
+| `U+E9B0–E9CF` / `U+E9D0–E9EF` | 卢瑟福原子核 / 黑洞吸积盘 | 2 格无缝 × 16 帧 |
+| `U+E9F0–E9F7` / `U+EA00–EA0F` / `U+EA10–EA1F` | 苯环 / 离心机转子 / 8 通道 FFT 频谱 | 1 格 × 8 / 16 / 16 |
+| `U+EA20–EA3F` / `U+EA50–EA6F` / `U+EA70–EA7F` | 圆盘雷达 / 牛顿摆 / 同位素三叶 | 2 格 / 2 格 / 1 格 × 16 |
+| `U+EA80–EA8F` / `U+EA90` | **Vol.2** 高速差分眼图 (`eye`) | 1 格 × 16 帧 + 1 |
+| `U+EAA0–EAAF` / `U+EAB0` | **Vol.2** 光纤全反射波导 (`fiber`) | 1 格 × 16 帧 + 1 |
+| `U+EAC0–EACF` / `U+EAD0` | **Vol.2** 图灵穿孔纸带 (`tape`) | 1 格 × 16 帧 + 1 |
+| `U+EAE0–EAEF` / `U+EAF0–EAFF` | **Vol.2** 共轭苯环碳链 (`polymer`) | 1 格 × 16 帧 × 2 |
+| `U+EB00–EB0F` / `U+EB10–EB1F` | **Vol.2** 神经元髓鞘传导 (`axon`) | 1 格 × 16 帧 × 2 |
+| `U+EB20–EB37` / `U+EB38` | **Vol.2** LIGO 引力波啁啾（三级变频 × 8 帧 + 平直时空） | 1 格 × 24 + 1 |
+| `U+EB40–EB4F` / `U+EB50` | **Vol.2** 卡门涡街 (`vortex`) | 1 格 × 16 帧 + 1 |
+| `U+EB60–EB6F` / `U+EB70` | **Vol.2** 透明咬合齿轮链（奇偶正反真实啮合） | 1 格 × 16 帧 + 1 |
+| `U+EB80–EB8F` / `U+EB90` / `U+EB91` | **Vol.2** 费曼粒子传播子（世界线 + 碰撞星芒 + 虚线真空） | 1 格 × 16 + 2 |
+| `U+EBA0–EBAF` / `U+EBB0–EBB3` | **Vol.2** 曲速星轨（彗尾 + 4 静态深空砖） | 1 格 × 16 + 4 |
+| `U+EBC0–EBCF` | **Vol.2** 竖版迷你 DNA 挂件 (`helix`) | 1 格 × 16 帧 |
+| `U+EBD0–EBEF` / `U+EBF0–EC0F` / `U+EC10–EC2F` | **Vol.2** 牛顿三棱镜 / 灯塔脉冲星 / 混沌双摆 | 2 格无缝 × 16 帧 |
+| `U+EC30–EC3F` / `U+EC40–EC4F` | **Vol.2** 磁场双极子 / 3D 旋转晶格 | 1 格 × 16 帧 |
+| `U+EC50–EC5F` / `U+EC60–EC7F` / `U+EC80–EC8F` | **Vol.2** 李萨如示波 / 模拟指针转速表 / 矩阵 LED | 4 格 / 2 格 / 2 格 × 16 |
+
+</details>
 
 ---
 
 ## 七、macOS / Linux / 其他终端手动配置
 
-状态栏代码本身完全跨平台（TypeScript / Python / Node.js）。在非 Windows Terminal 环境下，只需双击安装 [`font/ScienceLabBar.ttf`](./font/ScienceLabBar.ttf)（或 [`font/SciencePixelBar.ttf`](./font/SciencePixelBar.ttf)），并添加到终端回退字体链：
-
-- **WezTerm**：
-  ```lua
-  config.font = wezterm.font_with_fallback({ 'JetBrains Mono', 'ScienceLabBar' })
-  ```
-- **Kitty**（`kitty.conf`）：
-  ```conf
-  symbol_map U+E900-U+EA7F ScienceLabBar
-  ```
-- **Alacritty / Ghostty / iTerm2**：在字体配置中把 `ScienceLabBar`（或 `SciencePixelBar`）加为第二回退字体即可。
+安装 [`font/ScienceLabBar.ttf`](./font/ScienceLabBar.ttf)（或 [`font/SciencePixelBar.ttf`](./font/SciencePixelBar.ttf)）后设为回退字体：
+- **WezTerm**：`config.font = wezterm.font_with_fallback({ 'JetBrains Mono', 'ScienceLabBar' })`
+- **Kitty**：`symbol_map U+E900-U+EC8F ScienceLabBar`
+- **Alacritty / Ghostty / iTerm2**：添加为第二回退字体即可。
 
 ---
 
@@ -315,72 +309,32 @@ flowchart LR
 
 | 现象 / 问题 | 原因与解决方法 |
 | --- | --- |
-| 进度条或徽章显示成 **`◆?`** 或 **`□`** | Windows Terminal 启动时会缓存 DirectWrite 字体表。**把所有 WT 窗口全部关闭再重开一次**即可正常显示；同时确认 WT `settings.json` 的 `profiles.defaults.font.face` 包含 `ScienceLabBar`（或 `SciencePixelBar`）。 |
+| 新增的 Vol.2 样式显示成 **`◆?`** 或 **`□`** | Windows Terminal 启动时会缓存 DirectWrite 字体表。**关闭所有 WT 窗口并重开一次**即可刷新 v2.0 全部 718 个字形。 |
 | 在 Claude Code 里敲 `/bar` 提示未知命令 | 在会话内执行 `/reload-plugins`，确认 `~/.claude/settings.json` 的 `env.CLAUDE_CODE_PLUGIN_DIRS` 指向了 `~/.claude/plugins/local/aurora-statusline`。 |
-| Codex CLI 状态栏没有变化 | 确认 `~/.codex/config.toml` 已合并 [`codex-cli/config.snippet.toml`](./codex-cli/config.snippet.toml) 里的 `[tui]` 与 `[mcp_servers.aurora]`，然后重开一次 `codex` 会话以重载 MCP 子进程。 |
-| 我原本用的是 JetBrains Mono / Cascadia Code，会被覆盖成 Consolas 吗？ | **不会**。`install.ps1` 会读取你当前的 `profiles.defaults.font.face`，仅在末尾追加 `, ScienceLabBar`，保留你原本的主字体。 |
-| 怎么一键卸载还原？ | 执行 `.\install.ps1 -Uninstall` 并重开 Windows Terminal，即可移除补丁字体并恢复原始 `font.face`。 |
+| Codex CLI 状态栏没有变化 | 确认 `~/.codex/config.toml` 已合并 [`codex-cli/config.snippet.toml`](./codex-cli/config.snippet.toml)，重开一次 `codex` 会话重载 MCP 子进程。 |
+| 如何一键卸载还原？ | 执行 `.\install.ps1 -Uninstall` 并重开 Windows Terminal 即可。 |
 
 ---
 
 ## 九、本地工坊预览、二次定制字形与单元测试
 
-- **在线免安装试戴**：https://usemagpie.ai/a/t5wqqdbsmc4l4pjn
-- **本地启动贴纸工坊**（调滑块试各种进度条 / 徽章 / TPS 仪 / 字号 / 矢量与像素对比）：
+- **在线免安装试戴 v2.0**：https://usemagpie.ai/a/t5wqqdbsmc4l4pjn
+- **本地启动贴纸工坊**：`python -m http.server 8765` → 访问 `http://127.0.0.1:8765/studio/`
+- **重新编译矢量 / 像素字体**（`pip install fonttools`）：
   ```powershell
-  python -m http.server 8765
-  # 浏览器访问 http://127.0.0.1:8765/studio/
+  python font/build_science_font.py          # 生成 font/ScienceLabBar.ttf (718 字形)
+  python font/build_pixel_science_font.py    # 生成 font/SciencePixelBar.ttf (716 字形)
   ```
-- **自己画新科学仪器并重新编译 TTF**（仅依赖 `pip install fonttools`）：
-  ```powershell
-  python font/build_science_font.py          # 重新生成 font/ScienceLabBar.ttf
-  python font/build_pixel_science_font.py    # 重新生成 font/SciencePixelBar.ttf
-  ```
-- **运行 Claude Code 插件校验与 12 项单元测试**：
+- **运行 Claude Code 插件校验与 17 项单元测试**：
   ```powershell
   claude plugin validate "$HOME\.claude\plugins\local\aurora-statusline"
   claude plugin test "$HOME\.claude\plugins\local\aurora-statusline"
-  # 预期：12 pass / 0 fail，0 warnings
+  # 预期：17 pass / 0 fail，0 warnings
   ```
 
 ---
 
-## 十、仓库目录结构
-
-```text
-aurora-cli-statusline/
-├── LICENSE                            # MIT License
-├── install.ps1                        # Windows 一键安装 / -Pixel 像素切肤 / -DryRun / -Uninstall
-├── assets/
-│   ├── hero-statusline.gif            # 主状态栏 2x Retina 10fps 动图
-│   ├── vector-vs-pixel.gif            # 矢量科学原版 vs 8-BIT 像素科学版同屏对比
-│   ├── three-cli-sync.gif             # Claude Code / Codex / agy 三端联动 + 86% 告警演示
-│   ├── studio-bars-vector.gif         # 6 套满血消耗进度条（矢量科学原版卡片动图）
-│   ├── studio-bars-pixel.gif          # 6 套满血消耗进度条（8-BIT 像素科学版卡片动图）
-│   ├── bars-showcase.gif              # 6 套满血消耗进度条 + 残血告警对比
-│   └── badges-meters.gif              # 6 套科学徽章 + 4 套 TPS 示波仪对比
-├── font/
-│   ├── ScienceLabBar.ttf              # 91 KB 矢量科学补丁字体（298 字形）
-│   ├── SciencePixelBar.ttf            # 61 KB 8-BIT 像素科学补丁字体（296 字形）
-│   ├── build_science_font.py          # 矢量科学字体 fontTools 构建源码
-│   └── build_pixel_science_font.py    # 像素科学字体 fontTools 构建源码
-├── studio/
-│   └── index.html                     # 「走近科学 · 终端贴纸工坊」双模式交互预览页
-├── claude-code/
-│   ├── statusline.py                  # ~/.claude/statusline.py（增量偏移缓存兜底）
-│   └── aurora-statusline/             # CC 进程内 10fps 插件（/bar 热切 + 实时 TPS + 子代理汇总 + 12 项测试）
-├── codex-cli/
-│   ├── statusline.py                  # Codex CLI MCP 状态栏（自动联动 prefs.json）
-│   └── config.snippet.toml            # ~/.codex/config.toml 参考配置
-└── agy-cli/
-    ├── statusline.cjs                 # agy CLI 状态栏（自动联动 prefs.json + 窄屏退化）
-    ├── title.cjs                      # agy CLI 终端标题脚本
-    └── settings.snippet.json          # ~/.gemini/antigravity-cli/settings.json 参考配置
-```
-
----
-
-## 十一、开源协议与社区致谢
+## 十、开源协议与社区致谢
 
 - 本项目基于 **[MIT License](./LICENSE)** 完整开源，无任何闭源组件。
-- 感谢并认可 **[LINUX DO 社区](https://linux.do/)** 的开源分享氛围——8-BIT 像素科学版等灵感正来自社区佬友的讨论与反馈！如果你有新的科学仪表脑洞（比如示波器李萨如图形、太阳系行星轨道、示踪粒子云室等），非常欢迎提 Issue 或 PR 一起往 `U+E900–U+EA7F` 里加贴纸！
+- 感谢并认可 **[LINUX DO 社区](https://linux.do/)** 的开源分享氛围——8-BIT 像素科学版与 Vol.2 全套新仪表灵感均来自社区佬友的讨论与反馈，欢迎提 Issue 或 PR 继续往私有区加脑洞！

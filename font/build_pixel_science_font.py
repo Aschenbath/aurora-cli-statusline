@@ -543,6 +543,427 @@ def build_pixel_isotope(phase_idx):
     return grid_to_glyph(g)
 
 
+# =========================================================================
+# Vol.2 Pixel Bars (0xEA80..0xEBB3)
+# =========================================================================
+def build_px_eye(phase_idx):
+    g = empty_grid()
+    period = 2.0 * COLS
+    shift = (phase_idx / 16.0) * period
+    for c in range(COLS):
+        u = ((c + 0.5 + shift) % period) / period
+        v = math.tanh(2.2 * math.sin(2.0 * math.pi * u)) / math.tanh(2.2)
+        set_px(g, c, round(5.0 - 3.5 * v), True)
+        set_px(g, c, round(5.0 + 3.5 * v), True)
+        if abs(v) > 0.88:
+            set_px(g, c, 5, True)
+        if c % 2 == 0:
+            set_px(g, c, 0, True)
+            set_px(g, c, 10, True)
+    return grid_to_glyph(g)
+
+
+def build_px_eye_empty():
+    g = empty_grid()
+    for c in range(COLS):
+        set_px(g, c, 8, True)
+    set_px(g, 5, 7, True)
+    return grid_to_glyph(g)
+
+
+def build_px_fiber(phase_idx):
+    g = empty_grid()
+    for c in range(COLS):
+        set_px(g, c, 0, True)
+        set_px(g, c, 10, True)
+    period = 2.0 * COLS
+    shift = (phase_idx / 16.0) * period
+    for c in range(COLS):
+        u = ((c + 0.5 + shift) % period) / period
+        tri = 4.0 * u - 1.0 if u < 0.5 else 3.0 - 4.0 * u
+        y = round(5.0 - 3.6 * tri)
+        set_px(g, c, y, True)
+        if abs(tri) > 0.85:
+            set_px(g, c, max(1, min(9, y + (1 if y <= 2 else -1))), True)
+    return grid_to_glyph(g)
+
+
+def build_px_fiber_empty():
+    g = empty_grid()
+    for c in range(COLS):
+        set_px(g, c, 0, True)
+        set_px(g, c, 10, True)
+    for c in (2, 3, 6, 7):
+        set_px(g, c, 5, True)
+    return grid_to_glyph(g)
+
+
+TAPE_TOP_PX = [1, 0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 1, 1, 0, 0, 1]
+TAPE_BOT_PX = [0, 1, 1, 0, 1, 0, 1, 1, 0, 1, 1, 0, 0, 1, 1, 0]
+
+
+def build_px_tape(phase_idx):
+    g = empty_grid()
+    for c in range(COLS):
+        set_px(g, c, 0, True)
+        set_px(g, c, 10, True)
+    period = 4.0 * COLS
+    shift = (phase_idx / 16.0) * period
+    col_step = period / 16.0
+    for k in range(-2, 20):
+        ix = round(k * col_step - shift)
+        if -2 <= ix <= COLS + 1:
+            bi = k % 16
+            set_px(g, ix, 5, True)
+            if TAPE_TOP_PX[bi]:
+                for ox in (0, 1):
+                    set_px(g, ix + ox, 2, True)
+                    set_px(g, ix + ox, 3, True)
+            if TAPE_BOT_PX[bi]:
+                for ox in (0, 1):
+                    set_px(g, ix + ox, 7, True)
+                    set_px(g, ix + ox, 8, True)
+    return grid_to_glyph(g)
+
+
+def build_px_tape_empty():
+    g = empty_grid()
+    for c in range(COLS):
+        set_px(g, c, 0, True)
+        set_px(g, c, 10, True)
+    set_px(g, 2, 5, True)
+    set_px(g, 7, 5, True)
+    return grid_to_glyph(g)
+
+
+def build_px_polymer(phase_idx, lit=True):
+    W_ALL = 4 * COLS
+    big = empty_grid(W_ALL, ROWS)
+    hex_v = [(14, 5), (12, 1), (8, 1), (6, 5), (8, 9), (12, 9)]
+    for i in range(6):
+        draw_line_px(big, hex_v[i][0], hex_v[i][1], hex_v[(i + 1) % 6][0], hex_v[(i + 1) % 6][1], True)
+    if lit:
+        for px, py in ((10, 5), (9, 3), (11, 3), (9, 7), (11, 7)):
+            set_px(big, px, py, True)
+    z_pts = [(14, 5), (20, 2), (27, 8), (34, 2), (40, 5), (46, 5)]
+    for i in range(len(z_pts) - 1):
+        ax, ay = z_pts[i]
+        bx, by = z_pts[i + 1]
+        steps = max(abs(bx - ax), abs(by - ay), 1)
+        for s in range(steps + 1):
+            set_px(big, round(ax + (bx - ax) * (s / steps)) % W_ALL, round(ay + (by - ay) * (s / steps)), True)
+    if lit:
+        for px, py in ((22, 6), (23, 7), (24, 8), (30, 4), (31, 3), (32, 2)):
+            set_px(big, px, py, True)
+    shift = round((phase_idx / 16.0) * W_ALL)
+    g = empty_grid()
+    for r in range(ROWS):
+        for c in range(COLS):
+            g[r][c] = big[r][(c + shift) % W_ALL]
+    return grid_to_glyph(g)
+
+
+def build_px_axon(phase_idx, lit=True):
+    W_ALL = 2 * COLS
+    big = empty_grid(W_ALL, ROWS)
+    for x in range(W_ALL):
+        set_px(big, x, 5, True)
+    for x in range(4, 16):
+        set_px(big, x, 2, True)
+        set_px(big, x, 8, True)
+    for y in range(3, 8):
+        set_px(big, 3, y, True)
+        set_px(big, 16, y, True)
+    if lit:
+        set_px(big, 9, 3, True)
+        set_px(big, 10, 3, True)
+        for dy in range(-4, 5):
+            set_px(big, 0, 5 + dy, True)
+        for dy in range(-2, 3):
+            set_px(big, 1, 5 + dy, True)
+            set_px(big, W_ALL - 1, 5 + dy, True)
+    shift = round((phase_idx / 16.0) * W_ALL)
+    g = empty_grid()
+    for r in range(ROWS):
+        for c in range(COLS):
+            g[r][c] = big[r][(c + shift) % W_ALL]
+    return grid_to_glyph(g)
+
+
+def build_px_chirp(tier, phase8):
+    g = empty_grid()
+    cycles = (0.25, 0.50, 1.00)[tier]
+    amp = (2.2, 3.4, 4.5)[tier]
+    theta0 = (phase8 / 8.0) * (2.0 * math.pi)
+    dtheta = cycles * (2.0 * math.pi)
+    prev_y = None
+    for c in range(COLS):
+        y = round(5.0 - amp * math.sin(theta0 + ((c + 0.5) / COLS) * dtheta))
+        if prev_y is not None:
+            for ry in range(min(prev_y, y), max(prev_y, y) + 1):
+                set_px(g, c, ry, True)
+        else:
+            set_px(g, c, y, True)
+        prev_y = y
+    if tier == 2:
+        set_px(g, 2, 0, True)
+        set_px(g, 7, 10, True)
+    return grid_to_glyph(g)
+
+
+def build_px_chirp_empty():
+    g = empty_grid()
+    for c in range(COLS):
+        set_px(g, c, 5, True)
+    set_px(g, 5, 4, True)
+    set_px(g, 5, 6, True)
+    return grid_to_glyph(g)
+
+
+def build_px_vortex(phase_idx):
+    W_ALL = 2 * COLS
+    big = empty_grid(W_ALL, ROWS)
+    for x in range(W_ALL):
+        set_px(big, x, round(5.0 - 1.2 * math.sin(2.0 * math.pi * (x / W_ALL))), True)
+    upper_curl = [(3, 3), (3, 2), (4, 1), (5, 1), (6, 1), (7, 2), (7, 3), (6, 4), (5, 4), (5, 2)]
+    lower_curl = [(13, 7), (13, 8), (14, 9), (15, 9), (16, 9), (17, 8), (17, 7), (16, 6), (15, 6), (15, 8)]
+    for px, py in upper_curl + lower_curl:
+        set_px(big, px % W_ALL, py, True)
+    shift = round((phase_idx / 16.0) * W_ALL)
+    g = empty_grid()
+    for r in range(ROWS):
+        for c in range(COLS):
+            g[r][c] = big[r][(c + shift) % W_ALL]
+    return grid_to_glyph(g)
+
+
+def build_px_vortex_empty():
+    g = empty_grid()
+    for c in range(COLS):
+        set_px(g, c, 2, True)
+        set_px(g, c, 5, True)
+        set_px(g, c, 8, True)
+    return grid_to_glyph(g)
+
+
+def build_px_gear(phase_idx, lit=True):
+    g = empty_grid()
+    cx, cy = 4.5, 5.0
+    phi = (phase_idx / 16.0) * ((2.0 * math.pi) / 8.0)
+    for y in range(ROWS):
+        for x in range(COLS):
+            dx, dy = x - cx, cy - y
+            r = math.hypot(dx, dy)
+            ang = math.atan2(dy, dx)
+            r_out = 3.55 + (1.35 if (0.5 + 0.5 * math.cos(8.0 * (ang - phi))) > 0.55 else 0.0)
+            if lit:
+                spoke = abs(math.cos(2.0 * (ang - phi))) > 0.86
+                if (2.4 <= r <= r_out) or (1.1 <= r < 2.4 and spoke):
+                    g[y][x] = True
+            elif 2.9 <= r <= r_out:
+                g[y][x] = True
+    return grid_to_glyph(g)
+
+
+def build_px_feynman(phase_idx):
+    W_ALL = 4 * COLS
+    big = empty_grid(W_ALL, ROWS)
+    for x in range(W_ALL):
+        set_px(big, x, 1, True)
+        set_px(big, x, 9, True)
+    for (ax, ay, bx, by) in ((5, 9, 15, 1), (25, 1, 35, 9)):
+        for i in range(27):
+            t = i / 26.0
+            wiggle = 1.25 * math.sin(6.0 * math.pi * t)
+            set_px(big, round(ax + (bx - ax) * t + wiggle) % W_ALL, round(ay + (by - ay) * t + wiggle * 0.45), True)
+        for vx, vy in ((ax, ay), (bx, by)):
+            for ox in (0, 1):
+                for oy in (0, -1 if vy > 5 else 1):
+                    set_px(big, (vx + ox) % W_ALL, vy + oy, True)
+    for ax, ay in ((20, 1), (0, 9)):
+        set_px(big, (ax - 1) % W_ALL, max(0, ay - 1), True)
+        set_px(big, (ax - 1) % W_ALL, min(ROWS - 1, ay + 1), True)
+    shift = round((phase_idx / 16.0) * W_ALL)
+    g = empty_grid()
+    for r in range(ROWS):
+        for c in range(COLS):
+            g[r][c] = big[r][(c + shift) % W_ALL]
+    return grid_to_glyph(g)
+
+
+def build_px_feynman_tip():
+    g = empty_grid()
+    draw_line_px(g, 0, 1, 4, 5, True)
+    draw_line_px(g, 0, 9, 4, 5, True)
+    for dx, dy in ((0,0),(-1,0),(1,0),(0,-1),(0,1),(-2,-2),(2,-2),(-2,2),(2,2),(0,-3),(0,3),(3,0)):
+        set_px(g, 5 + dx, 5 + dy, True)
+    return grid_to_glyph(g)
+
+
+def build_px_feynman_empty():
+    g = empty_grid()
+    for c in (1, 2, 3, 6, 7, 8):
+        set_px(g, c, 3, True)
+        set_px(g, c, 7, True)
+    return grid_to_glyph(g)
+
+
+PX_STARS_V2 = [(3,1,4),(14,3,7),(26,1,3),(35,4,5),(9,6,8),(21,8,4),(31,7,6),(38,9,3),(11,5,9),(28,5,5)]
+
+
+def build_px_warp(phase_idx):
+    W_ALL = 4 * COLS
+    big = empty_grid(W_ALL, ROWS)
+    for x0, row, slen in PX_STARS_V2:
+        for k in range(slen):
+            set_px(big, (x0 - k) % W_ALL, row, True)
+    shift = round((phase_idx / 16.0) * W_ALL)
+    g = empty_grid()
+    for r in range(ROWS):
+        for c in range(COLS):
+            g[r][c] = big[r][(c + shift) % W_ALL]
+    return grid_to_glyph(g)
+
+
+def build_px_warp_empty(variant):
+    g = empty_grid()
+    presets = [[(2,2),(7,7)], [(4,8),(8,3)], [(1,5),(6,1)], [(3,3),(8,8)]]
+    for x, y in presets[variant % 4]:
+        set_px(g, x, y, True)
+    return grid_to_glyph(g)
+
+
+# =========================================================================
+# Vol.2 Pixel Badges (0xEBC0..0xEC4F) & TPS Meters (0xEC50..0xEC8F)
+# =========================================================================
+def build_px_helix(phase_idx):
+    g = empty_grid()
+    phi = (phase_idx / 16.0) * (2.0 * math.pi)
+    for r in range(ROWS):
+        th = phi + (r / (ROWS - 1)) * (2.0 * math.pi)
+        xa = round(4.5 + 3.0 * math.sin(th))
+        xb = round(4.5 - 3.0 * math.sin(th))
+        set_px(g, xa, r, True)
+        set_px(g, xb, r, True)
+        if r % 2 == 1 and abs(xa - xb) >= 3:
+            for c in range(min(xa, xb) + 1, max(xa, xb)):
+                set_px(g, c, r, True)
+    return grid_to_glyph(g)
+
+
+def build_px_prism(phase_idx):
+    g = empty_grid(2 * COLS, ROWS)
+    # Triangle prism centered around x=9
+    draw_line_px(g, 9, 1, 5, 9, True)
+    draw_line_px(g, 9, 1, 13, 9, True)
+    draw_line_px(g, 5, 9, 13, 9, True)
+    # Incoming beam
+    draw_line_px(g, 0, 6, 7, 5, True)
+    # 3 refracted rays with moving photon dot
+    rays = [(11, 4, 19, 1), (12, 5, 19, 5), (12, 6, 19, 9)]
+    p = phase_idx / 16.0
+    for idx, (x0, y0, x1, y1) in enumerate(rays):
+        draw_line_px(g, x0, y0, x1, y1, True)
+        f = (p + idx * 0.33) % 1.0
+        bx, by = round(x0 + (x1 - x0) * f), round(y0 + (y1 - y0) * f)
+        set_px(g, bx, max(0, by - 1), True)
+        set_px(g, bx, min(ROWS - 1, by + 1), True)
+    return grid_to_glyph(g, 0, COLS), grid_to_glyph(g, COLS, COLS)
+
+
+def build_px_pulsar(phase_idx):
+    g = empty_grid(2 * COLS, ROWS)
+    cx, cy = 9.5, 5.0
+    ang = (phase_idx / 16.0) * (2.0 * math.pi)
+    draw_disk_px(g, cx, cy, 1.8, True)
+    for sgn in (+1.0, -1.0):
+        a = ang if sgn > 0 else ang + math.pi
+        draw_line_px(g, cx, cy, cx + 8.5 * math.cos(a), cy - 4.8 * math.sin(a), True)
+        draw_line_px(g, cx + 3.0 * math.cos(a + 0.18), cy - 2.0 * math.sin(a + 0.18),
+                     cx + 8.0 * math.cos(a + 0.14), cy - 4.5 * math.sin(a + 0.14), True)
+    return grid_to_glyph(g, 0, COLS), grid_to_glyph(g, COLS, COLS)
+
+
+def build_px_pendulum(phase_idx):
+    g = empty_grid(2 * COLS, ROWS)
+    px, py = 9.5, 0.5
+    for c in range(6, 14):
+        set_px(g, c, 0, True)
+    t = (phase_idx / 16.0) * (2.0 * math.pi)
+    th1 = 0.85 * math.sin(t)
+    th2 = 1.45 * math.sin(t + 0.85) + 0.55 * math.sin(2.0 * t)
+    x1, y1 = px + 4.2 * math.sin(th1), py + 4.2 * math.cos(th1)
+    x2, y2 = x1 + 4.2 * math.sin(th2), y1 + 4.2 * math.cos(th2)
+    draw_line_px(g, px, py, x1, y1, True)
+    draw_line_px(g, x1, y1, x2, y2, True)
+    draw_disk_px(g, x1, y1, 1.1, True)
+    draw_disk_px(g, x2, y2, 1.5, True)
+    return grid_to_glyph(g, 0, COLS), grid_to_glyph(g, COLS, COLS)
+
+
+def build_px_magnet(phase_idx):
+    g = empty_grid()
+    for y in range(3, 8):
+        set_px(g, 4, y, True)
+        set_px(g, 5, y, True)
+    f = (phase_idx % 8) / 7.0
+    rx = 1.8 + 2.7 * f
+    ry = 2.0 + 2.8 * f
+    for j in range(13):
+        a = -math.pi * 0.45 + math.pi * 0.90 * (j / 12.0)
+        set_px(g, 4.5 + rx * math.cos(a), 5.0 - ry * math.sin(a), True)
+        set_px(g, 4.5 - rx * math.cos(a), 5.0 - ry * math.sin(a), True)
+    return grid_to_glyph(g)
+
+
+def build_px_crystal(phase_idx):
+    g = empty_grid()
+    cx, cy = 4.5, 5.0
+    ang = (phase_idx / 16.0) * (math.pi / 2.0)
+    top, bot = (cx, 0), (cx, 10)
+    eq = [(cx + 4.0 * math.cos(ang + k * math.pi / 2.0), cy + 1.4 * math.sin(ang + k * math.pi / 2.0)) for k in range(4)]
+    for k in range(4):
+        draw_line_px(g, eq[k][0], eq[k][1], eq[(k + 1) % 4][0], eq[(k + 1) % 4][1], True)
+        draw_line_px(g, top[0], top[1], eq[k][0], eq[k][1], True)
+        draw_line_px(g, bot[0], bot[1], eq[k][0], eq[k][1], True)
+    return grid_to_glyph(g)
+
+
+def build_px_osc(phase_idx):
+    g = empty_grid()
+    phi = (phase_idx / 16.0) * (2.0 * math.pi)
+    for c in range(COLS):
+        t = (c + 0.5) / COLS
+        set_px(g, c, round(5.0 - 4.0 * math.sin(phi + t * math.pi)), True)
+        if c % 2 == 0:
+            set_px(g, c, round(5.0 - 2.3 * math.sin(2.0 * phi - t * math.pi)), True)
+    return grid_to_glyph(g)
+
+
+def build_px_gauge(lvl):
+    g = empty_grid(2 * COLS, ROWS)
+    cx, cy = 9.5, 8.5
+    for i in range(25):
+        a = math.radians(175.0 - 170.0 * (i / 24.0))
+        set_px(g, cx + 7.5 * math.cos(a), cy - 7.5 * math.sin(a), True)
+    na = math.radians(168.0 - 156.0 * (lvl / 15.0))
+    draw_line_px(g, cx, cy, cx + 6.2 * math.cos(na), cy - 6.2 * math.sin(na), True)
+    draw_disk_px(g, cx, cy, 1.4, True)
+    return grid_to_glyph(g, 0, COLS), grid_to_glyph(g, COLS, COLS)
+
+
+def build_px_binary(phase_idx):
+    g = empty_grid()
+    for r in range(3):
+        for c in range(3):
+            h = ((phase_idx * 7 + r * 5 + c * 11 + (phase_idx >> 1) * 3) % 13)
+            if h < 6:
+                for ox in (0, 1):
+                    for oy in (0, 1):
+                        set_px(g, 1 + c * 3 + ox, 1 + r * 3 + oy, True)
+    return grid_to_glyph(g)
+
+
 def build_font(out_path):
     glyph_order = [".notdef", "space"]
     cmap = {0x20: "space"}
@@ -604,6 +1025,70 @@ def build_font(out_path):
     for p in range(8):
         add_g(0xE9F0 + p, f"px_benzene_{p:02d}", build_pixel_benzene(p))
 
+    # --- Vol.2 Pixel Bars (0xEA80..0xEBB3) ---
+    for p in range(16):
+        add_g(0xEA80 + p, f"px_eye_{p:02d}", build_px_eye(p))
+    add_g(0xEA90, "px_eye_empty", build_px_eye_empty())
+
+    for p in range(16):
+        add_g(0xEAA0 + p, f"px_fiber_{p:02d}", build_px_fiber(p))
+    add_g(0xEAB0, "px_fiber_empty", build_px_fiber_empty())
+
+    for p in range(16):
+        add_g(0xEAC0 + p, f"px_tape_{p:02d}", build_px_tape(p))
+    add_g(0xEAD0, "px_tape_empty", build_px_tape_empty())
+
+    for p in range(16):
+        add_g(0xEAE0 + p, f"px_polymer_on_{p:02d}", build_px_polymer(p, True))
+        add_g(0xEAF0 + p, f"px_polymer_off_{p:02d}", build_px_polymer(p, False))
+
+    for p in range(16):
+        add_g(0xEB00 + p, f"px_axon_on_{p:02d}", build_px_axon(p, True))
+        add_g(0xEB10 + p, f"px_axon_off_{p:02d}", build_px_axon(p, False))
+
+    for tier, tag in enumerate(("low", "mid", "high")):
+        for p in range(8):
+            add_g(0xEB20 + tier * 8 + p, f"px_chirp_{tag}_{p:02d}", build_px_chirp(tier, p))
+    add_g(0xEB38, "px_chirp_empty", build_px_chirp_empty())
+
+    for p in range(16):
+        add_g(0xEB40 + p, f"px_vortex_{p:02d}", build_px_vortex(p))
+    add_g(0xEB50, "px_vortex_empty", build_px_vortex_empty())
+
+    for p in range(16):
+        add_g(0xEB60 + p, f"px_gear_{p:02d}", build_px_gear(p, True))
+    add_g(0xEB70, "px_gear_empty", build_px_gear(0, False))
+
+    for p in range(16):
+        add_g(0xEB80 + p, f"px_feynman_{p:02d}", build_px_feynman(p))
+    add_g(0xEB90, "px_feynman_tip", build_px_feynman_tip())
+    add_g(0xEB91, "px_feynman_empty", build_px_feynman_empty())
+
+    for p in range(16):
+        add_g(0xEBA0 + p, f"px_warp_{p:02d}", build_px_warp(p))
+    for v in range(4):
+        add_g(0xEBB0 + v, f"px_warp_empty_{v}", build_px_warp_empty(v))
+
+    # --- Vol.2 Pixel Badges (0xEBC0..0xEC4F) & TPS Meters (0xEC50..0xEC8F) ---
+    for p in range(16):
+        add_g(0xEBC0 + p, f"px_helix_{p:02d}", build_px_helix(p))
+        prl, prr = build_px_prism(p)
+        add_g(0xEBD0 + p, f"px_prism_l_{p:02d}", prl)
+        add_g(0xEBE0 + p, f"px_prism_r_{p:02d}", prr)
+        pul, pur = build_px_pulsar(p)
+        add_g(0xEBF0 + p, f"px_pulsar_l_{p:02d}", pul)
+        add_g(0xEC00 + p, f"px_pulsar_r_{p:02d}", pur)
+        pnl, pnr = build_px_pendulum(p)
+        add_g(0xEC10 + p, f"px_pendulum_l_{p:02d}", pnl)
+        add_g(0xEC20 + p, f"px_pendulum_r_{p:02d}", pnr)
+        add_g(0xEC30 + p, f"px_magnet_{p:02d}", build_px_magnet(p))
+        add_g(0xEC40 + p, f"px_crystal_{p:02d}", build_px_crystal(p))
+        add_g(0xEC50 + p, f"px_osc_{p:02d}", build_px_osc(p))
+        gl, gr = build_px_gauge(p)
+        add_g(0xEC60 + p, f"px_gauge_l_{p:02d}", gl)
+        add_g(0xEC70 + p, f"px_gauge_r_{p:02d}", gr)
+        add_g(0xEC80 + p, f"px_binary_{p:02d}", build_px_binary(p))
+
     fb = FontBuilder(UPM, isTTF=True)
     fb.setupGlyphOrder(glyph_order)
     fb.setupCharacterMap(cmap)
@@ -613,9 +1098,9 @@ def build_font(out_path):
     fb.setupNameTable({
         "familyName": "SciencePixelBar",
         "styleName": "Regular",
-        "uniqueFontIdentifier": "SciencePixelBar-Regular-1.0",
+        "uniqueFontIdentifier": "SciencePixelBar-Regular-2.0",
         "fullName": "SciencePixelBar Regular",
-        "version": "Version 1.000",
+        "version": "Version 2.000",
         "psName": "SciencePixelBar-Regular",
     })
     fb.setupOS2(

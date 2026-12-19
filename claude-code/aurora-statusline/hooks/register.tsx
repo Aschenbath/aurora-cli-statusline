@@ -1,4 +1,11 @@
-import type { AgentInfo, EngineInterface, Register, Timer, TurnUsage } from 'claude-code'
+import type {
+  AgentInfo,
+  EngineInterface,
+  PromptAutocompleteSuggestion,
+  Register,
+  Timer,
+  TurnUsage,
+} from 'claude-code'
 
 type Rgb = readonly [number, number, number]
 
@@ -28,6 +35,34 @@ type ParsedStatus = {
   isReady: boolean
 }
 
+type TimeInterval = {
+  start: number
+  end: number
+}
+
+type StepSample = {
+  startMs: number
+  endMs: number
+  outTokens: number
+}
+
+type SettledStep = StepSample & {
+  sourceId: string
+  totalTokens: number
+}
+
+type DiskBaseline = {
+  tokens: number
+  totalOut: number
+  activeWallMs: number
+  lastTps: number | null
+  avgTps: number | null
+  sourceTokens: Record<string, number>
+  sourceWatermarks: Record<string, readonly [number, number]>
+  mergedTail: TimeInterval[]
+  tailSteps: StepSample[]
+}
+
 type ActiveStep = {
   id: number
   isSubagent: boolean
@@ -55,23 +90,58 @@ type LiveState = {
   calibration: number
 
   lastSettledTps: number | null
+  settledSteps: SettledStep[]
+  inProcMergedIntervals: TimeInterval[]
+  inProcOutTokens: number
+  inProcTailSteps: StepSample[]
+  diskBaseline: DiskBaseline | null
+  baselineLoadedSig: string | null
+  baselineAttemptedSig: string | null
+
   settledSignature: string | null
   pendingMainTokens: number
   subagentTracks: Map<string, SubagentTrack>
   runningAgentCount: number
   hasRunningAgents: boolean
   hasSubagentSettled: boolean
-  sessionOutTokens: number
-  sessionDurSec: number
 
   startedFresh: boolean
   lastSignature: string | null
 }
 
-type BarStyle = 'pcb' | 'dna' | 'ecg' | 'quantum' | 'solenoid' | 'vernier'
-type BadgeStyle = 'atom' | 'planet' | 'cradle' | 'radar' | 'benzene' | 'isotope' | 'off'
+type BarStyle =
+  | 'pcb'
+  | 'dna'
+  | 'ecg'
+  | 'quantum'
+  | 'solenoid'
+  | 'vernier'
+  | 'eye'
+  | 'fiber'
+  | 'tape'
+  | 'polymer'
+  | 'axon'
+  | 'chirp'
+  | 'vortex'
+  | 'gears'
+  | 'feynman'
+  | 'warp'
+type BadgeStyle =
+  | 'atom'
+  | 'planet'
+  | 'cradle'
+  | 'radar'
+  | 'benzene'
+  | 'isotope'
+  | 'helix'
+  | 'prism'
+  | 'pulsar'
+  | 'pendulum'
+  | 'magnet'
+  | 'crystal'
+  | 'off'
 type BadgePos = 'mid' | 'left' | 'right' | 'footer'
-type TpsMeterStyle = 'ecg' | 'fft' | 'gyro' | 'cradle' | 'off'
+type TpsMeterStyle = 'ecg' | 'fft' | 'gyro' | 'cradle' | 'osc' | 'gauge' | 'binary' | 'off'
 
 type ThemePrefs = {
   bar: BarStyle
@@ -79,6 +149,9 @@ type ThemePrefs = {
   badgePos: BadgePos
   tpsMeter: TpsMeterStyle
   lowRed: boolean
+  cycle: boolean
+  doppler: boolean
+  phaseShift: boolean
 }
 
 type AnimState = {
@@ -87,8 +160,11 @@ type AnimState = {
   ecgPhase: number
   atomPhase: number
   lastWorking: boolean
+  lastPercent: number | null
+  cycleArmed: boolean
   agentSyncTicks: number
   agentSyncInFlight: boolean
+  baselineSyncInFlight: boolean
   commandRegistered: boolean
   prefsLoaded: boolean
 }
@@ -168,15 +244,92 @@ const RADAR_R_BASE = 0xea30
 const CRADLE_L_BASE = 0xea50
 const CRADLE_R_BASE = 0xea60
 const ISOTOPE_BASE = 0xea70
+// Vol.2 Bars (0xEA80..0xEBB3)
+const EYE_BASE = 0xea80
+const EYE_EMPTY = 0xea90
+const FIBER_BASE = 0xeaa0
+const FIBER_EMPTY = 0xeab0
+const TAPE_BASE = 0xeac0
+const TAPE_EMPTY = 0xead0
+const POLYMER_ON_BASE = 0xeae0
+const POLYMER_OFF_BASE = 0xeaf0
+const AXON_ON_BASE = 0xeb00
+const AXON_OFF_BASE = 0xeb10
+const CHIRP_BASE = 0xeb20
+const CHIRP_EMPTY = 0xeb38
+const VORTEX_BASE = 0xeb40
+const VORTEX_EMPTY = 0xeb50
+const GEAR_BASE = 0xeb60
+const GEAR_EMPTY = 0xeb70
+const FEYNMAN_BASE = 0xeb80
+const FEYNMAN_TIP = 0xeb90
+const FEYNMAN_EMPTY = 0xeb91
+const WARP_BASE = 0xeba0
+const WARP_EMPTY_BASE = 0xebb0
+// Vol.2 Badges & TPS Meters (0xEBC0..0xEC8F)
+const HELIX_BASE = 0xebc0
+const PRISM_L_BASE = 0xebd0
+const PRISM_R_BASE = 0xebe0
+const PULSAR_L_BASE = 0xebf0
+const PULSAR_R_BASE = 0xec00
+const PENDULUM_L_BASE = 0xec10
+const PENDULUM_R_BASE = 0xec20
+const MAGNET_BASE = 0xec30
+const CRYSTAL_BASE = 0xec40
+const OSC_BASE = 0xec50
+const GAUGE_L_BASE = 0xec60
+const GAUGE_R_BASE = 0xec70
+const BINARY_BASE = 0xec80
+
 const ANIM_PHASES_16 = 16
 const ANIM_PHASES_8 = 8
 const ECG_WIDTH = 4
 const SEP_TEXT = ' • '
 
-const BAR_ORDER: readonly BarStyle[] = ['pcb', 'dna', 'ecg', 'quantum', 'solenoid', 'vernier']
-const BADGE_ORDER: readonly BadgeStyle[] = ['atom', 'planet', 'cradle', 'radar', 'benzene', 'isotope', 'off']
+const BAR_ORDER: readonly BarStyle[] = [
+  'pcb',
+  'dna',
+  'ecg',
+  'quantum',
+  'solenoid',
+  'vernier',
+  'eye',
+  'fiber',
+  'tape',
+  'polymer',
+  'axon',
+  'chirp',
+  'vortex',
+  'gears',
+  'feynman',
+  'warp',
+]
+const BADGE_ORDER: readonly BadgeStyle[] = [
+  'atom',
+  'planet',
+  'cradle',
+  'radar',
+  'benzene',
+  'isotope',
+  'helix',
+  'prism',
+  'pulsar',
+  'pendulum',
+  'magnet',
+  'crystal',
+  'off',
+]
 const BADGE_POS_ORDER: readonly BadgePos[] = ['mid', 'left', 'right', 'footer']
-const TPS_METER_ORDER: readonly TpsMeterStyle[] = ['ecg', 'fft', 'gyro', 'cradle', 'off']
+const TPS_METER_ORDER: readonly TpsMeterStyle[] = [
+  'ecg',
+  'fft',
+  'gyro',
+  'cradle',
+  'osc',
+  'gauge',
+  'binary',
+  'off',
+]
 
 const BAR_LABELS: Record<BarStyle, string> = {
   pcb: 'PCB 示波电路板',
@@ -185,6 +338,16 @@ const BAR_LABELS: Record<BarStyle, string> = {
   quantum: '量子干涉波包',
   solenoid: '粒子对撞电磁线圈',
   vernier: '实验室游标刻度尺',
+  eye: '高速差分眼图',
+  fiber: '光纤全反射波导',
+  tape: '图灵穿孔纸带',
+  polymer: '共轭苯环碳链',
+  axon: '神经元髓鞘传导',
+  chirp: 'LIGO 引力波啁啾',
+  vortex: '卡门涡街',
+  gears: '透明咬合齿轮链',
+  feynman: '费曼粒子传播子',
+  warp: '曲速星轨',
 }
 
 const BADGE_LABELS: Record<BadgeStyle, string> = {
@@ -194,6 +357,12 @@ const BADGE_LABELS: Record<BadgeStyle, string> = {
   radar: '实验室雷达',
   benzene: '苯环共轭 π 键',
   isotope: '同位素三叶',
+  helix: '竖版迷你 DNA',
+  prism: '牛顿三棱镜色散',
+  pulsar: '灯塔脉冲星',
+  pendulum: '混沌双摆',
+  magnet: '磁场双极子',
+  crystal: '3D 旋转晶格',
   off: '关闭',
 }
 
@@ -202,8 +371,21 @@ const TPS_METER_LABELS: Record<TpsMeterStyle, string> = {
   fft: '8 通道科研频谱',
   gyro: '离心机转子',
   cradle: '牛顿摆节拍',
+  osc: '李萨如示波驻波',
+  gauge: '模拟指针转速表',
+  binary: '矩阵 LED 流水灯',
   off: '关闭',
 }
+
+const BADGE_POS_LABELS: Record<BadgePos, string> = {
+  mid: '强度与供应商之间',
+  left: '模型名左侧',
+  right: 'Token 计数左侧',
+  footer: '底部会话模式栏',
+}
+
+const CYCLE_TRIGGER_PCT = 95
+const CYCLE_RESET_PCT = 80
 
 function createDefaultPrefs(): ThemePrefs {
   return {
@@ -212,6 +394,9 @@ function createDefaultPrefs(): ThemePrefs {
     badgePos: 'mid',
     tpsMeter: 'ecg',
     lowRed: true,
+    cycle: false,
+    doppler: false,
+    phaseShift: false,
   }
 }
 
@@ -233,6 +418,129 @@ function applyPartialPrefs(target: ThemePrefs, raw: unknown): void {
   if (typeof obj.lowRed === 'boolean') {
     target.lowRed = obj.lowRed
   }
+  if (typeof obj.cycle === 'boolean') {
+    target.cycle = obj.cycle
+  }
+  if (typeof obj.doppler === 'boolean') {
+    target.doppler = obj.doppler
+  }
+  if (typeof obj.phaseShift === 'boolean') {
+    target.phaseShift = obj.phaseShift
+  }
+}
+
+export function completeBarSuggestions(
+  draftText: string,
+  cursor: number,
+  token: string,
+  start: number,
+  prefs: ThemePrefs,
+): PromptAutocompleteSuggestion[] {
+  const beforeToken = draftText.slice(0, start)
+  const headMatch = beforeToken.match(/^\s*\/bar\s+(.*)$/i)
+  if (!headMatch) return []
+
+  const priorArgs = headMatch[1]!.trim().toLowerCase().split(/\s+/).filter(Boolean)
+  const prefix = token.toLowerCase()
+  const candidates: PromptAutocompleteSuggestion[] = []
+
+  const pushOpt = (text: string, description: string): void => {
+    candidates.push({ text, label: text, description })
+  }
+
+  if (priorArgs.length === 0) {
+    for (const style of BAR_ORDER) {
+      pushOpt(style, `进度条 · ${BAR_LABELS[style]}${prefs.bar === style ? ' ✓' : ''}`)
+    }
+    pushOpt('next', '进度条 · 顺切下一个样式')
+    pushOpt('cycle', `满载自动换肤（当前：${prefs.cycle ? '开' : '关'}）`)
+    pushOpt('badge', `切换科学徽章 / 位置（当前：${prefs.badge}/${prefs.badgePos}）`)
+    pushOpt('tps', `切换 TPS 示波仪（当前：${prefs.tpsMeter}）`)
+    pushOpt('red', `≥80% 残血告警开关（当前：${prefs.lowRed ? '开' : '关'}）`)
+    pushOpt('doppler', `多普勒红移光谱（当前：${prefs.doppler ? '开' : '关'}）`)
+    pushOpt('phase', `物理相变模式（当前：${prefs.phaseShift ? '开' : '关'}）`)
+    pushOpt('status', '查看当前贴纸配置')
+    pushOpt('reset', '恢复默认贴纸配置')
+    for (const b of BADGE_ORDER) {
+      if (b === 'off') continue
+      pushOpt(b, `快捷切徽章 · ${BADGE_LABELS[b]}${prefs.badge === b ? ' ✓' : ''}`)
+    }
+  } else {
+    const sub = priorArgs[0]!
+    if (sub === 'badge') {
+      const usedStyle = priorArgs.slice(1).some((a) => (BADGE_ORDER as readonly string[]).includes(a))
+      const usedPos = priorArgs.slice(1).some((a) => (BADGE_POS_ORDER as readonly string[]).includes(a))
+      if (!usedStyle) {
+        for (const b of BADGE_ORDER) {
+          pushOpt(b, `徽章 · ${BADGE_LABELS[b]}${prefs.badge === b ? ' ✓' : ''}`)
+        }
+      }
+      if (!usedPos) {
+        for (const pos of BADGE_POS_ORDER) {
+          pushOpt(pos, `徽章位置 · ${BADGE_POS_LABELS[pos]}${prefs.badgePos === pos ? ' ✓' : ''}`)
+        }
+      }
+    } else if ((BADGE_ORDER as readonly string[]).includes(sub) && priorArgs.length === 1) {
+      for (const pos of BADGE_POS_ORDER) {
+        pushOpt(pos, `徽章位置 · ${BADGE_POS_LABELS[pos]}${prefs.badgePos === pos ? ' ✓' : ''}`)
+      }
+    } else if (sub === 'tps' && priorArgs.length === 1) {
+      for (const m of TPS_METER_ORDER) {
+        pushOpt(m, `TPS 示波仪 · ${TPS_METER_LABELS[m]}${prefs.tpsMeter === m ? ' ✓' : ''}`)
+      }
+    } else if ((sub === 'red' || sub === 'danger') && priorArgs.length === 1) {
+      pushOpt('on', `开启 ≥80% 残血红橙呼吸告警${prefs.lowRed ? ' ✓' : ''}`)
+      pushOpt('off', `关闭残血红橙呼吸告警${!prefs.lowRed ? ' ✓' : ''}`)
+    } else if (sub === 'cycle' && priorArgs.length === 1) {
+      pushOpt('on', `开启上下文满载自动切换下一个样式${prefs.cycle ? ' ✓' : ''}`)
+      pushOpt('off', `关闭自动轮换${!prefs.cycle ? ' ✓' : ''}`)
+    } else if (sub === 'doppler' && priorArgs.length === 1) {
+      pushOpt('on', `开启多普勒红移光谱配色${prefs.doppler ? ' ✓' : ''}`)
+      pushOpt('off', `恢复极光渐变配色${!prefs.doppler ? ' ✓' : ''}`)
+    } else if (sub === 'phase' && priorArgs.length === 1) {
+      pushOpt('on', `开启物理相变（0-39%曲速→40-74%眼图→75%+引力波）${prefs.phaseShift ? ' ✓' : ''}`)
+      pushOpt('off', `关闭物理相变${!prefs.phaseShift ? ' ✓' : ''}`)
+    }
+  }
+
+  const startsWithMatches: PromptAutocompleteSuggestion[] = []
+  const includesMatches: PromptAutocompleteSuggestion[] = []
+  for (const item of candidates) {
+    const low = item.text.toLowerCase()
+    if (low === prefix) {
+      startsWithMatches.unshift(item)
+    } else if (low.startsWith(prefix)) {
+      startsWithMatches.push(item)
+    } else if (prefix.length > 0 && low.includes(prefix)) {
+      includesMatches.push(item)
+    }
+  }
+  return [...startsWithMatches, ...includesMatches]
+}
+
+export function resolveUniqueBarPrefix(
+  token: string,
+  candidates: readonly string[],
+): string | null {
+  const low = token.toLowerCase()
+  if (!low) return null
+  if (candidates.includes(low)) return low
+  const hits = candidates.filter((c) => c.startsWith(low))
+  return hits.length === 1 ? hits[0]! : null
+}
+
+function advanceBarStyle(prefs: ThemePrefs): BarStyle {
+  const idx = BAR_ORDER.indexOf(prefs.bar)
+  const nextBar = BAR_ORDER[(idx + 1) % BAR_ORDER.length]!
+  prefs.bar = nextBar
+  return nextBar
+}
+
+function triggerCycleAdvance($: EngineInterface, prefs: ThemePrefs): void {
+  if (!prefs.cycle) return
+  advanceBarStyle(prefs)
+  void savePrefs($, prefs)
+  $.ui.invalidate('ui.render')
 }
 const TICK_MS = 100
 const AGENT_SYNC_ACTIVE_TICKS = 10
@@ -240,6 +548,9 @@ const AGENT_SYNC_IDLE_TICKS = 30
 const MIN_LIVE_ELAPSED_SEC = 0.25
 const WINDOW_MS = 3000
 const WINDOW_BUCKETS = WINDOW_MS / TICK_MS
+const TAIL_STEPS_LIMIT = 48
+const SETTLED_STEPS_LIMIT = 256
+const MAIN_SOURCE_ID = '__main__'
 const KNOWN_EFFORT_RE = /^(?:low|medium|high|xhigh|max|none|minimal|auto)$/i
 const WEAK_MODEL_SUFFIX_RE = /(-cc-format|-preview|-thinking|-latest)$/i
 
@@ -265,14 +576,20 @@ function createLiveState(): LiveState {
     calibration: 1.0,
 
     lastSettledTps: null,
+    settledSteps: [],
+    inProcMergedIntervals: [],
+    inProcOutTokens: 0,
+    inProcTailSteps: [],
+    diskBaseline: null,
+    baselineLoadedSig: null,
+    baselineAttemptedSig: null,
+
     settledSignature: null,
     pendingMainTokens: 0,
     subagentTracks: new Map(),
     runningAgentCount: 0,
     hasRunningAgents: false,
     hasSubagentSettled: false,
-    sessionOutTokens: 0,
-    sessionDurSec: 0,
 
     startedFresh: false,
     lastSignature: null,
@@ -285,16 +602,198 @@ function resetLiveState(live: LiveState): void {
   live.nowMs = 0
   clearWindow(live)
   live.lastSettledTps = null
+  live.settledSteps = []
+  live.inProcMergedIntervals = []
+  live.inProcOutTokens = 0
+  live.inProcTailSteps = []
+  live.diskBaseline = null
+  live.baselineLoadedSig = null
+  live.baselineAttemptedSig = null
   live.settledSignature = null
   live.pendingMainTokens = 0
   live.subagentTracks.clear()
   live.runningAgentCount = 0
   live.hasRunningAgents = false
   live.hasSubagentSettled = false
-  live.sessionOutTokens = 0
-  live.sessionDurSec = 0
   live.startedFresh = false
   live.lastSignature = null
+}
+
+export function mergeIntervals(intervals: readonly TimeInterval[]): TimeInterval[] {
+  const valid: TimeInterval[] = []
+  for (const iv of intervals) {
+    if (Number.isFinite(iv.start) && Number.isFinite(iv.end) && iv.end > iv.start) {
+      valid.push({ start: iv.start, end: iv.end })
+    }
+  }
+  if (valid.length === 0) return []
+  valid.sort((a, b) => a.start - b.start)
+  const merged: TimeInterval[] = [{ start: valid[0]!.start, end: valid[0]!.end }]
+  for (let i = 1; i < valid.length; i += 1) {
+    const cur = valid[i]!
+    const last = merged[merged.length - 1]!
+    if (cur.start <= last.end) {
+      if (cur.end > last.end) last.end = cur.end
+    } else {
+      merged.push({ start: cur.start, end: cur.end })
+    }
+  }
+  return merged
+}
+
+export function intervalsDurationMs(intervals: readonly TimeInterval[]): number {
+  let sum = 0
+  for (const iv of intervals) {
+    if (iv.end > iv.start) sum += iv.end - iv.start
+  }
+  return sum
+}
+
+export function computeOverlapLastTps(steps: readonly StepSample[]): number | null {
+  let latest: StepSample | null = null
+  for (const s of steps) {
+    if (s.endMs <= s.startMs || s.outTokens <= 0) continue
+    if (!latest || s.endMs >= latest.endMs) {
+      latest = s
+    }
+  }
+  if (!latest) return null
+  const ws = latest.startMs
+  const we = latest.endMs
+  const wdSec = (we - ws) / 1000
+  if (wdSec <= 0) return null
+
+  let tokInWindow = 0
+  for (const s of steps) {
+    const dur = s.endMs - s.startMs
+    if (dur <= 0 || s.outTokens <= 0) continue
+    const ov = Math.min(s.endMs, we) - Math.max(s.startMs, ws)
+    if (ov > 0) {
+      tokInWindow += s.outTokens * (ov / dur)
+    }
+  }
+  return tokInWindow > 0 ? tokInWindow / wdSec : null
+}
+
+function isStepAbsorbed(
+  step: SettledStep,
+  watermarks: Record<string, readonly [number, number]>,
+): boolean {
+  const wm = watermarks[step.sourceId]
+  if (!wm) return false
+  const [diskLastStartMs, diskLastEndMs] = wm
+  const midMs = (step.startMs + step.endMs) * 0.5
+  return diskLastEndMs >= midMs && diskLastStartMs >= step.startMs - 500
+}
+
+function normalizePathKey(p: string): string {
+  const fwd = p.replace(/\\/g, '/')
+  return /^[A-Za-z]:\//.test(fwd) ? fwd.toLowerCase() : fwd
+}
+
+function resolveCachePath(transcriptPath: string, pluginRoot: string | undefined): string | null {
+  const m = transcriptPath.match(/^(.*)[\\/]+projects[\\/][^\\/]+[\\/][^\\/]+$/)
+  if (m && m[1]) {
+    return `${m[1]}/statusline-token-cache.json`
+  }
+  if (pluginRoot) {
+    const pm = pluginRoot.match(/^(.*)[\\/]+plugins[\\/].*$/)
+    if (pm && pm[1]) {
+      return `${pm[1]}/statusline-token-cache.json`
+    }
+  }
+  return null
+}
+
+function parseDiskBaseline(entry: unknown): DiskBaseline | null {
+  if (!entry || typeof entry !== 'object') return null
+  const obj = entry as Record<string, unknown>
+  if (obj.version !== 4) return null
+
+  const tokens = typeof obj.tokens === 'number' && Number.isFinite(obj.tokens) ? obj.tokens : 0
+  const totalOut =
+    typeof obj.total_out === 'number' && Number.isFinite(obj.total_out) ? obj.total_out : 0
+  const activeWallMs =
+    typeof obj.active_wall_ms === 'number' && Number.isFinite(obj.active_wall_ms)
+      ? obj.active_wall_ms
+      : 0
+  const lastTps =
+    typeof obj.last_tps === 'number' && Number.isFinite(obj.last_tps) && obj.last_tps > 0
+      ? obj.last_tps
+      : null
+  const avgTps =
+    typeof obj.avg_tps === 'number' && Number.isFinite(obj.avg_tps) && obj.avg_tps > 0
+      ? obj.avg_tps
+      : null
+
+  const sourceTokens: Record<string, number> = {}
+  if (obj.source_tokens && typeof obj.source_tokens === 'object') {
+    for (const [k, v] of Object.entries(obj.source_tokens as Record<string, unknown>)) {
+      if (typeof v === 'number' && Number.isFinite(v) && v >= 0) {
+        sourceTokens[k] = v
+      }
+    }
+  }
+
+  const sourceWatermarks: Record<string, readonly [number, number]> = {}
+  if (obj.source_watermarks && typeof obj.source_watermarks === 'object') {
+    for (const [k, v] of Object.entries(obj.source_watermarks as Record<string, unknown>)) {
+      if (
+        Array.isArray(v) &&
+        v.length >= 2 &&
+        typeof v[0] === 'number' &&
+        typeof v[1] === 'number' &&
+        Number.isFinite(v[0]) &&
+        Number.isFinite(v[1])
+      ) {
+        sourceWatermarks[k] = [v[0], v[1]]
+      }
+    }
+  }
+
+  const mergedTail: TimeInterval[] = []
+  if (Array.isArray(obj.merged_tail)) {
+    for (const iv of obj.merged_tail) {
+      if (
+        Array.isArray(iv) &&
+        iv.length >= 2 &&
+        typeof iv[0] === 'number' &&
+        typeof iv[1] === 'number' &&
+        iv[1] > iv[0]
+      ) {
+        mergedTail.push({ start: iv[0], end: iv[1] })
+      }
+    }
+  }
+
+  const tailSteps: StepSample[] = []
+  if (Array.isArray(obj.tail_steps)) {
+    for (const st of obj.tail_steps) {
+      if (
+        Array.isArray(st) &&
+        st.length >= 3 &&
+        typeof st[0] === 'number' &&
+        typeof st[1] === 'number' &&
+        typeof st[2] === 'number' &&
+        st[1] > st[0] &&
+        st[2] > 0
+      ) {
+        tailSteps.push({ startMs: st[0], endMs: st[1], outTokens: st[2] })
+      }
+    }
+  }
+
+  return {
+    tokens,
+    totalOut,
+    activeWallMs,
+    lastTps,
+    avgTps,
+    sourceTokens,
+    sourceWatermarks,
+    mergedTail: mergeIntervals(mergedTail),
+    tailSteps,
+  }
 }
 
 function statusSignature(parsed: ParsedStatus): string {
@@ -873,13 +1372,27 @@ function scaleRgb(rgb: Rgb, factor: number): Rgb {
   ]
 }
 
+function dopplerBarStops(percent: number | null): readonly Rgb[] {
+  const p = percent ?? 0
+  if (p < 35) return [[120, 165, 255], [148, 226, 255], [160, 140, 255], [137, 180, 250]]
+  if (p < 65) return [[148, 226, 213], [166, 227, 161], [249, 226, 155], [148, 226, 213]]
+  if (p < 80) return [[249, 210, 149], [250, 179, 135], [245, 155, 130], [249, 210, 149]]
+  return PALETTE.dangerStops
+}
+
 function buildBarSpans(
   percent: number | null,
   width: number,
   phase: number,
   style: BarStyle,
   lowRed: boolean,
+  doppler = false,
+  phaseShift = false,
 ): Span[] {
+  const effStyle: BarStyle = phaseShift
+    ? ((percent ?? 0) < 40 ? 'warp' : (percent ?? 0) < 75 ? 'eye' : 'chirp')
+    : style
+
   let filled = width
   if (percent !== null) {
     const clamped = Math.max(0, Math.min(100, percent))
@@ -891,11 +1404,13 @@ function buildBarSpans(
   filled = Math.max(0, Math.min(width, filled))
 
   const isCritical = lowRed && percent !== null && percent >= 80
-  const stops = isCritical
-    ? PALETTE.dangerStops
-    : style === 'ecg'
-      ? PALETTE.ecgBarStops
-      : PALETTE.barStops
+  const stops = doppler
+    ? dopplerBarStops(percent)
+    : isCritical
+      ? PALETTE.dangerStops
+      : effStyle === 'ecg'
+        ? PALETTE.ecgBarStops
+        : PALETTE.barStops
   const denom = Math.max(1, width - 1)
   const colorPhase = (phase * 0.24) % 1
   const pulse = 0.35 + 0.35 * Math.sin(phase * Math.PI * 1.4)
@@ -903,28 +1418,67 @@ function buildBarSpans(
   const step16 = ((Math.floor(phase * 3.4) % ANIM_PHASES_16) + ANIM_PHASES_16) % ANIM_PHASES_16
   const tileShift = Math.floor(phase * 0.85)
   const spans: Span[] = []
+  let chirpPh = ((-step16 % 8) + 8) % 8
 
   const pickCp = (i: number, lit: boolean, isTip: boolean): number => {
-    if (style === 'dna') {
+    if (effStyle === 'dna') {
       const idx = (((i * 4 - step16) % ANIM_PHASES_16) + ANIM_PHASES_16) % ANIM_PHASES_16
       return (lit ? DNA_CLASSIC_BASE : DNA_GHOST_BASE) + idx
     }
-    if (style === 'ecg') {
+    if (effStyle === 'ecg') {
       const idx = (((i * 4 + step16) % ANIM_PHASES_16) + ANIM_PHASES_16) % ANIM_PHASES_16
       return lit ? ECG_BASE + idx : ECG_FLAT
     }
-    if (style === 'quantum') {
+    if (effStyle === 'quantum') {
       const idx = (((i * 4 - step16) % ANIM_PHASES_16) + ANIM_PHASES_16) % ANIM_PHASES_16
       return lit ? QUANTUM_BASE + idx : QUANTUM_FLAT
     }
-    if (style === 'solenoid') {
+    if (effStyle === 'solenoid') {
       const idx = ((-step16 % ANIM_PHASES_16) + ANIM_PHASES_16) % ANIM_PHASES_16
       return (lit ? SOLENOID_ON_BASE : SOLENOID_OFF_BASE) + idx
     }
-    if (style === 'vernier') {
+    if (effStyle === 'vernier') {
       if (isTip) return VERNIER_NEEDLE
       if (lit) return i % 4 === 0 ? VERNIER_MAJOR : VERNIER_MINOR
       return VERNIER_EMPTY
+    }
+    if (effStyle === 'eye') {
+      return lit ? EYE_BASE + ((((i * 8 - step16) % 16) + 16) % 16) : EYE_EMPTY
+    }
+    if (effStyle === 'fiber') {
+      return lit ? FIBER_BASE + ((((i * 8 - step16) % 16) + 16) % 16) : FIBER_EMPTY
+    }
+    if (effStyle === 'tape') {
+      return lit ? TAPE_BASE + ((((i * 4 - step16) % 16) + 16) % 16) : TAPE_EMPTY
+    }
+    if (effStyle === 'polymer') {
+      return (lit ? POLYMER_ON_BASE : POLYMER_OFF_BASE) + ((((i * 4 - step16) % 16) + 16) % 16)
+    }
+    if (effStyle === 'axon') {
+      return (lit ? AXON_ON_BASE : AXON_OFF_BASE) + ((((i * 8 - step16) % 16) + 16) % 16)
+    }
+    if (effStyle === 'chirp') {
+      if (!lit) return CHIRP_EMPTY
+      const frac = filled <= 1 ? 1 : i / (filled - 1)
+      const tier = isCritical ? 2 : frac < 0.36 ? 0 : frac < 0.72 ? 1 : 2
+      const cp = CHIRP_BASE + tier * 8 + (chirpPh % 8)
+      chirpPh = (chirpPh + (tier === 0 ? 2 : tier === 1 ? 4 : 8)) % 8
+      return cp
+    }
+    if (effStyle === 'vortex') {
+      return lit ? VORTEX_BASE + ((((i * 8 - step16) % 16) + 16) % 16) : VORTEX_EMPTY
+    }
+    if (effStyle === 'gears') {
+      if (!lit) return GEAR_EMPTY
+      const f = i % 2 === 0 ? (((-step16 % 16) + 16) % 16) : (((step16 + 8) % 16) + 16) % 16
+      return GEAR_BASE + f
+    }
+    if (effStyle === 'feynman') {
+      if (isTip) return FEYNMAN_TIP
+      return lit ? FEYNMAN_BASE + ((((i * 4 - step16) % 16) + 16) % 16) : FEYNMAN_EMPTY
+    }
+    if (effStyle === 'warp') {
+      return lit ? WARP_BASE + ((((i * 4 - step16) % 16) + 16) % 16) : WARP_EMPTY_BASE + (i % 4)
     }
     const idx = (((i - tileShift) % PCB_TILES) + PCB_TILES) % PCB_TILES
     return (lit ? PCB_ON_BASE : PCB_OFF_BASE) + idx
@@ -935,9 +1489,9 @@ function buildBarSpans(
     const isTip = i === filled - 1 && filled < width
     const glyph = String.fromCodePoint(pickCp(i, true, isTip))
     let col = gradientRgb(stops, pos * 0.85 - colorPhase)
-    if (style === 'pcb') {
+    if (effStyle === 'pcb' || effStyle === 'axon' || effStyle === 'fiber' || effStyle === 'feynman') {
       const wave = Math.pow(0.5 + 0.5 * Math.sin(i * 0.65 - phase * 2.1), 5)
-      col = lerpRgb(col, PALETTE.barTip, wave * 0.52)
+      col = lerpRgb(col, PALETTE.barTip, wave * 0.5)
     }
     if (isCritical) {
       col = scaleRgb(col, dangerBreath)
@@ -945,11 +1499,11 @@ function buildBarSpans(
     if (isTip) {
       spans.push({
         text: glyph,
-        rgb: lerpRgb(col, PALETTE.barTip, style === 'vernier' ? 0.78 : pulse),
+        rgb: lerpRgb(col, PALETTE.barTip, effStyle === 'vernier' || effStyle === 'feynman' ? 0.78 : pulse),
         sheen: 0.85,
       })
     } else {
-      spans.push({ text: glyph, rgb: col, sheen: style === 'pcb' ? 0.72 : 0.78 })
+      spans.push({ text: glyph, rgb: col, sheen: effStyle === 'pcb' ? 0.72 : 0.78 })
     }
   }
   if (filled < width) {
@@ -967,11 +1521,12 @@ function buildBarSpans(
 }
 
 function badgeColor(style: BadgeStyle): Rgb {
-  if (style === 'planet') return PALETTE.effortFg
-  if (style === 'cradle') return PALETTE.yellow
-  if (style === 'radar') return PALETTE.green
-  if (style === 'benzene') return PALETTE.orange
-  if (style === 'isotope') return PALETTE.coral
+  if (style === 'planet' || style === 'prism') return PALETTE.effortFg
+  if (style === 'cradle' || style === 'pendulum') return PALETTE.yellow
+  if (style === 'radar' || style === 'helix') return PALETTE.green
+  if (style === 'benzene' || style === 'magnet') return PALETTE.orange
+  if (style === 'isotope' || style === 'pulsar') return PALETTE.coral
+  if (style === 'crystal') return PALETTE.blue
   return PALETTE.teal
 }
 
@@ -984,6 +1539,12 @@ function buildBadgeGlyph(style: BadgeStyle, atomPhase: number): string {
   if (style === 'cradle') return String.fromCodePoint(CRADLE_L_BASE + f16, CRADLE_R_BASE + f16)
   if (style === 'radar') return String.fromCodePoint(RADAR_L_BASE + f16, RADAR_R_BASE + f16)
   if (style === 'benzene') return String.fromCodePoint(BENZENE_BASE + f8)
+  if (style === 'helix') return String.fromCodePoint(HELIX_BASE + f16)
+  if (style === 'prism') return String.fromCodePoint(PRISM_L_BASE + f16, PRISM_R_BASE + f16)
+  if (style === 'pulsar') return String.fromCodePoint(PULSAR_L_BASE + f16, PULSAR_R_BASE + f16)
+  if (style === 'pendulum') return String.fromCodePoint(PENDULUM_L_BASE + f16, PENDULUM_R_BASE + f16)
+  if (style === 'magnet') return String.fromCodePoint(MAGNET_BASE + f16)
+  if (style === 'crystal') return String.fromCodePoint(CRYSTAL_BASE + f16)
   return String.fromCodePoint(ISOTOPE_BASE + f16)
 }
 
@@ -1033,6 +1594,41 @@ function buildTpsMeterSpan(
       width: 1,
     }
   }
+  if (style === 'osc') {
+    if (!isActive) {
+      return {
+        span: { text: String.fromCodePoint(ECG_FLAT).repeat(ECG_WIDTH), rgb: PALETTE.ecgIdle, sheen: 0.22 },
+        width: ECG_WIDTH,
+      }
+    }
+    let text = ''
+    for (let i = 0; i < ECG_WIDTH; i += 1) {
+      text += String.fromCodePoint(OSC_BASE + ((((i * 4 + f16) % 16) + 16) % 16))
+    }
+    return { span: { text, rgb: activeRgb, sheen: 0.78 }, width: ECG_WIDTH }
+  }
+  if (style === 'gauge') {
+    const lvl = isActive ? Math.min(15, Math.max(1, Math.round((Math.min(120, tpsNum) / 120) * 15))) : 0
+    return {
+      span: {
+        text: String.fromCodePoint(GAUGE_L_BASE + lvl, GAUGE_R_BASE + lvl),
+        rgb: isActive ? activeRgb : PALETTE.ecgIdle,
+        sheen: isActive ? 0.78 : 0.22,
+      },
+      width: 2,
+    }
+  }
+  if (style === 'binary') {
+    const f2 = ((f16 + 7) % 16 + 16) % 16
+    return {
+      span: {
+        text: String.fromCodePoint(BINARY_BASE + (isActive ? f16 : 0), BINARY_BASE + (isActive ? f2 : 0)),
+        rgb: isActive ? activeRgb : PALETTE.ecgIdle,
+        sheen: isActive ? 0.78 : 0.22,
+      },
+      width: 2,
+    }
+  }
   const cf = isActive ? f16 : 0
   return {
     span: {
@@ -1045,12 +1641,13 @@ function buildTpsMeterSpan(
 }
 
 function formatPrefsSummary(prefs: ThemePrefs): string {
-  const barList = BAR_ORDER.map((b, idx) => `${idx + 1}:${b}${b === prefs.bar ? '✓' : ''}`).join('  ')
+  const barList = BAR_ORDER.map((b, idx) => `${idx + 1}:${b}${b === prefs.bar ? '✓' : ''}`).join(' ')
   return [
-    `当前状态栏贴纸：进度条=${BAR_LABELS[prefs.bar]}(${prefs.bar}) · 徽章=${BADGE_LABELS[prefs.badge]}(${prefs.badge}/${prefs.badgePos}) · TPS仪=${TPS_METER_LABELS[prefs.tpsMeter]}(${prefs.tpsMeter}) · 残血告警=${prefs.lowRed ? '开' : '关'}`,
-    `进度条：${barList}（直接输 /bar dna 或 /bar 2 或 /bar next）`,
-    `徽章：/bar badge atom|planet|cradle|radar|benzene|isotope|off  位置：/bar badge mid|left|right|footer`,
-    `TPS仪：/bar tps ecg|fft|gyro|cradle|off   残血告警：/bar red on|off`,
+    `当前状态栏贴纸：进度条=${BAR_LABELS[prefs.bar]}(${prefs.bar}) · 徽章=${BADGE_LABELS[prefs.badge]}(${prefs.badge}/${prefs.badgePos}) · TPS仪=${TPS_METER_LABELS[prefs.tpsMeter]}(${prefs.tpsMeter}) · 残血告警=${prefs.lowRed ? '开' : '关'} · 满载轮换=${prefs.cycle ? '开' : '关'} · 多普勒=${prefs.doppler ? '开' : '关'} · 物理相变=${prefs.phaseShift ? '开' : '关'}`,
+    `16 款进度条：${barList}`,
+    `12 款挂件：/bar badge atom|planet|cradle|radar|benzene|isotope|helix|prism|pulsar|pendulum|magnet|crystal|off  位置：mid|left|right|footer`,
+    `7 款 TPS 仪：/bar tps ecg|fft|gyro|cradle|osc|gauge|binary|off`,
+    `动态模式：/bar cycle [on|off] · /bar red [on|off] · /bar doppler [on|off] · /bar phase [on|off] · /bar reset`,
   ].join('\n')
 }
 
@@ -1166,6 +1763,66 @@ function syncAgents($: EngineInterface, anim: AnimState, live: LiveState): void 
     })
 }
 
+function syncBaseline(
+  $: EngineInterface,
+  anim: AnimState,
+  live: LiveState,
+  targetSig: string | null,
+): void {
+  if (anim.baselineSyncInFlight) return
+  anim.baselineSyncInFlight = true
+  live.baselineAttemptedSig = targetSig
+  const gen = live.sessionGeneration
+  $.session
+    .info()
+    .then((info) => {
+      if (gen !== live.sessionGeneration) return null
+      const transcriptPath = info?.transcriptPath
+      if (!transcriptPath) return null
+      const cachePath = resolveCachePath(transcriptPath, $.plugin.root)
+      if (!cachePath) return null
+      return $.fs.read(cachePath).then((raw) => ({ raw, transcriptPath }))
+    })
+    .then((res) => {
+      if (!res || gen !== live.sessionGeneration || typeof res.raw !== 'string') return
+      const cache = JSON.parse(res.raw) as Record<string, unknown>
+      if (!cache || typeof cache !== 'object') return
+      let entry = cache[res.transcriptPath]
+      if (entry === undefined) {
+        const want = normalizePathKey(res.transcriptPath)
+        for (const [k, v] of Object.entries(cache)) {
+          if (normalizePathKey(k) === want) {
+            entry = v
+            break
+          }
+        }
+      }
+      const baseline = parseDiskBaseline(entry)
+      if (!baseline) return
+      live.diskBaseline = baseline
+      live.baselineLoadedSig = targetSig
+      live.settledSteps = live.settledSteps.filter(
+        (step) => !isStepAbsorbed(step, baseline.sourceWatermarks),
+      )
+      const overlapTps = computeOverlapLastTps([
+        ...baseline.tailSteps,
+        ...live.settledSteps,
+      ])
+      if (overlapTps !== null) {
+        live.lastSettledTps = overlapTps
+      } else if (baseline.lastTps !== null) {
+        live.lastSettledTps = baseline.lastTps
+      }
+      $.ui.invalidate('ui.render')
+    })
+    .catch(() => {
+      // Host or unit test without session.info / fs cache: fall back to in-process overlay.
+    })
+    .finally(() => {
+      anim.baselineSyncInFlight = false
+    })
+}
+
 function loadPrefsOnce($: EngineInterface, anim: AnimState, prefs: ThemePrefs): void {
   if (anim.prefsLoaded) return
   anim.prefsLoaded = true
@@ -1200,8 +1857,8 @@ function registerBarCommandOnce($: EngineInterface, anim: AnimState): void {
   $.command
     .register({
       name: 'bar',
-      description: '实时切换状态栏科学贴纸（进度条 / 徽章 / TPS 示波器）',
-      argumentHint: '[dna|pcb|ecg|quantum|solenoid|vernier|next | badge ... | tps ...]',
+      description: '实时切换状态栏科学贴纸（进度条 / 徽章 / TPS 示波器 / 满载轮换）',
+      argumentHint: '[pcb|dna|ecg|quantum|solenoid|vernier|next|cycle | badge ... | tps ...]',
       immediate: true,
       isTerminalOnly: true,
     })
@@ -1234,6 +1891,12 @@ function ensureTicker($: EngineInterface, anim: AnimState, live: LiveState, pref
     if (anim.agentSyncTicks >= syncEvery) {
       anim.agentSyncTicks = 0
       syncAgents($, anim, live)
+      if (
+        live.lastSignature !== null &&
+        (live.diskBaseline === null || live.settledSteps.length > 0 || activeAgents > 0)
+      ) {
+        syncBaseline($, anim, live, live.lastSignature)
+      }
     }
     $.ui.invalidate('ui.render')
   })
@@ -1246,8 +1909,11 @@ export const register: Register = (on) => {
     ecgPhase: 0,
     atomPhase: 0,
     lastWorking: false,
+    lastPercent: null,
+    cycleArmed: true,
     agentSyncTicks: 0,
     agentSyncInFlight: false,
+    baselineSyncInFlight: false,
     commandRegistered: false,
     prefsLoaded: false,
   }
@@ -1261,13 +1927,67 @@ export const register: Register = (on) => {
     return next(e)
   })
 
-  on('session.end', (_, e, next) => {
+  on('session.end', ($, e, next) => {
     resetLiveState(live)
     anim.agentSyncTicks = 0
+    anim.lastPercent = null
+    anim.cycleArmed = true
+    if (e.reason === 'clear' && prefs.cycle) {
+      triggerCycleAdvance($, prefs)
+    }
     if (e.reason !== 'clear' && e.reason !== 'resume' && anim.ticker) {
       anim.ticker.cancel()
       anim.ticker = null
     }
+    return next(e)
+  })
+
+  on('session.compact', async ($, e, next) => {
+    const res = await next(e)
+    if (
+      prefs.cycle &&
+      e.agentId === undefined &&
+      e.trigger !== 'precompute' &&
+      !('skip' in res)
+    ) {
+      if (anim.cycleArmed) {
+        triggerCycleAdvance($, prefs)
+      }
+      // After compaction, context drops back down; re-arm for the next full fill.
+      anim.cycleArmed = true
+      anim.lastPercent = null
+    }
+    return res
+  }).catch((_, e, next) => next(e))
+
+  on('prompt.autocomplete', async (_, e, next) => {
+    const beneath = await next(e)
+    const mine = completeBarSuggestions(e.text, e.cursor, e.token, e.start, prefs)
+    if (mine.length === 0) return beneath
+    return { suggestions: [...mine, ...beneath.suggestions] }
+  })
+
+  on('ui.key', { component: 'Prompt', key: 'tab' }, async ($, e, next) => {
+    if (e.ctrl || e.shift || e.meta) return next(e)
+    const box = await $.prompt.read()
+    const beforeCursor = box.text.slice(0, box.cursor)
+    const m = beforeCursor.match(/^(\s*\/bar\s+(?:.*\s+)?)([^\s]+)$/i)
+    if (!m) return next(e)
+    const prefixStart = m[1]!.length
+    const token = m[2]!
+    const suggestions = completeBarSuggestions(box.text, box.cursor, token, prefixStart, prefs)
+    if (suggestions.length === 0) return next(e)
+    const picked = suggestions[0]!
+    const afterCursor = box.text.slice(box.cursor)
+    const needsSpace =
+      (picked.text === 'badge' || picked.text === 'tps' || picked.text === 'red' || picked.text === 'cycle') &&
+      !/^\s/.test(afterCursor)
+    const replacement = needsSpace ? `${picked.text} ` : picked.text
+    const newText = `${box.text.slice(0, prefixStart)}${replacement}${afterCursor}`
+    const newCursor = prefixStart + replacement.length
+    if (newText === box.text && newCursor === box.cursor) return next(e)
+    const filled = await $.prompt.fill({ text: newText, mode: 'replace', cursor: newCursor })
+    if (filled.isFilled) return {}
     return next(e)
   })
 
@@ -1278,24 +1998,56 @@ export const register: Register = (on) => {
     }
 
     const tokens = rawArgs.split(/\s+/)
-    const cmd = tokens[0]!
+    const rawCmd = tokens[0]!
+    const TOP_LEVEL_CMDS: readonly string[] = [
+      ...BAR_ORDER,
+      'next',
+      'cycle',
+      'doppler',
+      'phase',
+      'reset',
+      'badge',
+      'tps',
+      'red',
+      'danger',
+      ...BADGE_ORDER.filter((b) => b !== 'off'),
+    ]
+    const cmd = /^([1-9]|1[0-6])$/.test(rawCmd) ? rawCmd : (resolveUniqueBarPrefix(rawCmd, TOP_LEVEL_CMDS) ?? rawCmd)
     let changed = false
 
     if (cmd === 'next') {
-      const idx = BAR_ORDER.indexOf(prefs.bar)
-      prefs.bar = BAR_ORDER[(idx + 1) % BAR_ORDER.length]!
+      advanceBarStyle(prefs)
       changed = true
+    } else if (cmd === 'cycle') {
+      const rawVal = tokens[1]
+      const val = rawVal ? (resolveUniqueBarPrefix(rawVal, ['on', 'off', 'true', 'false', 'toggle']) ?? rawVal) : undefined
+      if (!val || val === 'toggle') {
+        prefs.cycle = !prefs.cycle
+        changed = true
+      } else if (val === 'on' || val === 'true' || val === '1') {
+        prefs.cycle = true
+        changed = true
+      } else if (val === 'off' || val === 'false' || val === '0') {
+        prefs.cycle = false
+        changed = true
+      }
+      if (changed && prefs.cycle) {
+        anim.cycleArmed = anim.lastPercent === null || anim.lastPercent < CYCLE_TRIGGER_PCT
+      }
     } else if (cmd === 'reset') {
       Object.assign(prefs, createDefaultPrefs())
+      anim.cycleArmed = true
       changed = true
-    } else if (/^[1-6]$/.test(cmd)) {
+    } else if (/^([1-9]|1[0-6])$/.test(cmd)) {
       prefs.bar = BAR_ORDER[Number(cmd) - 1]!
       changed = true
     } else if ((BAR_ORDER as readonly string[]).includes(cmd)) {
       prefs.bar = cmd as BarStyle
       changed = true
     } else if (cmd === 'badge') {
-      for (const arg of tokens.slice(1)) {
+      const badgeTargets: readonly string[] = [...BADGE_ORDER, ...BADGE_POS_ORDER]
+      for (const rawArg of tokens.slice(1)) {
+        const arg = resolveUniqueBarPrefix(rawArg, badgeTargets) ?? rawArg
         if ((BADGE_ORDER as readonly string[]).includes(arg)) {
           prefs.badge = arg as BadgeStyle
           changed = true
@@ -1306,23 +2058,54 @@ export const register: Register = (on) => {
       }
     } else if ((BADGE_ORDER as readonly string[]).includes(cmd)) {
       prefs.badge = cmd as BadgeStyle
-      if (tokens[1] && (BADGE_POS_ORDER as readonly string[]).includes(tokens[1])) {
-        prefs.badgePos = tokens[1] as BadgePos
+      if (tokens[1]) {
+        const pos = resolveUniqueBarPrefix(tokens[1], BADGE_POS_ORDER) ?? tokens[1]
+        if ((BADGE_POS_ORDER as readonly string[]).includes(pos)) {
+          prefs.badgePos = pos as BadgePos
+        }
       }
       changed = true
     } else if (cmd === 'tps') {
-      const val = tokens[1]
+      const rawVal = tokens[1]
+      const val = rawVal ? (resolveUniqueBarPrefix(rawVal, TPS_METER_ORDER) ?? rawVal) : undefined
       if (val && (TPS_METER_ORDER as readonly string[]).includes(val)) {
         prefs.tpsMeter = val as TpsMeterStyle
         changed = true
       }
     } else if (cmd === 'red' || cmd === 'danger') {
-      const val = tokens[1]
+      const rawVal = tokens[1]
+      const val = rawVal ? (resolveUniqueBarPrefix(rawVal, ['on', 'off', 'true', 'false']) ?? rawVal) : undefined
       if (val === 'on' || val === 'true' || val === '1') {
         prefs.lowRed = true
         changed = true
       } else if (val === 'off' || val === 'false' || val === '0') {
         prefs.lowRed = false
+        changed = true
+      }
+    } else if (cmd === 'doppler') {
+      const rawVal = tokens[1]
+      const val = rawVal ? (resolveUniqueBarPrefix(rawVal, ['on', 'off', 'true', 'false', 'toggle']) ?? rawVal) : undefined
+      if (!val || val === 'toggle') {
+        prefs.doppler = !prefs.doppler
+        changed = true
+      } else if (val === 'on' || val === 'true' || val === '1') {
+        prefs.doppler = true
+        changed = true
+      } else if (val === 'off' || val === 'false' || val === '0') {
+        prefs.doppler = false
+        changed = true
+      }
+    } else if (cmd === 'phase') {
+      const rawVal = tokens[1]
+      const val = rawVal ? (resolveUniqueBarPrefix(rawVal, ['on', 'off', 'true', 'false', 'toggle']) ?? rawVal) : undefined
+      if (!val || val === 'toggle') {
+        prefs.phaseShift = !prefs.phaseShift
+        changed = true
+      } else if (val === 'on' || val === 'true' || val === '1') {
+        prefs.phaseShift = true
+        changed = true
+      } else if (val === 'off' || val === 'false' || val === '0') {
+        prefs.phaseShift = false
         changed = true
       }
     }
@@ -1334,7 +2117,7 @@ export const register: Register = (on) => {
     await savePrefs($, prefs)
     $.ui.invalidate('ui.render')
     return {
-      text: `已切换：进度条=${BAR_LABELS[prefs.bar]}(${prefs.bar}) · 徽章=${BADGE_LABELS[prefs.badge]}(${prefs.badge}/${prefs.badgePos}) · TPS仪=${TPS_METER_LABELS[prefs.tpsMeter]}(${prefs.tpsMeter}) · 残血告警=${prefs.lowRed ? '开' : '关'}`,
+      text: `已切换：进度条=${BAR_LABELS[prefs.bar]}(${prefs.bar}) · 徽章=${BADGE_LABELS[prefs.badge]}(${prefs.badge}/${prefs.badgePos}) · TPS仪=${TPS_METER_LABELS[prefs.tpsMeter]}(${prefs.tpsMeter}) · 残血告警=${prefs.lowRed ? '开' : '关'} · 满载轮换=${prefs.cycle ? '开' : '关'} · 多普勒=${prefs.doppler ? '开' : '关'} · 相变=${prefs.phaseShift ? '开' : '关'}`,
     }
   })
 
@@ -1358,8 +2141,10 @@ export const register: Register = (on) => {
   })
 
   on('turn.step', async function* ($, e, next) {
+    const stepGen = live.sessionGeneration
     const agentId = e.agentId
     const isSubagent = agentId !== undefined
+    const sourceId = agentId ?? MAIN_SOURCE_ID
     const reqStartMs = await $.clock.now()
     const stepId = live.stepSeq + 1
     live.stepSeq = stepId
@@ -1371,8 +2156,10 @@ export const register: Register = (on) => {
       firstChunkMs: null,
       estOutputTokens: 0,
     }
-    live.activeSteps.set(stepId, step)
-    if (reqStartMs > live.nowMs) live.nowMs = reqStartMs
+    if (stepGen === live.sessionGeneration) {
+      live.activeSteps.set(stepId, step)
+      if (reqStartMs > live.nowMs) live.nowMs = reqStartMs
+    }
 
     let stopUsage: TurnUsage | null = null
     const stream = next(e)
@@ -1392,18 +2179,20 @@ export const register: Register = (on) => {
           stopUsage = chunk.usage
         }
 
-        if (delta > 0) {
+        if (delta > 0 && stepGen === live.sessionGeneration) {
           const chunkMs = await $.clock.now()
-          let isFirstOutput = false
-          if (step.firstChunkMs === null) {
-            step.firstChunkMs = chunkMs
-            isFirstOutput = true
-          }
-          step.estOutputTokens += delta
-          recordWindowTokens(live, chunkMs, delta)
-          live.liveTps = computeLiveTps(live)
-          if (isFirstOutput) {
-            $.ui.invalidate('ui.render')
+          if (stepGen === live.sessionGeneration) {
+            let isFirstOutput = false
+            if (step.firstChunkMs === null) {
+              step.firstChunkMs = chunkMs
+              isFirstOutput = true
+            }
+            step.estOutputTokens += delta
+            recordWindowTokens(live, chunkMs, delta)
+            live.liveTps = computeLiveTps(live)
+            if (isFirstOutput) {
+              $.ui.invalidate('ui.render')
+            }
           }
         }
 
@@ -1412,26 +2201,59 @@ export const register: Register = (on) => {
 
       const result = await stream.result
       const endMs = await $.clock.now()
+      if (stepGen !== live.sessionGeneration) {
+        return result
+      }
       if (endMs > live.nowMs) live.nowMs = endMs
       const usage = result.usage ?? stopUsage
 
       if (usage) {
         const durSec = (endMs - reqStartMs) / 1000
         const outTokens = usage.output_tokens
+        const stepTotal = usageTotal(usage)
         let updated = false
         if (outTokens > 0 && durSec > 0) {
-          const exactTps = outTokens / durSec
           if (step.estOutputTokens >= 12 && outTokens >= 12) {
-            const ratio = Math.max(0.4, Math.min(2.5, outTokens / step.estOutputTokens))
+            const ratio = Math.max(0.4, Math.min(3.5, outTokens / step.estOutputTokens))
             live.calibration = live.calibration * 0.65 + ratio * 0.35
           }
-          live.lastSettledTps = exactTps
-          live.sessionOutTokens += outTokens
-          live.sessionDurSec += durSec
+          live.inProcOutTokens += outTokens
+          live.inProcMergedIntervals = mergeIntervals([
+            ...live.inProcMergedIntervals,
+            { start: reqStartMs, end: endMs },
+          ])
+          live.inProcTailSteps.push({ startMs: reqStartMs, endMs, outTokens })
+          if (live.inProcTailSteps.length > TAIL_STEPS_LIMIT) {
+            live.inProcTailSteps.sort((a, b) => a.endMs - b.endMs)
+            live.inProcTailSteps = live.inProcTailSteps.slice(-TAIL_STEPS_LIMIT)
+          }
           if (isSubagent) live.hasSubagentSettled = true
           updated = true
         }
-        const stepTotal = usageTotal(usage)
+        if (endMs > reqStartMs && (outTokens > 0 || stepTotal > 0)) {
+          live.settledSteps.push({
+            sourceId,
+            startMs: reqStartMs,
+            endMs,
+            outTokens: outTokens > 0 ? outTokens : 0,
+            totalTokens: stepTotal > 0 ? stepTotal : 0,
+          })
+          if (live.settledSteps.length > SETTLED_STEPS_LIMIT) {
+            live.settledSteps = live.settledSteps.slice(-SETTLED_STEPS_LIMIT)
+          }
+          const combinedForLast = live.diskBaseline
+            ? [
+                ...live.diskBaseline.tailSteps,
+                ...live.settledSteps.filter(
+                  (s) => !isStepAbsorbed(s, live.diskBaseline!.sourceWatermarks),
+                ),
+              ]
+            : live.inProcTailSteps
+          const overlapTps = computeOverlapLastTps(combinedForLast)
+          if (overlapTps !== null) {
+            live.lastSettledTps = overlapTps
+          }
+        }
         if (stepTotal > 0) {
           if (isSubagent && agentId !== undefined) {
             const track = getOrCreateSubagentTrack(live, agentId)
@@ -1452,13 +2274,15 @@ export const register: Register = (on) => {
 
       return result
     } finally {
-      live.activeSteps.delete(stepId)
-      if (live.activeSteps.size === 0) {
-        clearWindow(live)
-      } else {
-        live.liveTps = computeLiveTps(live)
+      if (stepGen === live.sessionGeneration) {
+        live.activeSteps.delete(stepId)
+        if (live.activeSteps.size === 0) {
+          clearWindow(live)
+        } else {
+          live.liveTps = computeLiveTps(live)
+        }
+        $.ui.invalidate('ui.render')
       }
-      $.ui.invalidate('ui.render')
     }
   })
 
@@ -1475,12 +2299,29 @@ export const register: Register = (on) => {
     const parsed = parseStatusText(text)
     if (!parsed) return next(e)
 
+    if (parsed.percent !== null) {
+      const prevPct = anim.lastPercent
+      const curPct = parsed.percent
+      anim.lastPercent = curPct
+      if (prefs.cycle) {
+        if (curPct >= CYCLE_TRIGGER_PCT && anim.cycleArmed) {
+          anim.cycleArmed = false
+          triggerCycleAdvance($, prefs)
+        } else if (curPct <= CYCLE_RESET_PCT) {
+          if (prevPct !== null && prevPct >= CYCLE_TRIGGER_PCT && anim.cycleArmed) {
+            triggerCycleAdvance($, prefs)
+          }
+          anim.cycleArmed = true
+        }
+      }
+    }
+
     // Sync baseline vs in-process overlay using data signature (ignoring volatile ANSI sheen colors).
     const sig = statusSignature(parsed)
     if (
       parsed.isReady &&
       (parsed.tokensText === '0' || parsed.tokensText === '--') &&
-      live.sessionDurSec === 0
+      live.inProcOutTokens === 0
     ) {
       live.startedFresh = true
     }
@@ -1488,41 +2329,114 @@ export const register: Register = (on) => {
       live.pendingMainTokens = 0
       live.settledSignature = null
     }
+    const sigChanged = sig !== live.lastSignature
     live.lastSignature = sig
 
     ensureTicker($, anim, live, prefs)
+    if (sigChanged || live.baselineAttemptedSig !== sig) {
+      syncBaseline($, anim, live, sig)
+    }
     const { phase } = anim
 
-    const baseTokens = parseTokensText(parsed.tokensText)
     const streamingEst = activeEstOutputTokens(live)
-    const extraTokens = live.pendingMainTokens + totalSubagentTokens(live) + streamingEst
-    const displayTokensText =
-      extraTokens > 0
-        ? fmtTokens((baseTokens ?? 0) + extraTokens)
-        : parsed.tokensText
-
     const liveTpsText = live.activeSteps.size > 0 ? fmtTps(live.liveTps) : null
-    const settledTpsText = fmtTps(live.lastSettledTps)
-    const isUsingSettled =
-      settledTpsText !== null &&
-      (live.settledSignature === sig || (parsed.isReady && live.sessionDurSec > 0))
-
     const isLiveStreamingTps = liveTpsText !== null
-    const displayLastTps = liveTpsText ?? (isUsingSettled ? settledTpsText : parsed.lastTps)
 
-    const sessionAvgText =
-      live.sessionDurSec > 0 ? fmtTps(live.sessionOutTokens / live.sessionDurSec) : null
+    let displayTokensText: string
+    let displayLastTps: string | null
     let displayAvgTps: string | null
-    if ((live.startedFresh && isUsingSettled && sessionAvgText !== null) || (live.hasSubagentSettled && sessionAvgText !== null)) {
-      displayAvgTps = sessionAvgText
-    } else if (parsed.avgTps !== null) {
-      displayAvgTps = parsed.avgTps
-    } else if (sessionAvgText !== null) {
-      displayAvgTps = sessionAvgText
-    } else if (displayLastTps !== null) {
-      displayAvgTps = '--'
+
+    const baseline = live.diskBaseline
+    if (baseline !== null) {
+      const pendingSteps = live.settledSteps.filter(
+        (step) => !isStepAbsorbed(step, baseline.sourceWatermarks),
+      )
+
+      let pendingMain = 0
+      const pendingBySub = new Map<string, number>()
+      let extraOut = 0
+      const pendingIntervals: TimeInterval[] = []
+      for (const s of pendingSteps) {
+        if (s.sourceId === MAIN_SOURCE_ID) {
+          pendingMain += s.totalTokens
+        } else {
+          pendingBySub.set(s.sourceId, (pendingBySub.get(s.sourceId) ?? 0) + s.totalTokens)
+        }
+        if (s.outTokens > 0 && s.endMs > s.startMs) {
+          extraOut += s.outTokens
+          pendingIntervals.push({ start: s.startMs, end: s.endMs })
+        }
+      }
+
+      const subIds = new Set<string>([...live.subagentTracks.keys(), ...pendingBySub.keys()])
+      let extraSubTokens = 0
+      for (const sid of subIds) {
+        const diskTok = baseline.sourceTokens[sid] ?? 0
+        const pendTok = pendingBySub.get(sid) ?? 0
+        const track = live.subagentTracks.get(sid)
+        const engineKnown = track ? subagentTrackTokens(track) : 0
+        const bestTotal = Math.max(diskTok + pendTok, engineKnown)
+        if (bestTotal > diskTok) {
+          extraSubTokens += bestTotal - diskTok
+        }
+      }
+
+      const totalTokensNum = baseline.tokens + pendingMain + extraSubTokens + streamingEst
+      displayTokensText = totalTokensNum > 0 ? fmtTokens(totalTokensNum) : parsed.tokensText
+
+      let addedWallMs = 0
+      if (pendingIntervals.length > 0) {
+        const tailBeforeMs = intervalsDurationMs(baseline.mergedTail)
+        const mergedWithPending = mergeIntervals([...baseline.mergedTail, ...pendingIntervals])
+        addedWallMs = Math.max(0, intervalsDurationMs(mergedWithPending) - tailBeforeMs)
+      }
+
+      const combinedOut = baseline.totalOut + extraOut
+      const combinedWallSec = (baseline.activeWallMs + addedWallMs) / 1000
+      const combinedAvgNum =
+        combinedWallSec > 0 && combinedOut > 0 ? combinedOut / combinedWallSec : baseline.avgTps
+
+      const combinedTailSteps: StepSample[] = [...baseline.tailSteps, ...pendingSteps]
+      const settledTpsNum = computeOverlapLastTps(combinedTailSteps) ?? baseline.lastTps
+      const settledTpsText = fmtTps(settledTpsNum)
+
+      displayLastTps = liveTpsText ?? settledTpsText ?? parsed.lastTps
+      displayAvgTps = fmtTps(combinedAvgNum) ?? parsed.avgTps
+      if (displayAvgTps === null && displayLastTps !== null) {
+        displayAvgTps = '--'
+      }
     } else {
-      displayAvgTps = null
+      const baseTokens = parseTokensText(parsed.tokensText)
+      const extraTokens = live.pendingMainTokens + totalSubagentTokens(live) + streamingEst
+      displayTokensText =
+        extraTokens > 0 ? fmtTokens((baseTokens ?? 0) + extraTokens) : parsed.tokensText
+
+      const inProcWallSec = intervalsDurationMs(live.inProcMergedIntervals) / 1000
+      const settledTpsText = fmtTps(computeOverlapLastTps(live.inProcTailSteps))
+      const isUsingSettled =
+        settledTpsText !== null &&
+        (live.settledSignature === sig || (parsed.isReady && live.inProcOutTokens > 0))
+
+      displayLastTps = liveTpsText ?? (isUsingSettled ? settledTpsText : parsed.lastTps)
+
+      const sessionAvgText =
+        inProcWallSec > 0 && live.inProcOutTokens > 0
+          ? fmtTps(live.inProcOutTokens / inProcWallSec)
+          : null
+      if (
+        (live.startedFresh && isUsingSettled && sessionAvgText !== null) ||
+        (parsed.isReady && live.hasSubagentSettled && sessionAvgText !== null)
+      ) {
+        displayAvgTps = sessionAvgText
+      } else if (parsed.avgTps !== null) {
+        displayAvgTps = parsed.avgTps
+      } else if (sessionAvgText !== null) {
+        displayAvgTps = sessionAvgText
+      } else if (displayLastTps !== null) {
+        displayAvgTps = '--'
+      } else {
+        displayAvgTps = null
+      }
     }
 
     const renderRuns = (runs: readonly StyledRun[]) =>
@@ -1769,7 +2683,9 @@ export const register: Register = (on) => {
       left2Spans.push({ text: ' ', rgb: PALETTE.dim, sheen: 0 })
     }
     if (chosen.hasBar && barWidth > 0) {
-      left2Spans.push(...buildBarSpans(parsed.percent, barWidth, phase, prefs.bar, prefs.lowRed))
+      left2Spans.push(
+        ...buildBarSpans(parsed.percent, barWidth, phase, prefs.bar, prefs.lowRed, prefs.doppler, prefs.phaseShift),
+      )
       left2Spans.push({ text: ' ', rgb: PALETTE.dim, sheen: 0 })
     }
     left2Spans.push({ text: pctText, rgb: pctRgb, sheen: 0.74, bold: true })

@@ -126,10 +126,22 @@ if ($DryRun) { Write-Host "[DryRun] 仅预览，不写入文件" -ForegroundColo
 # 1. Install selected font (ScienceLabBar.ttf or SciencePixelBar.ttf)
 $fontSrc = Join-Path $RepoRoot "font\$FontFile"
 $fontDst = Join-Path $userFontsDir $FontFile
-Write-Host "`n[1/5] 安装自定义矢量补丁字体 $FontFile -> $fontDst" -ForegroundColor Green
+Write-Host "`n[1/5] 安装自定义补丁字体 $FontFile -> $fontDst" -ForegroundColor Green
 if (-not $DryRun) {
   New-Item -ItemType Directory -Force -Path $userFontsDir | Out-Null
-  Copy-Item -LiteralPath $fontSrc -Destination $fontDst -Force
+  $oldRegPath = (Get-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Fonts' -Name "$FontName (TrueType)" -ErrorAction SilentlyContinue)."$FontName (TrueType)"
+  try {
+    Copy-Item -LiteralPath $fontSrc -Destination $fontDst -Force -ErrorAction Stop
+  } catch {
+    # Windows Terminal locks the active TTF file while open; write a versioned filename and re-point HKCU registry.
+    $stamp = Get-Date -Format 'yyyyMMdd_HHmmss'
+    $fontDst = Join-Path $userFontsDir "${FontName}_${stamp}.ttf"
+    Write-Host "  原字体文件被运行中的终端占用，改写为新版文件 -> $fontDst" -ForegroundColor Yellow
+    Copy-Item -LiteralPath $fontSrc -Destination $fontDst -Force
+  }
+  if ($oldRegPath -and ($oldRegPath -ne $fontDst)) {
+    Broadcast-FontChange $oldRegPath $true
+  }
   Set-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Fonts' -Name "$FontName (TrueType)" -Value $fontDst
   Broadcast-FontChange $fontDst $false
 }

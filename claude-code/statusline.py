@@ -17,8 +17,10 @@ if hasattr(sys.stdout, "reconfigure"):
 MIN_BAR_WIDTH = 8
 SHORT_MODEL_BAR = 14
 SEP_TEXT = " • "
-CACHE_VERSION = 3
-CACHE_MAX_ENTRIES = 50
+CACHE_VERSION = 4
+CACHE_MAX_ENTRIES = 30
+TAIL_STEPS_LIMIT = 48
+MERGED_TAIL_LIMIT = 64
 HEAD_SAMPLE_BYTES = 128
 RESET = "\033[0m"
 BAR_FILLED = "━"
@@ -300,27 +302,50 @@ def fmt_tps(value):
     return f"{num:.1f}"
 
 
-def _merge_resp_stats(settled_out, settled_dur, settled_last_end, settled_last_tps, recent_starts, recent_resps):
-    total_out = float(settled_out or 0.0)
-    total_dur = float(settled_dur or 0.0)
-    last_end = settled_last_end
-    last_tps = settled_last_tps
-    for ref, resp in recent_resps.items():
-        start_ts = recent_starts.get(ref)
-        end_ts = resp.get("end")
-        out_val = resp.get("out", 0.0)
-        if start_ts is None or end_ts is None or out_val <= 0:
+def _merge_intervals(intervals):
+    valid = []
+    for iv in intervals:
+        if not isinstance(iv, (list, tuple)) or len(iv) < 2:
             continue
-        dur = end_ts - start_ts
-        if dur <= 0:
+        s, e = iv[0], iv[1]
+        if isinstance(s, (int, float)) and isinstance(e, (int, float)) and e > s:
+            valid.append((float(s), float(e)))
+    if not valid:
+        return []
+    valid.sort(key=lambda x: x[0])
+    merged = [[round(valid[0][0], 3), round(valid[0][1], 3)]]
+    for s, e in valid[1:]:
+        s_r = round(s, 3)
+        e_r = round(e, 3)
+        if s_r <= merged[-1][1]:
+            if e_r > merged[-1][1]:
+                merged[-1][1] = e_r
+        else:
+            merged.append([s_r, e_r])
+    return merged
+
+
+def _intervals_duration(merged):
+    return sum(e - s for s, e in merged if e > s)
+
+
+def _compute_overlap_last_tps(steps):
+    if not steps:
+        return None
+    latest = max(steps, key=lambda x: x[1])
+    ws, we = latest[0], latest[1]
+    wd = we - ws
+    if wd <= 0:
+        return None
+    tok_in_window = 0.0
+    for s, e, out_val in steps:
+        dur = e - s
+        if dur <= 0 or out_val <= 0:
             continue
-        total_out += out_val
-        total_dur += dur
-        if last_end is None or end_ts >= last_end:
-            last_end = end_ts
-            last_tps = out_val / dur
-    avg_tps = (total_out / total_dur) if total_dur > 0 else None
-    return last_tps, avg_tps
+        ov = min(e, we) - max(s, ws)
+        if ov > 0:
+            tok_in_window += out_val * (ov / dur)
+    return (tok_in_window / wd) if tok_in_window > 0 else None
 
 
 def _save_cache_atomic(cache):
@@ -328,9 +353,17 @@ def _save_cache_atomic(cache):
         keys = list(cache.keys())[-CACHE_MAX_ENTRIES:]
         cache = {k: cache[k] for k in keys}
     tmp_path = CACHE_PATH.with_name(f"{CACHE_PATH.name}.{os.getpid()}.tmp")
+    payload = json.dumps(cache, ensure_ascii=False)
     try:
-        tmp_path.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
-        os.replace(tmp_path, CACHE_PATH)
+        tmp_path.write_text(payload, encoding="utf-8")
+        for attempt in range(3):
+            try:
+                os.replace(tmp_path, CACHE_PATH)
+                return
+            except PermissionError:
+                if attempt == 2:
+                    raise
+                time.sleep(0.01)
     except Exception:
         try:
             tmp_path.unlink(missing_ok=True)
@@ -338,70 +371,61 @@ def _save_cache_atomic(cache):
             pass
 
 
-def transcript_stats(data, fallback):
-    transcript_path = data.get("transcript_path")
-    if not transcript_path:
-        return fallback, None, None
+def _default_agent_id_from_path(path):
+    stem = path.stem
+    if stem.startswith("agent-") and len(stem) > 6:
+        return stem[6:]
+    return stem
 
-    path = Path(transcript_path)
-    try:
-        stat = path.stat()
-    except Exception:
-        return fallback, None, None
 
-    cache_key = str(path)
-    try:
-        cache = json.loads(CACHE_PATH.read_text(encoding="utf-8"))
-        if not isinstance(cache, dict):
-            cache = {}
-    except Exception:
-        cache = {}
-
-    cached = cache.get(cache_key)
+def _update_file_state(path, stat, cached_file, allow_sidechain):
     if (
-        isinstance(cached, dict)
-        and cached.get("version") == CACHE_VERSION
-        and cached.get("mtime_ns") == stat.st_mtime_ns
-        and cached.get("size") == stat.st_size
+        isinstance(cached_file, dict)
+        and cached_file.get("mtime_ns") == stat.st_mtime_ns
+        and cached_file.get("size") == stat.st_size
+        and isinstance(cached_file.get("offset"), int)
     ):
-        return (
-            cached.get("tokens", fallback) or fallback,
-            cached.get("last_tps"),
-            cached.get("avg_tps"),
-        )
+        return cached_file
 
     use_incremental = (
-        isinstance(cached, dict)
-        and cached.get("version") == CACHE_VERSION
-        and isinstance(cached.get("offset"), int)
-        and 0 < cached["offset"] <= stat.st_size
-        and isinstance(cached.get("head"), str)
+        isinstance(cached_file, dict)
+        and isinstance(cached_file.get("offset"), int)
+        and 0 < cached_file["offset"] <= stat.st_size
+        and isinstance(cached_file.get("head"), str)
     )
 
     try:
         with path.open("rb") as file:
             head_hex = file.read(HEAD_SAMPLE_BYTES).hex()
-            if use_incremental and cached.get("head") == head_hex:
-                offset = cached["offset"]
-                total = cached.get("tokens", 0) or 0
-                settled_out = float(cached.get("settled_out", 0.0) or 0.0)
-                settled_dur = float(cached.get("settled_dur", 0.0) or 0.0)
-                settled_last_end = cached.get("settled_last_end")
-                settled_last_tps = cached.get("settled_last_tps")
-                recent_starts = dict(cached.get("recent_starts") or {})
+            if use_incremental and cached_file.get("head") == head_hex:
+                offset = cached_file["offset"]
+                tokens = int(cached_file.get("tokens", 0) or 0)
+                agent_id = cached_file.get("agent_id")
+                settled_out = float(cached_file.get("settled_out", 0.0) or 0.0)
+                settled_intervals = list(cached_file.get("settled_intervals") or [])
+                settled_tail_steps = list(cached_file.get("settled_tail_steps") or [])
+                settled_last_start = cached_file.get("settled_last_start")
+                settled_last_end = cached_file.get("settled_last_end")
+                recent_starts = dict(cached_file.get("recent_starts") or {})
                 recent_resps = {
-                    k: {"end": v.get("end"), "out": float(v.get("out", 0.0) or 0.0)}
-                    for k, v in (cached.get("recent_resps") or {}).items()
+                    k: {
+                        "end": v.get("end"),
+                        "out": float(v.get("out", 0.0) or 0.0),
+                        "tot": int(v.get("tot", 0) or 0),
+                    }
+                    for k, v in (cached_file.get("recent_resps") or {}).items()
                     if isinstance(v, dict)
                 }
                 file.seek(offset)
             else:
                 offset = 0
-                total = 0
+                tokens = 0
+                agent_id = None
                 settled_out = 0.0
-                settled_dur = 0.0
+                settled_intervals = []
+                settled_tail_steps = []
+                settled_last_start = None
                 settled_last_end = None
-                settled_last_tps = None
                 recent_starts = {}
                 recent_resps = {}
                 file.seek(0)
@@ -426,9 +450,10 @@ def transcript_stats(data, fallback):
                 if not isinstance(item, dict):
                     continue
 
-                message = item.get("message") or {}
-                usage = message.get("usage") if isinstance(message, dict) else None
-                total += usage_total(usage)
+                if allow_sidechain and not agent_id:
+                    raw_aid = item.get("agentId")
+                    if isinstance(raw_aid, str) and raw_aid:
+                        agent_id = raw_aid
 
                 item_type = item.get("type")
                 if item_type == "api-request":
@@ -436,77 +461,245 @@ def transcript_stats(data, fallback):
                     start_ts = parse_timestamp(item.get("timestamp"))
                     if req_id and start_ts is not None:
                         recent_starts[req_id] = start_ts
-                elif item_type == "assistant" and not item.get("isSidechain"):
-                    if isinstance(message, dict) and message.get("model") == "<synthetic>":
+                elif item_type == "assistant":
+                    if not allow_sidechain and item.get("isSidechain"):
                         continue
-                    ref = item.get("requestRef")
-                    if not ref:
+                    message = item.get("message")
+                    if not isinstance(message, dict) or message.get("model") == "<synthetic>":
                         continue
-                    out_tokens = usage.get("output_tokens") if isinstance(usage, dict) else None
+                    usage = message.get("usage")
+                    if not isinstance(usage, dict):
+                        continue
+                    tot_val = int(usage_total(usage))
+                    out_tokens = usage.get("output_tokens")
                     out_val = float(out_tokens) if isinstance(out_tokens, (int, float)) else 0.0
+                    ref = item.get("requestRef") or message.get("id")
+                    if not ref:
+                        tokens += tot_val
+                        continue
                     end_ts = parse_timestamp(item.get("timestamp"))
                     cur = recent_resps.get(ref)
                     if cur is None:
-                        recent_resps[ref] = {"end": end_ts, "out": out_val}
+                        recent_resps[ref] = {"end": end_ts, "out": out_val, "tot": tot_val}
+                        tokens += tot_val
                     else:
                         if end_ts is not None and (cur["end"] is None or end_ts > cur["end"]):
                             cur["end"] = end_ts
                         if out_val > cur["out"]:
                             cur["out"] = out_val
+                        if tot_val > cur["tot"]:
+                            tokens += tot_val - cur["tot"]
+                            cur["tot"] = tot_val
     except Exception:
-        return fallback, None, None
+        return cached_file if isinstance(cached_file, dict) else None
 
-    if len(recent_resps) > 64:
-        evict_keys = list(recent_resps.keys())[:-32]
+    if len(recent_resps) > 24:
+        evict_keys = list(recent_resps.keys())[:-12]
+        evicted_any = False
         for ref in evict_keys:
             resp = recent_resps.pop(ref)
             start_ts = recent_starts.pop(ref, None)
             end_ts = resp.get("end")
             out_val = resp.get("out", 0.0)
-            if start_ts is not None and end_ts is not None and out_val > 0:
-                dur = end_ts - start_ts
-                if dur > 0:
-                    settled_out += out_val
-                    settled_dur += dur
-                    if settled_last_end is None or end_ts >= settled_last_end:
-                        settled_last_end = end_ts
-                        settled_last_tps = out_val / dur
+            if start_ts is not None and end_ts is not None and out_val > 0 and end_ts > start_ts:
+                settled_out += out_val
+                settled_intervals.append([start_ts, end_ts])
+                settled_tail_steps.append([round(start_ts, 3), round(end_ts, 3), out_val])
+                if settled_last_end is None or end_ts >= settled_last_end:
+                    settled_last_start = start_ts
+                    settled_last_end = end_ts
+                evicted_any = True
+        if evicted_any:
+            settled_intervals = _merge_intervals(settled_intervals)
+            settled_tail_steps.sort(key=lambda x: x[1])
+            settled_tail_steps = settled_tail_steps[-TAIL_STEPS_LIMIT:]
 
-    if len(recent_starts) > 128:
+    if len(recent_starts) > 48:
         keep_refs = set(recent_resps.keys())
         trimmed = {}
         start_keys = list(recent_starts.keys())
-        tail_cutoff = max(0, len(start_keys) - 64)
+        tail_cutoff = max(0, len(start_keys) - 24)
         for idx, k in enumerate(start_keys):
             if idx >= tail_cutoff or k in keep_refs:
                 trimmed[k] = recent_starts[k]
         recent_starts = trimmed
 
-    last_tps, avg_tps = _merge_resp_stats(
-        settled_out, settled_dur, settled_last_end, settled_last_tps, recent_starts, recent_resps
-    )
+    if allow_sidechain and not agent_id:
+        agent_id = _default_agent_id_from_path(path)
+
+    return {
+        "mtime_ns": stat.st_mtime_ns,
+        "size": stat.st_size,
+        "offset": offset,
+        "head": head_hex,
+        "agent_id": agent_id,
+        "tokens": tokens,
+        "settled_out": settled_out,
+        "settled_intervals": settled_intervals,
+        "settled_tail_steps": settled_tail_steps,
+        "settled_last_start": settled_last_start,
+        "settled_last_end": settled_last_end,
+        "recent_starts": recent_starts,
+        "recent_resps": recent_resps,
+    }
+
+
+def _collect_file_metrics(fstate):
+    tokens = int(fstate.get("tokens", 0) or 0)
+    total_out = float(fstate.get("settled_out", 0.0) or 0.0)
+    intervals = list(fstate.get("settled_intervals") or [])
+    steps = list(fstate.get("settled_tail_steps") or [])
+    last_start = fstate.get("settled_last_start")
+    last_end = fstate.get("settled_last_end")
+    recent_starts = fstate.get("recent_starts") or {}
+    recent_resps = fstate.get("recent_resps") or {}
+
+    for ref, resp in recent_resps.items():
+        start_ts = recent_starts.get(ref)
+        end_ts = resp.get("end")
+        out_val = float(resp.get("out", 0.0) or 0.0)
+        if start_ts is not None and end_ts is not None and out_val > 0 and end_ts > start_ts:
+            total_out += out_val
+            intervals.append([start_ts, end_ts])
+            steps.append([round(start_ts, 3), round(end_ts, 3), out_val])
+            if last_end is None or end_ts >= last_end:
+                last_start = start_ts
+                last_end = end_ts
+
+    return tokens, total_out, intervals, steps, last_start, last_end
+
+
+def _discover_subagent_files(main_path):
+    sub_dir = main_path.with_suffix("") / "subagents"
+    if not sub_dir.is_dir():
+        return []
+    found = []
+    try:
+        for sp in sub_dir.rglob("agent-*.jsonl"):
+            try:
+                st = sp.stat()
+            except Exception:
+                continue
+            try:
+                rel = sp.relative_to(sub_dir).as_posix()
+            except Exception:
+                rel = sp.name
+            found.append((rel, sp, st))
+    except Exception:
+        return []
+    found.sort(key=lambda x: x[0])
+    return found
+
+
+def transcript_stats(data, fallback):
+    transcript_path = data.get("transcript_path")
+    if not transcript_path:
+        return fallback, None, None
+
+    path = Path(transcript_path)
+    try:
+        main_stat = path.stat()
+    except Exception:
+        return fallback, None, None
+
+    sub_files = _discover_subagent_files(path)
+    files_sig = [["__main__", main_stat.st_mtime_ns, main_stat.st_size]]
+    for rel, _, st in sub_files:
+        files_sig.append([rel, st.st_mtime_ns, st.st_size])
+
+    cache_key = str(path)
+    try:
+        cache = json.loads(CACHE_PATH.read_text(encoding="utf-8"))
+        if not isinstance(cache, dict):
+            cache = {}
+    except Exception:
+        cache = {}
+
+    cached = cache.get(cache_key)
+    if (
+        isinstance(cached, dict)
+        and cached.get("version") == CACHE_VERSION
+        and cached.get("files_sig") == files_sig
+    ):
+        return (
+            cached.get("tokens", fallback) or fallback,
+            cached.get("last_tps"),
+            cached.get("avg_tps"),
+        )
+
+    cached_main = cached.get("main") if (isinstance(cached, dict) and cached.get("version") == CACHE_VERSION) else None
+    cached_subs = cached.get("subs") if (isinstance(cached, dict) and cached.get("version") == CACHE_VERSION) else {}
+    if not isinstance(cached_subs, dict):
+        cached_subs = {}
+
+    main_state = _update_file_state(path, main_stat, cached_main, allow_sidechain=False)
+    if not isinstance(main_state, dict):
+        return fallback, None, None
+
+    new_subs = {}
+    for rel, sp, st in sub_files:
+        sstate = _update_file_state(sp, st, cached_subs.get(rel), allow_sidechain=True)
+        if isinstance(sstate, dict):
+            new_subs[rel] = sstate
+
+    total_tokens = 0
+    total_out = 0.0
+    all_intervals = []
+    all_tail_steps = []
+    source_tokens = {}
+    source_watermarks = {}
+
+    sources = [("__main__", main_state)]
+    for rel, sstate in new_subs.items():
+        aid = sstate.get("agent_id") or rel
+        sources.append((aid, sstate))
+
+    for src_id, fstate in sources:
+        f_tok, f_out, f_ivs, f_steps, f_last_s, f_last_e = _collect_file_metrics(fstate)
+        total_tokens += f_tok
+        total_out += f_out
+        all_intervals.extend(f_ivs)
+        all_tail_steps.extend(f_steps)
+        source_tokens[src_id] = source_tokens.get(src_id, 0) + f_tok
+        if f_last_s is not None and f_last_e is not None:
+            wm = [round(f_last_s * 1000), round(f_last_e * 1000)]
+            prev_wm = source_watermarks.get(src_id)
+            if prev_wm is None or wm[1] >= prev_wm[1]:
+                source_watermarks[src_id] = wm
+
+    merged_all = _merge_intervals(all_intervals)
+    active_wall_sec = _intervals_duration(merged_all)
+    avg_tps = (total_out / active_wall_sec) if (active_wall_sec > 0 and total_out > 0) else None
+
+    all_tail_steps.sort(key=lambda x: x[1])
+    tail_steps = all_tail_steps[-TAIL_STEPS_LIMIT:]
+    last_tps = _compute_overlap_last_tps(tail_steps)
+
+    merged_tail_ms = [[round(s * 1000), round(e * 1000)] for s, e in merged_all[-MERGED_TAIL_LIMIT:]]
+    tail_steps_ms = [[round(s * 1000), round(e * 1000), out_v] for s, e, out_v in tail_steps]
 
     # Refresh insertion order for LRU pruning
     cache.pop(cache_key, None)
     cache[cache_key] = {
         "version": CACHE_VERSION,
-        "mtime_ns": stat.st_mtime_ns,
-        "size": stat.st_size,
-        "offset": offset,
-        "head": head_hex,
-        "tokens": total,
+        "files_sig": files_sig,
+        "mtime_ns": main_stat.st_mtime_ns,
+        "size": main_stat.st_size,
+        "tokens": total_tokens,
+        "total_out": total_out,
+        "active_wall_ms": round(active_wall_sec * 1000),
         "last_tps": last_tps,
         "avg_tps": avg_tps,
-        "settled_out": settled_out,
-        "settled_dur": settled_dur,
-        "settled_last_end": settled_last_end,
-        "settled_last_tps": settled_last_tps,
-        "recent_starts": recent_starts,
-        "recent_resps": recent_resps,
+        "source_tokens": source_tokens,
+        "source_watermarks": source_watermarks,
+        "merged_tail": merged_tail_ms,
+        "tail_steps": tail_steps_ms,
+        "main": main_state,
+        "subs": new_subs,
     }
     _save_cache_atomic(cache)
 
-    return total or fallback, last_tps, avg_tps
+    return total_tokens or fallback, last_tps, avg_tps
 
 
 def char_width(ch):
@@ -722,6 +915,8 @@ def render_sheen_line(spans, row, total_cols, now):
 
 
 def dump_debug(data, used, maximum, percent, cumulative, last_tps, avg_tps, term_cols, layout_mode):
+    if os.environ.get("CLAUDE_STATUSLINE_DEBUG") != "1":
+        return
     payload = {
         "used": used,
         "maximum": maximum,

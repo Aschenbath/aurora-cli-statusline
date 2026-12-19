@@ -3,21 +3,17 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>走近科学 · 8-BIT 像素版 vs 矢量原版对比</title>
+  <title>走近科学 · 终端贴纸工坊 v2.0</title>
   <style>
-        @font-face {
+    @font-face {
       font-family: "SciencePixelBar";
       src: url("../font/SciencePixelBar.ttf") format("truetype");
-      font-weight: normal;
-      font-style: normal;
-      font-display: block;
+      font-weight: normal; font-style: normal; font-display: block;
     }
     @font-face {
       font-family: "ScienceLabBar";
       src: url("../font/ScienceLabBar.ttf") format("truetype");
-      font-weight: normal;
-      font-style: normal;
-      font-display: block;
+      font-weight: normal; font-style: normal; font-display: block;
     }
 
     :root {
@@ -30,6 +26,7 @@
       --text: #e4eafc;
       --muted: #8b93ad;
       --term-size: 15.5px;
+      --sci-font: "ScienceLabBar";
     }
 
     * { box-sizing: border-box; }
@@ -38,7 +35,7 @@
       background: var(--bg);
       color: var(--text);
       font-family: "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif;
-      padding: 16px 16px 40px;
+      padding: 16px 16px 44px;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -47,23 +44,22 @@
 
     .wrap {
       width: 100%;
-      max-width: 1020px;
+      max-width: 1060px;
       display: flex;
       flex-direction: column;
       gap: 14px;
     }
 
-    /* Sticky live terminal stage */
     .stage-sticky {
       position: sticky;
       top: 10px;
       z-index: 20;
-      background: rgba(12, 14, 20, 0.92);
+      background: rgba(12, 14, 20, 0.94);
       backdrop-filter: blur(12px);
       border: 1px solid #2b3248;
       border-radius: 14px;
       overflow: hidden;
-      box-shadow: 0 20px 52px rgba(0, 0, 0, 0.6);
+      box-shadow: 0 20px 52px rgba(0, 0, 0, 0.62);
     }
 
     .wt-top {
@@ -79,17 +75,7 @@
       gap: 8px;
     }
 
-    .mode-btn.active {
-      border-color: #94e2d5 !important;
-      background: #1d3538 !important;
-      color: #dffcf6 !important;
-    }
-
-    .preset-bar {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-    }
+    .preset-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 
     .preset-btn {
       background: #222738;
@@ -101,6 +87,24 @@
       cursor: pointer;
     }
     .preset-btn:hover { border-color: var(--accent); color: #fff; }
+    .preset-btn.active {
+      border-color: #94e2d5 !important;
+      background: #1d3538 !important;
+      color: #dffcf6 !important;
+      font-weight: 600;
+    }
+    .preset-btn.active-purple {
+      border-color: #e0a8f8 !important;
+      background: #302042 !important;
+      color: #f6e7ff !important;
+      font-weight: 600;
+    }
+    .preset-btn.active-warn {
+      border-color: #f38ba8 !important;
+      background: #3c1f2c !important;
+      color: #ffe3ec !important;
+      font-weight: 600;
+    }
 
     .wt-body {
       position: relative;
@@ -122,7 +126,7 @@
     .wt-term {
       position: relative;
       z-index: 1;
-      font-family: "Consolas", var(--sci-font, "ScienceLabBar"), "Microsoft YaHei UI", monospace;
+      font-family: "Consolas", var(--sci-font), "Microsoft YaHei UI", monospace;
       font-size: var(--term-size);
       line-height: 1.5;
       white-space: normal;
@@ -130,15 +134,8 @@
       -webkit-font-smoothing: antialiased;
     }
 
-    .sci {
-      font-family: var(--sci-font, "ScienceLabBar"), "Consolas", monospace;
-      letter-spacing: 0;
-    }
-
-    .sp {
-      display: inline-block;
-      width: 1ch;
-    }
+    .sci { font-family: var(--sci-font), "Consolas", monospace; letter-spacing: 0; }
+    .sp { display: inline-block; width: 1ch; }
 
     .prompt-line {
       border-top: 1px solid rgba(226, 232, 250, 0.55);
@@ -149,7 +146,7 @@
       position: absolute;
       right: 14px;
       top: -11px;
-      background: rgba(16, 18, 26, 0.78);
+      background: rgba(16, 18, 26, 0.85);
       padding: 0 8px;
       color: #d7deef;
       font-size: 12.5px;
@@ -161,11 +158,7 @@
       align-items: center;
       width: 100%;
     }
-    .sl, .sr {
-      display: inline-flex;
-      align-items: center;
-      white-space: pre;
-    }
+    .sl, .sr { display: inline-flex; align-items: center; white-space: pre; }
 
     .knobs {
       display: flex;
@@ -178,18 +171,10 @@
       font-size: 12.5px;
       color: #c4cde6;
     }
-    .knob {
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-    }
-    .knob input[type="range"] {
-      width: 108px;
-      accent-color: var(--accent);
-    }
+    .knob { display: inline-flex; align-items: center; gap: 7px; }
+    .knob input[type="range"] { width: 108px; accent-color: var(--accent); }
     .knob b { color: var(--accent); min-width: 38px; font-weight: 600; }
 
-    /* Sticker trays */
     .tray {
       background: var(--card);
       border: 1px solid var(--border);
@@ -199,7 +184,6 @@
       flex-direction: column;
       gap: 11px;
     }
-
     .tray-head {
       display: flex;
       align-items: baseline;
@@ -223,19 +207,17 @@
       color: var(--accent);
       font-weight: 500;
     }
-    .tray-sub {
-      font-size: 12px;
-      color: var(--muted);
-    }
+    .tray-tag.new { background: #312145; color: #e0a8f8; }
+    .tray-sub { font-size: 12px; color: var(--muted); }
 
     .grid-bars {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(295px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(305px, 1fr));
       gap: 10px;
     }
     .grid-icons {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
       gap: 10px;
     }
 
@@ -253,131 +235,107 @@
       text-align: left;
       color: inherit;
     }
-    .sticker:hover {
-      background: var(--card-hover);
-      border-color: #485579;
-      transform: translateY(-1px);
-    }
+    .sticker:hover { background: var(--card-hover); border-color: #485579; transform: translateY(-1px); }
     .sticker.selected {
-      background: #17242c;
       border-color: var(--accent);
-      box-shadow: 0 0 0 1px rgba(148, 226, 213, 0.35);
+      background: #15232a;
+      box-shadow: 0 0 0 1px rgba(148, 226, 213, 0.25);
     }
-    .sticker.selected::after {
-      content: "已贴上";
-      position: absolute;
-      top: 8px;
-      right: 9px;
-      font-size: 10.5px;
-      padding: 1px 6px;
-      border-radius: 99px;
-      background: rgba(148, 226, 213, 0.18);
-      color: #aaf2e6;
-      border: 1px solid rgba(148, 226, 213, 0.45);
-    }
-
     .sticker-preview {
-      font-family: "Consolas", var(--sci-font, "SciencePixelBar"), monospace;
-      font-size: 20px;
-      line-height: 1.3;
-      white-space: pre;
-      padding: 6px 8px;
+      background: #090b10;
+      border: 1px solid #1e2434;
       border-radius: 7px;
-      background: rgba(8, 10, 16, 0.78);
-      min-height: 38px;
+      padding: 8px 10px;
+      font-family: "Consolas", var(--sci-font), monospace;
+      font-size: 15.5px;
+      line-height: 1.25;
+      white-space: pre;
+      overflow: hidden;
+      min-height: 36px;
       display: flex;
       align-items: center;
-      overflow: hidden;
     }
-    .sticker-preview.icon-big {
-      font-size: 24px;
-      justify-content: center;
-      gap: 10px;
-    }
-
     .sticker-name {
       font-size: 13px;
       font-weight: 600;
-      color: #e6ecfc;
+      color: #edf2ff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
     }
-    .sticker-desc {
-      font-size: 11.5px;
-      color: var(--muted);
-      line-height: 1.4;
+    .sticker-cmd {
+      font-family: "Consolas", monospace;
+      font-size: 11px;
+      color: #82a0cf;
+      font-weight: 400;
+    }
+    .sticker-desc { font-size: 11.5px; color: var(--muted); line-height: 1.4; }
+    .badge-new {
+      font-size: 10px;
+      padding: 1px 6px;
+      border-radius: 99px;
+      background: #302044;
+      color: #e0a8f8;
+      font-weight: 600;
     }
 
-    .toggles {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-    }
+    .toggles { display: flex; flex-wrap: wrap; gap: 10px; }
     .toggle-chip {
+      background: #10131d;
+      border: 1px solid #273049;
+      border-radius: 9px;
+      padding: 8px 12px;
+      font-size: 12.5px;
+      color: #d6dff7;
+      cursor: pointer;
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      padding: 8px 13px;
-      border-radius: 9px;
-      background: #10131d;
-      border: 1px solid #262d41;
-      cursor: pointer;
-      font-size: 12.5px;
-      color: #d6def5;
-      user-select: none;
     }
-    .toggle-chip.on {
-      background: #1b2733;
-      border-color: var(--accent2);
-      color: #f3e4ff;
-    }
+    .toggle-chip.on { border-color: var(--accent); background: #16282e; color: #e9fffb; }
 
     .combo-bar {
-      background: linear-gradient(135deg, #161c2b, #191d2b);
-      border: 1px solid #323c58;
+      background: #131826;
+      border: 1px solid #2b344d;
       border-radius: 12px;
-      padding: 13px 16px;
+      padding: 12px 16px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
       flex-wrap: wrap;
     }
-    .combo-text {
-      font-size: 13px;
-      color: #dbe3fa;
-      line-height: 1.5;
-    }
+    .combo-text { font-size: 12.5px; color: #d6dff7; font-family: "Consolas", "Microsoft YaHei UI", monospace; }
     .combo-text b { color: var(--accent); }
     .copy-btn {
-      background: #233c3d;
-      color: #dffcf6;
-      border: 1px solid var(--accent);
+      background: linear-gradient(135deg, #275856, #324a78);
+      color: #eef9ff;
+      border: 1px solid #4e8a8a;
       border-radius: 8px;
-      padding: 7px 14px;
+      padding: 6px 14px;
       font-size: 12.5px;
       font-weight: 600;
       cursor: pointer;
     }
-    .copy-btn:hover { background: #2c4e50; }
-
-    .eff-pill {
-      display: inline-flex;
-      align-items: center;
-      line-height: 1;
-    }
+    .copy-btn:hover { filter: brightness(1.12); }
   </style>
 </head>
 <body>
   <div class="wrap">
-    <!-- Live Terminal Stage -->
     <div class="stage-sticky">
       <div class="wt-top">
-        <span style="display:inline-flex;align-items:center;gap:8px;"><strong style="color:#f9e2af;">渲染风格：</strong><button class="preset-btn mode-btn active" id="modeVecBtn">矢量科学原版</button><button class="preset-btn mode-btn" id="modePixelBtn">8-BIT 像素科学版</button></span>
         <div class="preset-bar">
-          <button class="preset-btn" data-preset="fresh">满血开局 0%</button>
-          <button class="preset-btn" data-preset="coding">日常编码 42%</button>
-          <button class="preset-btn" data-preset="turbo">爆速飙车 110 tps</button>
-          <button class="preset-btn" data-preset="critical">残血告急 88%</button>
-          <button class="preset-btn" data-preset="idle">待命 0 tps</button>
+          <span>渲染风格：</span>
+          <button class="preset-btn active" id="btnVec">矢量科学原版 (718 字形)</button>
+          <button class="preset-btn" id="btnPix">8-BIT 像素科学版 (716 字形)</button>
+        </div>
+        <div class="preset-bar">
+          <button class="preset-btn" data-pct="0" data-tps="42">满血开局 0%</button>
+          <button class="preset-btn" data-pct="36" data-tps="48">日常编码 36%</button>
+          <button class="preset-btn" data-pct="62" data-tps="96">爆速飙车 96 tps</button>
+          <button class="preset-btn" data-pct="88" data-tps="28">残血告警 88%</button>
+          <button class="preset-btn" data-pct="42" data-tps="0">待命 0 tps</button>
         </div>
       </div>
 
@@ -385,60 +343,67 @@
         <div class="wt-bg"></div>
         <div class="wt-term">
           <div class="prompt-line"><span class="session-pill">aurora-lab</span></div>
-          <div class="status-row" id="liveRow1"></div>
-          <div class="status-row" id="liveRow2"></div>
-          <div id="liveRow3" style="margin-top:3px;color:#f38ba8;"></div>
+          <div class="status-row">
+            <div class="sl" id="line1Left"></div>
+            <div class="sr" id="line1Right"></div>
+          </div>
+          <div class="status-row">
+            <div class="sl" id="line2Left"></div>
+            <div class="sr" id="line2Right"></div>
+          </div>
+          <div class="status-row" style="margin-top:4px; font-size:0.92em; opacity:0.86;">
+            <div class="sl" id="line3Left"></div>
+          </div>
         </div>
       </div>
 
       <div class="knobs">
-        <label class="knob">已用上下文 <input type="range" id="pctSlider" min="0" max="100" value="36" /><b id="pctLabel">36%</b></label>
-        <label class="knob">实时 TPS <input type="range" id="tpsSlider" min="0" max="120" value="38" /><b id="tpsLabel">38</b></label>
-        <label class="knob">子代理数 <input type="range" id="agentSlider" min="0" max="4" value="3" /><b id="agentLabel">3</b></label>
-        <label class="knob">字号 <input type="range" id="sizeSlider" min="14" max="22" step="0.5" value="15.5" /><b id="sizeLabel">15.5px</b></label>
+        <label class="knob">已用上下文 <input type="range" id="pctRange" min="0" max="100" value="36" /><b id="pctVal">36%</b></label>
+        <label class="knob">实时 TPS <input type="range" id="tpsRange" min="0" max="120" value="48" /><b id="tpsVal">48</b></label>
+        <label class="knob">字号 <input type="range" id="sizeRange" min="13" max="21" step="0.5" value="15.5" /><b id="sizeVal">15.5px</b></label>
       </div>
     </div>
 
-    <!-- Tray 1: Progress Bar Stickers -->
+    <!-- Tray 1: 16 Context Bars -->
     <div class="tray">
       <div class="tray-head">
-        <div class="tray-title">一、主进度条贴纸（满血消耗型）<span class="tray-tag">6 选 1</span></div>
-        <div class="tray-sub">0% 已用时整条满血点亮，越用越消耗，右边退成暗影轨道</div>
+        <div class="tray-title">一、主进度条贴纸（满血消耗型 · Vol.1 + Vol.2 全 16 款）<span class="tray-tag">16 选 1</span><span class="tray-tag new">Vol.2 +10 NEW</span></div>
+        <div class="tray-sub">0% 开局整条满血点亮，消耗段自动退成暗影轨道 · 点卡片立即试戴</div>
       </div>
-      <div class="grid-bars" id="barGrid"></div>
+      <div class="grid-bars" id="barsGrid"></div>
     </div>
 
-    <!-- Tray 2: Scientific Emblem Stickers (Model / Agent Badge) -->
+    <!-- Tray 2: 12 Scientific Badges -->
     <div class="tray">
       <div class="tray-head">
-        <div class="tray-title">二、科学徽章贴纸（模型名旁 / 子代理运转灯）<span class="tray-tag">7 选 1</span></div>
-        <div class="tray-sub">有任务或子代理运转时加速公转，真正把物理/化学实验室搬进状态栏</div>
+        <div class="tray-title">二、旋转科学小挂件（模型思考强度与 Google 之间）<span class="tray-tag">13 选 1</span><span class="tray-tag new">Vol.2 +6 NEW</span></div>
+        <div class="tray-sub">支持中置 / 左置 / 右置 / 底部，后台有子代理时自动加速旋转</div>
       </div>
-      <div class="grid-icons" id="badgeGrid"></div>
+      <div class="grid-icons" id="badgesGrid"></div>
     </div>
 
-    <!-- Tray 3: Live TPS Instrument Stickers -->
+    <!-- Tray 3: 7 Live TPS Meters -->
     <div class="tray">
       <div class="tray-head">
-        <div class="tray-title">三、TPS 速率仪贴纸（紧贴 tps 左侧，与实时吐字速率联动）<span class="tray-tag">5 选 1</span></div>
-        <div class="tray-sub">拖动上方「实时 TPS」滑块感受心率 / 频谱 / 转速随吐字飙升</div>
+        <div class="tray-title">三、实时 TPS 仪表贴纸（紧贴 tps 左侧，与实时吐字速度联动）<span class="tray-tag">8 选 1</span><span class="tray-tag new">Vol.2 +3 NEW</span></div>
+        <div class="tray-sub">拖动上方「实时 TPS」滑块感受模拟转速表甩针 / 心率 / 频谱随吐字飙升</div>
       </div>
       <div class="grid-icons" id="tpsGrid"></div>
     </div>
 
-    <!-- Tray 4: Polish Modifiers -->
+    <!-- Tray 4: Modifiers -->
     <div class="tray">
       <div class="tray-head">
-        <div class="tray-title">四、氛围微修饰（可自由叠加）<span class="tray-tag">多选</span></div>
-        <div class="tray-sub">小而克制的质感细节</div>
+        <div class="tray-title">四、动态物理机制（可自由叠加）<span class="tray-tag">多选</span></div>
+        <div class="tray-sub">对应 Claude Code /bar 命令实时开关，三端自动同步</div>
       </div>
       <div class="toggles" id="modToggles"></div>
     </div>
 
-    <!-- Selected Combo Summary -->
+    <!-- Combo CLI Copy Bar -->
     <div class="combo-bar">
       <div class="combo-text" id="comboSummary"></div>
-      <button class="copy-btn" id="copyBtn">复制当前搭配</button>
+      <button class="copy-btn" id="copyBtn">复制对应 /bar 命令</button>
     </div>
   </div>
 
@@ -452,47 +417,65 @@
     };
 
     const BARS = [
-      { id: "dna",      name: "DNA 双螺旋",       desc: "3 碱基对立体旋转，消耗后退成暗影空壳双链（已装同款）" },
-      { id: "ecg",      name: "心电监护仪 ECG",    desc: "真实 P-QRS-T 窦性心律流动，上下文快耗尽时拉直成虚线" },
-      { id: "quantum",  name: "量子干涉波包",      desc: "薛定谔包络驻波高频振荡，消耗部分坍缩成量子本征基线" },
-      { id: "solenoid", name: "粒子对撞电磁线圈",  desc: "斜绕螺线管包裹高能粒子束飞驰，消耗段断电变暗灰线圈" },
-      { id: "vernier",  name: "实验室游标刻度尺",  desc: "精密三级动储刻度 + 菱形游标指针，极搭黑白胶片背景" },
       { id: "pcb",      name: "PCB 示波电路板",    desc: "45° 印刷电路走线 + 焊盘过孔光脉冲，消耗段暗铜断路" },
+      { id: "dna",      name: "DNA 双螺旋",        desc: "3 碱基对立体旋转，消耗后退成暗影空壳双链" },
+      { id: "ecg",      name: "心电监护仪 ECG",     desc: "真实 P-QRS-T 窦性心律流动，耗尽拉直成虚线" },
+      { id: "quantum",  name: "量子干涉波包",       desc: "薛定谔包络驻波高频振荡，消耗坍缩成本征基线" },
+      { id: "solenoid", name: "粒子对撞电磁线圈",   desc: "斜绕螺线管包裹高能粒子束飞驰，消耗段断电" },
+      { id: "vernier",  name: "实验室游标刻度尺",   desc: "精密三级动储刻度 + 菱形游标指针，极搭胶片背景" },
+      { id: "eye",      name: "高速差分眼图",       desc: "SerDes 交叉菱形眼图 + 时钟刻度，消耗拉低 0V 基线", v2: true },
+      { id: "fiber",    name: "光纤全反射波导",     desc: "纤壁 45° 锯齿全反射光束 + 撞壁光斑，消耗变空纤芯", v2: true },
+      { id: "tape",     name: "图灵穿孔纸带",       desc: "阿波罗计算机双轨穿孔带 + 中轴导孔滚过，像素风绝杀", v2: true },
+      { id: "polymer",  name: "共轭苯环碳链",       desc: "芳香六元苯环串联锯齿双键碳骨架（与 DNA 组生化双绝）", v2: true },
+      { id: "axon",     name: "神经元髓鞘传导",     desc: "胶囊髓鞘 + 郎飞结动作电位电光跳跃，消耗回静息态", v2: true },
+      { id: "chirp",    name: "LIGO 引力波啁啾",    desc: "左疏右密三级变频啁啾波，逼近消耗高频震颤", v2: true },
+      { id: "vortex",   name: "卡门涡街",           desc: "上下交错反向旋转涡旋沿尾流波漂移，消耗归于层流", v2: true },
+      { id: "gears",    name: "透明咬合齿轮链",     desc: "奇偶格正反转严丝合缝真实啮合，消耗停摆为空齿廓", v2: true },
+      { id: "feynman",  name: "费曼粒子传播子",     desc: "费米子世界线 + 波浪光子交换 + 碰撞星芒顶角", v2: true },
+      { id: "warp",     name: "曲速星轨",           desc: "多层长短光速星轨彗尾飞驰，消耗退回静谧深空", v2: true },
     ];
 
     const BADGES = [
-      { id: "none",    name: "不加徽章",       desc: "保持最简洁的文字头部" },
-      { id: "atom",    name: "卢瑟福原子核",    desc: "3 条交叉椭圆轨道 + 3 颗电子公转（2 格无缝）" },
-      { id: "planet",  name: "黑洞吸积盘",      desc: "星际穿越 Gargantua 吸积环 + 光斑公转（2 格无缝）" },
-      { id: "cradle",  name: "牛顿摆",          desc: "4 颗钢球动量守恒交替碰撞摆动（2 格无缝）" },
-      { id: "radar",   name: "实验室圆盘雷达",  desc: "双同心距环 + 旋转扫描线 + 目标回波（2 格无缝）" },
-      { id: "benzene", name: "苯环共轭 π 键",   desc: "有机化学六元苯环，共轭双键持续共振（1 格）" },
-      { id: "isotope", name: "同位素核能三叶",  desc: "经典核能三叶标志，后台有代理时高速自转（1 格）" },
+      { id: "off",      name: "关闭挂件",         desc: "极简圆点 • 分隔" },
+      { id: "atom",     name: "卢瑟福原子核",      desc: "3 轨道交叉 + 电子公转（2 格无缝）", col: "#94e2d5" },
+      { id: "planet",   name: "黑洞吸积盘",        desc: "Gargantua 吸积环 + 光斑公转（2 格）", col: "#e0a8f8" },
+      { id: "cradle",   name: "牛顿摆",            desc: "4 颗钢球动量守恒交替碰撞（2 格）", col: "#f9e2af" },
+      { id: "radar",    name: "实验室圆盘雷达",    desc: "双同心距环 + 旋转扫描回波（2 格）", col: "#a6e3a1" },
+      { id: "benzene",  name: "苯环共轭 π 键",     desc: "六元苯环共轭双键共振（1 格）", col: "#fab387" },
+      { id: "isotope",  name: "同位素核能三叶",    desc: "经典核能三叶高速自转（1 格）", col: "#f38ba8" },
+      { id: "helix",    name: "竖版迷你 DNA",      desc: "竖立双螺旋迷你基因挂件（1 格）", col: "#a6e3a1", v2: true },
+      { id: "prism",    name: "牛顿三棱镜色散",    desc: "入射白光经棱镜色散为三束光谱（2 格）", col: "#e0a8f8", v2: true },
+      { id: "pulsar",   name: "灯塔脉冲星",        desc: "中子星磁轴双极相对论光束扫射（2 格）", col: "#f38ba8", v2: true },
+      { id: "pendulum", name: "混沌双摆",          desc: "双连杆摆球非周期甩动 + 尾迹（2 格）", col: "#f9e2af", v2: true },
+      { id: "magnet",   name: "磁场双极子",        desc: "条形磁芯 + 脉动扩散磁感线（1 格）", col: "#fab387", v2: true },
+      { id: "crystal",  name: "3D 旋转晶格",       desc: "正八面体晶胞 3D 绕轴旋转（1 格）", col: "#89b4fa", v2: true },
     ];
 
     const TPS_METERS = [
-      { id: "none",   name: "纯数字 TPS",      desc: "不加额外图形，仅保留 38 tps avg 25" },
-      { id: "ecg",    name: "迷你心电示波器",   desc: "4 格动态心电，TPS 越高心率越狂飙，0 时拉平" },
-      { id: "fft",    name: "8 通道科研频谱",   desc: "4 格双列细柱 + 峰值浮标，随吐字速率起伏" },
-      { id: "gyro",   name: "离心机转子",       desc: "1 格高速旋转涡轮，TPS 越高转得越快" },
-      { id: "cradle", name: "动量摆节拍器",     desc: "2 格牛顿摆，吐字越快摆动越急促" },
+      { id: "off",    name: "纯数字 TPS",      desc: "不加图形，仅留数字" },
+      { id: "ecg",    name: "迷你心电示波器",   desc: "4 格心电，TPS 越高心率越快" },
+      { id: "fft",    name: "8 通道科研频谱",   desc: "4 格双列细柱随吐字起伏" },
+      { id: "gyro",   name: "离心机转子",       desc: "1 格紧凑旋转涡轮" },
+      { id: "cradle", name: "牛顿摆节拍器",     desc: "2 格摆动节拍器" },
+      { id: "osc",    name: "李萨如示波驻波",   desc: "4 格双频驻波实时示波", v2: true },
+      { id: "gauge",  name: "模拟指针转速表",   desc: "2 格半圆表盘随 TPS 真实甩针！", v2: true },
+      { id: "binary", name: "矩阵 LED 流水灯",  desc: "2 格 3×3 二进制点阵跳动", v2: true },
     ];
 
     const MODS = [
-      { id: "lowRed",  label: "残血告警呼吸（≥80% 已用时剩余条变暖红脉冲）" },
-      { id: "effPill", label: "思考强度矢量圆角胶囊（xhigh 两侧无缝半圆帽）" },
-      { id: "badgeRight", label: "徽章放到子代理状态旁（默认放思考强度与 Google 之间）" },
+      { id: "lowRed",     label: "≥80% 残血红橙呼吸告警 (/bar red on)" },
+      { id: "doppler",    label: "多普勒红移光谱配色 (/bar doppler on)" },
+      { id: "phaseShift", label: "物理相变：0%曲速→40%眼图→75%引力波 (/bar phase on)" },
     ];
 
     const state = {
       fontMode: "vector",
-      bar: "pcb",
+      bar: "dna",
       badge: "atom",
-      tpsMeter: "ecg",
-      mods: { lowRed: true, effPill: false, badgeRight: false },
+      tpsMeter: "gauge",
+      mods: { lowRed: true, doppler: false, phaseShift: false },
       pct: 36,
-      tps: 38,
-      agents: 3,
+      tps: 48,
       phase: 0,
       tpsPhase: 0,
       badgePhase: 0,
@@ -512,23 +495,30 @@
       const w = ((pos % 1) + 1) % 1;
       const s = w * n;
       const i = Math.floor(s) % n;
-      const j = (i + 1) % n;
-      return lerp(stops[i], stops[j], s - Math.floor(s));
+      return lerp(stops[i], stops[(i + 1) % n], s - Math.floor(s));
     }
 
     function rgb(c) { return `rgb(${c[0]},${c[1]},${c[2]})`; }
 
-    function renderBarHtml(kind, width, usedPct, phaseVal, lowRed) {
+    function dopplerStops(pct) {
+      if (pct < 35) return [[120,165,255], [148,226,255], [160,140,255], [137,180,250]];
+      if (pct < 65) return [[148,226,213], [166,227,161], [249,226,155], [148,226,213]];
+      if (pct < 80) return [[249,210,149], [250,179,135], [245,155,130], [249,210,149]];
+      return PAL.danger;
+    }
+
+    function renderBarHtml(kind, width, usedPct, phaseVal, lowRed, doppler) {
       const rem = 100 - Math.max(0, Math.min(100, usedPct));
       let filled = Math.round((rem / 100) * width);
       if (rem > 0 && filled === 0) filled = 1;
       if (rem < 100 && filled === width && width > 1) filled = width - 1;
 
       const isCritical = lowRed && usedPct >= 80;
-      const stops = isCritical ? PAL.danger : (kind === "ecg" ? PAL.ecg : PAL.aurora);
+      const stops = doppler ? dopplerStops(usedPct) : (isCritical ? PAL.danger : (kind === "ecg" ? PAL.ecg : PAL.aurora));
       const step = ((Math.floor(phaseVal) % 16) + 16) % 16;
       const pulse = 0.35 + 0.35 * Math.sin(phaseVal * 0.55);
-      const dangerBreath = isCritical ? (0.72 + 0.28 * Math.sin(phaseVal * 0.7)) : 1.0;
+      const breath = isCritical ? (0.72 + 0.28 * Math.sin(phaseVal * 0.7)) : 1.0;
+      let chirpPh = ((-step % 8) + 8) % 8;
 
       let html = '<span class="sci">';
       for (let i = 0; i < width; i++) {
@@ -537,39 +527,38 @@
         const isTip = i === filled - 1 && filled < width;
         let cp = 0x2500;
 
-        if (kind === "dna") {
-          const idx = (((i * 4 - step) % 16) + 16) % 16;
-          cp = (lit ? 0xE900 : 0xE920) + idx;
-        } else if (kind === "ecg") {
-          const idx = (((i * 4 + step) % 16) + 16) % 16;
-          cp = lit ? (0xE940 + idx) : 0xE950;
-        } else if (kind === "quantum") {
-          const idx = (((i * 4 - step) % 16) + 16) % 16;
-          cp = lit ? (0xE960 + idx) : 0xE970;
-        } else if (kind === "solenoid") {
-          const idx = (((-step) % 16) + 16) % 16;
-          cp = (lit ? 0xE980 : 0xE990) + idx;
-        } else if (kind === "vernier") {
-          if (isTip) cp = 0xE9A2;
-          else if (lit) cp = (i % 4 === 0) ? 0xE9A1 : 0xE9A0;
-          else cp = 0xE9A3;
-        } else if (kind === "pcb") {
-          const idx = (((i - Math.floor(step / 4)) % 4) + 4) % 4;
-          cp = (lit ? 0xE9A8 : 0xE9AC) + idx;
+        if (kind === "dna") cp = (lit ? 0xE900 : 0xE920) + (((i * 4 - step) % 16) + 16) % 16;
+        else if (kind === "ecg") cp = lit ? (0xE940 + (((i * 4 + step) % 16) + 16) % 16) : 0xE950;
+        else if (kind === "quantum") cp = lit ? (0xE960 + (((i * 4 - step) % 16) + 16) % 16) : 0xE970;
+        else if (kind === "solenoid") cp = (lit ? 0xE980 : 0xE990) + (((-step) % 16) + 16) % 16;
+        else if (kind === "vernier") cp = isTip ? 0xE9A2 : (lit ? (i % 4 === 0 ? 0xE9A1 : 0xE9A0) : 0xE9A3);
+        else if (kind === "pcb") cp = (lit ? 0xE9A8 : 0xE9AC) + (((i - Math.floor(step / 4)) % 4) + 4) % 4;
+        else if (kind === "eye") cp = lit ? (0xEA80 + (((i * 8 - step) % 16) + 16) % 16) : 0xEA90;
+        else if (kind === "fiber") cp = lit ? (0xEAA0 + (((i * 8 - step) % 16) + 16) % 16) : 0xEAB0;
+        else if (kind === "tape") cp = lit ? (0xEAC0 + (((i * 4 - step) % 16) + 16) % 16) : 0xEAD0;
+        else if (kind === "polymer") cp = (lit ? 0xEAE0 : 0xEAF0) + (((i * 4 - step) % 16) + 16) % 16;
+        else if (kind === "axon") cp = (lit ? 0xEB00 : 0xEB10) + (((i * 8 - step) % 16) + 16) % 16;
+        else if (kind === "chirp") {
+          if (lit) {
+            const frac = filled <= 1 ? 1 : i / (filled - 1);
+            const tier = isCritical ? 2 : (frac < 0.36 ? 0 : (frac < 0.72 ? 1 : 2));
+            cp = 0xEB20 + tier * 8 + (chirpPh % 8);
+            chirpPh = (chirpPh + (tier === 0 ? 2 : (tier === 1 ? 4 : 8))) % 8;
+          } else cp = 0xEB38;
         }
+        else if (kind === "vortex") cp = lit ? (0xEB40 + (((i * 8 - step) % 16) + 16) % 16) : 0xEB50;
+        else if (kind === "gears") cp = lit ? (0xEB60 + (i % 2 === 0 ? (((-step) % 16) + 16) % 16 : (((step + 8) % 16) + 16) % 16)) : 0xEB70;
+        else if (kind === "feynman") cp = isTip ? 0xEB90 : (lit ? (0xEB80 + (((i * 4 - step) % 16) + 16) % 16) : 0xEB91);
+        else if (kind === "warp") cp = lit ? (0xEBA0 + (((i * 4 - step) % 16) + 16) % 16) : (0xEBB0 + (i % 4));
 
         if (lit) {
           let c = grad(stops, t * 0.85 - phaseVal * 0.025);
-          if (kind === "pcb") {
+          if (kind === "pcb" || kind === "axon" || kind === "fiber" || kind === "feynman") {
             const wave = Math.pow(0.5 + 0.5 * Math.sin(i * 0.65 - phaseVal * 0.6), 5);
-            c = lerp(c, PAL.tip, wave * 0.55);
+            c = lerp(c, PAL.tip, wave * 0.5);
           }
-          if (isCritical) {
-            c = [Math.round(c[0] * dangerBreath), Math.round(c[1] * dangerBreath), Math.round(c[2] * dangerBreath)];
-          }
-          if (isTip) {
-            c = lerp(c, PAL.tip, kind === "vernier" ? 0.75 : pulse);
-          }
+          if (isCritical) c = [Math.round(c[0] * breath), Math.round(c[1] * breath), Math.round(c[2] * breath)];
+          if (isTip) c = lerp(c, PAL.tip, (kind === "vernier" || kind === "feynman") ? 0.78 : pulse);
           html += `<span style="color:${rgb(c)}">${String.fromCodePoint(cp)}</span>`;
         } else {
           html += `<span style="color:${rgb(PAL.dim)}">${String.fromCodePoint(cp)}</span>`;
@@ -580,7 +569,7 @@
     }
 
     function renderBadgeHtml(id, phaseVal, colorHex) {
-      if (id === "none") return "";
+      if (id === "off") return "";
       const f16 = ((Math.floor(phaseVal) % 16) + 16) % 16;
       const f8 = ((Math.floor(phaseVal * 0.6) % 8) + 8) % 8;
       let str = "";
@@ -590,257 +579,267 @@
       else if (id === "radar") str = String.fromCodePoint(0xEA20 + f16, 0xEA30 + f16);
       else if (id === "benzene") str = String.fromCodePoint(0xE9F0 + f8);
       else if (id === "isotope") str = String.fromCodePoint(0xEA70 + f16);
+      else if (id === "helix") str = String.fromCodePoint(0xEBC0 + f16);
+      else if (id === "prism") str = String.fromCodePoint(0xEBD0 + f16, 0xEBE0 + f16);
+      else if (id === "pulsar") str = String.fromCodePoint(0xEBF0 + f16, 0xEC00 + f16);
+      else if (id === "pendulum") str = String.fromCodePoint(0xEC10 + f16, 0xEC20 + f16);
+      else if (id === "magnet") str = String.fromCodePoint(0xEC30 + f16);
+      else if (id === "crystal") str = String.fromCodePoint(0xEC40 + f16);
       return `<span class="sci" style="color:${colorHex}">${str}</span>`;
     }
 
     function renderTpsMeterHtml(id, tpsVal, tpsPhaseVal) {
-      if (id === "none") return "";
+      if (id === "off") return "";
       const col = tpsVal >= 45 ? "#94e2d5" : (tpsVal >= 15 ? "#f9d295" : (tpsVal > 0 ? "#f38ba8" : "#646b87"));
       const f16 = ((Math.floor(tpsPhaseVal) % 16) + 16) % 16;
+      const active = tpsVal > 0;
       if (id === "ecg") {
-        if (tpsVal <= 0) {
-          return `<span class="sci" style="color:#5c637e">${String.fromCodePoint(0xE950).repeat(4)}</span><span class="sp"></span>`;
-        }
+        if (!active) return `<span class="sci" style="color:#5c637e">${String.fromCodePoint(0xE950).repeat(4)}</span><span class="sp"></span>`;
         let s = "";
-        for (let i = 0; i < 4; i++) {
-          const idx = (((i * 4 + f16) % 16) + 16) % 16;
-          s += String.fromCodePoint(0xE940 + idx);
-        }
+        for (let i = 0; i < 4; i++) s += String.fromCodePoint(0xE940 + (((i * 4 + f16) % 16) + 16) % 16);
         return `<span class="sci" style="color:${col}">${s}</span><span class="sp"></span>`;
       }
       if (id === "fft") {
         let s = "";
         const norm = Math.min(1, tpsVal / 90);
         for (let i = 0; i < 4; i++) {
-          const osc = tpsVal <= 0 ? 0 : (0.5 + 0.5 * Math.sin(tpsPhaseVal * 0.75 + i * 1.45));
-          const lvl = tpsVal <= 0 ? 0 : Math.min(15, Math.max(1, Math.round((0.18 + 0.82 * norm * osc) * 15)));
+          const osc = !active ? 0 : (0.5 + 0.5 * Math.sin(tpsPhaseVal * 0.75 + i * 1.45));
+          const lvl = !active ? 0 : Math.min(15, Math.max(1, Math.round((0.18 + 0.82 * norm * osc) * 15)));
           s += String.fromCodePoint(0xEA10 + lvl);
         }
         return `<span class="sci" style="color:${col}">${s}</span><span class="sp"></span>`;
       }
-      if (id === "gyro") {
-        return `<span class="sci" style="color:${col}">${String.fromCodePoint(0xEA00 + f16)}</span><span class="sp"></span>`;
-      }
+      if (id === "gyro") return `<span class="sci" style="color:${col}">${String.fromCodePoint(0xEA00 + (active ? f16 : 0))}</span><span class="sp"></span>`;
       if (id === "cradle") {
-        const f = tpsVal <= 0 ? 0 : f16;
-        return `<span class="sci" style="color:${col}">${String.fromCodePoint(0xEA50 + f, 0xEA60 + f)}</span><span class="sp"></span>`;
+        const cf = active ? f16 : 0;
+        return `<span class="sci" style="color:${col}">${String.fromCodePoint(0xEA50 + cf, 0xEA60 + cf)}</span><span class="sp"></span>`;
+      }
+      if (id === "osc") {
+        if (!active) return `<span class="sci" style="color:#5c637e">${String.fromCodePoint(0xE950).repeat(4)}</span><span class="sp"></span>`;
+        let s = "";
+        for (let i = 0; i < 4; i++) s += String.fromCodePoint(0xEC50 + (((i * 4 + f16) % 16) + 16) % 16);
+        return `<span class="sci" style="color:${col}">${s}</span><span class="sp"></span>`;
+      }
+      if (id === "gauge") {
+        const lvl = active ? Math.min(15, Math.max(1, Math.round((Math.min(120, tpsVal) / 120) * 15))) : 0;
+        return `<span class="sci" style="color:${col}">${String.fromCodePoint(0xEC60 + lvl, 0xEC70 + lvl)}</span><span class="sp"></span>`;
+      }
+      if (id === "binary") {
+        const f2 = ((f16 + 7) % 16 + 16) % 16;
+        return `<span class="sci" style="color:${col}">${String.fromCodePoint(0xEC80 + (active ? f16 : 0), 0xEC80 + (active ? f2 : 0))}</span><span class="sp"></span>`;
       }
       return "";
     }
 
-    function buildGrids() {
-      const barGrid = document.getElementById("barGrid");
-      barGrid.innerHTML = BARS.map((b) => `
-        <button class="sticker ${state.bar === b.id ? "selected" : ""}" data-bar="${b.id}">
-          <div class="sticker-preview" id="prev-bar-${b.id}"></div>
-          <div class="sticker-name">${b.name}</div>
-          <div class="sticker-desc">${b.desc}</div>
-        </button>
-      `).join("");
-
-      const badgeGrid = document.getElementById("badgeGrid");
-      badgeGrid.innerHTML = BADGES.map((b) => `
-        <button class="sticker ${state.badge === b.id ? "selected" : ""}" data-badge="${b.id}">
-          <div class="sticker-preview icon-big" id="prev-badge-${b.id}">${b.id === "none" ? '<span style="font-size:14px;color:#6c7390;">— 无 —</span>' : ""}</div>
-          <div class="sticker-name">${b.name}</div>
-          <div class="sticker-desc">${b.desc}</div>
-        </button>
-      `).join("");
-
-      const tpsGrid = document.getElementById("tpsGrid");
-      tpsGrid.innerHTML = TPS_METERS.map((m) => `
-        <button class="sticker ${state.tpsMeter === m.id ? "selected" : ""}" data-tps="${m.id}">
-          <div class="sticker-preview icon-big" id="prev-tps-${m.id}">${m.id === "none" ? '<span style="font-size:14px;color:#6c7390;">38 tps</span>' : ""}</div>
-          <div class="sticker-name">${m.name}</div>
-          <div class="sticker-desc">${m.desc}</div>
-        </button>
-      `).join("");
-
-      const modBox = document.getElementById("modToggles");
-      modBox.innerHTML = MODS.map((m) => `
-        <div class="toggle-chip ${state.mods[m.id] ? "on" : ""}" data-mod="${m.id}">
-          <span>${state.mods[m.id] ? "☑" : "☐"}</span>
-          <span>${m.label}</span>
-        </div>
-      `).join("");
+    function setFontMode(mode) {
+      state.fontMode = mode;
+      const isPix = mode === "pixel";
+      document.documentElement.style.setProperty("--sci-font", isPix ? '"SciencePixelBar"' : '"ScienceLabBar"');
+      document.getElementById("btnVec").className = "preset-btn" + (!isPix ? " active" : "");
+      document.getElementById("btnPix").className = "preset-btn" + (isPix ? " active-purple" : "");
     }
 
     function updateSummary() {
-      const bName = BARS.find((x) => x.id === state.bar).name;
-      const gName = BADGES.find((x) => x.id === state.badge).name;
-      const tName = TPS_METERS.find((x) => x.id === state.tpsMeter).name;
-      const extras = MODS.filter((m) => state.mods[m.id]).map((m) => m.label.split("（")[0]);
-      const extraTxt = extras.length ? extras.join(" + ") : "无";
-      const modeLabel = state.fontMode === "pixel" ? "8-BIT 像素科学版" : "矢量科学原版";
-      document.getElementById("comboSummary").innerHTML =
-        `当前搭配（<b>${modeLabel}</b>）：主进度条 <b>${bName}</b> · 科学徽章 <b>${gName}</b> · TPS 仪 <b>${tName}</b> · 修饰 <b>${extraTxt}</b>`;
+      const cmds = [`/bar ${state.bar}`, `/bar badge ${state.badge}`, `/bar tps ${state.tpsMeter}`];
+      if (!state.mods.lowRed) cmds.push(`/bar red off`);
+      if (state.mods.doppler) cmds.push(`/bar doppler on`);
+      if (state.mods.phaseShift) cmds.push(`/bar phase on`);
+      document.getElementById("comboSummary").innerHTML = `对应 Claude Code 命令：<b>${cmds.join("  |  ")}</b>`;
+      document.getElementById("copyBtn").dataset.cmd = cmds.join("\n");
     }
 
-    function renderAll() {
-      const badgeColor = state.agents > 0 ? "#94e2d5" : "#8b93ad";
-      const badgeHtml = state.badge !== "none" ? renderBadgeHtml(state.badge, state.badgePhase, badgeColor) : "";
+    function buildGrids() {
+      const bg = document.getElementById("barsGrid");
+      bg.innerHTML = "";
+      for (const b of BARS) {
+        const card = document.createElement("button");
+        card.className = "sticker" + (state.bar === b.id ? " selected" : "");
+        card.dataset.id = b.id;
+        card.innerHTML = `
+          <div class="sticker-preview" id="prev-bar-${b.id}"></div>
+          <div class="sticker-name"><span>${b.name} ${b.v2 ? '<span class="badge-new">NEW</span>' : ''}</span><span class="sticker-cmd">/bar ${b.id}</span></div>
+          <div class="sticker-desc">${b.desc}</div>
+        `;
+        card.onclick = () => {
+          state.bar = b.id;
+          state.mods.phaseShift = false;
+          for (const el of bg.querySelectorAll(".sticker")) el.classList.toggle("selected", el.dataset.id === b.id);
+          refreshModChips();
+          updateSummary();
+        };
+        bg.appendChild(card);
+      }
 
-      const effHtml = state.mods.effPill
-        ? `<span class="eff-pill"><span class="sci" style="color:#3b273c">${String.fromCodePoint(0xEA40)}</span><b style="background:#3b273c;color:#f8b2e0;padding:0 3px;">xhigh</b><span class="sci" style="color:#3b273c">${String.fromCodePoint(0xEA41)}</span></span>`
-        : `<b style="color:#f8b2e0">xhigh</b>`;
+      const bdg = document.getElementById("badgesGrid");
+      bdg.innerHTML = "";
+      for (const b of BADGES) {
+        const card = document.createElement("button");
+        card.className = "sticker" + (state.badge === b.id ? " selected" : "");
+        card.dataset.id = b.id;
+        card.innerHTML = `
+          <div class="sticker-preview" id="prev-badge-${b.id}" style="font-size:19px;"></div>
+          <div class="sticker-name"><span>${b.name} ${b.v2 ? '<span class="badge-new">NEW</span>' : ''}</span><span class="sticker-cmd">${b.id}</span></div>
+          <div class="sticker-desc">${b.desc}</div>
+        `;
+        card.onclick = () => {
+          state.badge = b.id;
+          for (const el of bdg.querySelectorAll(".sticker")) el.classList.toggle("selected", el.dataset.id === b.id);
+          updateSummary();
+        };
+        bdg.appendChild(card);
+      }
 
-      const midSep = (!state.mods.badgeRight && badgeHtml)
-        ? `<span class="sp"></span>${badgeHtml}<span class="sp"></span>`
-        : `<span style="color:#545a72"> • </span>`;
-      const rightAgentBadge = (state.mods.badgeRight && badgeHtml && state.agents > 0) ? `${badgeHtml}<span class="sp"></span>` : "";
+      const tg = document.getElementById("tpsGrid");
+      tg.innerHTML = "";
+      for (const m of TPS_METERS) {
+        const card = document.createElement("button");
+        card.className = "sticker" + (state.tpsMeter === m.id ? " selected" : "");
+        card.dataset.id = m.id;
+        card.innerHTML = `
+          <div class="sticker-preview" id="prev-tps-${m.id}" style="font-size:17px;"></div>
+          <div class="sticker-name"><span>${m.name} ${m.v2 ? '<span class="badge-new">NEW</span>' : ''}</span><span class="sticker-cmd">${m.id}</span></div>
+          <div class="sticker-desc">${m.desc}</div>
+        `;
+        card.onclick = () => {
+          state.tpsMeter = m.id;
+          for (const el of tg.querySelectorAll(".sticker")) el.classList.toggle("selected", el.dataset.id === m.id);
+          updateSummary();
+        };
+        tg.appendChild(card);
+      }
 
-      document.getElementById("liveRow1").innerHTML =
-        `<span class="sl"><b style="color:#e4eafc">gemini-4-neon</b><span style="color:#98a0bc">-cc-format </span>${effHtml}${midSep}<span style="color:#acb4d0">Google</span></span>` +
-        `<span class="sr"><b style="color:#89b4fa">51.40M</b><span style="color:#888fa8"> tokens</span></span>`;
+      const mt = document.getElementById("modToggles");
+      mt.innerHTML = "";
+      for (const m of MODS) {
+        const chip = document.createElement("button");
+        chip.className = "toggle-chip" + (state.mods[m.id] ? " on" : "");
+        chip.dataset.mod = m.id;
+        chip.textContent = (state.mods[m.id] ? "✓ " : "○ ") + m.label;
+        chip.onclick = () => {
+          state.mods[m.id] = !state.mods[m.id];
+          refreshModChips();
+          updateSummary();
+        };
+        mt.appendChild(chip);
+      }
+      updateSummary();
+    }
 
-      const pctCol = state.pct >= 80 ? "#f38ba8" : "#fab387";
+    function refreshModChips() {
+      for (const chip of document.querySelectorAll("[data-mod]")) {
+        const m = MODS.find(x => x.id === chip.dataset.mod);
+        const on = state.mods[m.id];
+        chip.className = "toggle-chip" + (on ? " on" : "");
+        chip.textContent = (on ? "✓ " : "○ ") + m.label;
+      }
+    }
+
+    function tick() {
+      const effBar = state.mods.phaseShift ? (state.pct < 40 ? "warp" : (state.pct < 75 ? "eye" : "chirp")) : state.bar;
+      const badgeMeta = BADGES.find(b => b.id === state.badge);
+      const isCrit = state.mods.lowRed && state.pct >= 80;
+      const pctCol = isCrit ? "#f38ba8" : "#f9d295";
       const tpsCol = state.tps >= 45 ? "#94e2d5" : (state.tps >= 15 ? "#f9d295" : "#f38ba8");
-      const tpsPart = state.tps > 0
-        ? `${renderTpsMeterHtml(state.tpsMeter, state.tps, state.tpsPhase)}<b style="color:${tpsCol}">${state.tps}</b><span style="color:#888fa8"> tps  avg </span><span style="color:#f9e2af">25</span>`
-        : `${renderTpsMeterHtml(state.tpsMeter, 0, state.tpsPhase)}<span style="color:#888fa8">ready</span>`;
 
-      document.getElementById("liveRow2").innerHTML =
-        `<span class="sl"><b style="color:#94e2d5">1M</b><span style="color:#888fa8"> Context </span>${renderBarHtml(state.bar, 20, state.pct, state.phase, state.mods.lowRed)}<b style="color:${pctCol}"> ${state.pct}%</b><span style="color:#545a72"> · </span><span style="color:#888fa8">cache </span><span style="color:#a6e3a1">63%</span></span>` +
-        `<span class="sr">${tpsPart}</span>`;
+      const midSep = state.badge === "off"
+        ? `<span style="color:#6a728c"> • </span>`
+        : `<span class="sp"></span>${renderBadgeHtml(state.badge, state.badgePhase, badgeMeta.col || "#94e2d5")}<span class="sp"></span>`;
 
-      const agentTxt = state.agents > 0
-        ? ` · ${rightAgentBadge}← ${state.agents} agents · ↓ to manage`
-        : "";
-      document.getElementById("liveRow3").innerHTML =
-        `▸▸ bypass permissions on <span style="color:#888fa8">(shift+tab to cycle)${agentTxt}</span>`;
+      document.getElementById("line1Left").innerHTML =
+        `<span style="color:#f4f7ff;font-weight:700">gemini-4-neon</span>` +
+        `<span style="color:#8d97b3">-cc-format</span><span class="sp"></span>` +
+        `<span style="color:#f5acde;font-weight:700">xhigh</span>` +
+        midSep + `<span style="color:#afbcda">Google</span>`;
 
-      // Animate every sticker card live!
+      document.getElementById("line1Right").innerHTML =
+        `<span style="color:#89b4fa;font-weight:700">51.40M</span><span class="sp"></span><span style="color:#8691ad">tokens</span>`;
+
+      document.getElementById("line2Left").innerHTML =
+        `<span style="color:#94e2d5;font-weight:700">1M</span><span class="sp"></span>` +
+        `<span style="color:#8c96b0">Context</span><span class="sp"></span>` +
+        renderBarHtml(effBar, 18, state.pct, state.phase, state.mods.lowRed, state.mods.doppler) +
+        `<span class="sp"></span><span style="color:${pctCol};font-weight:700">${state.pct}%</span>` +
+        `<span style="color:#6a728c"> · </span><span style="color:#9ea8c2">cache</span><span class="sp"></span>` +
+        `<span style="color:#a6e3a1;font-weight:700">63%</span>`;
+
+      document.getElementById("line2Right").innerHTML =
+        renderTpsMeterHtml(state.tpsMeter, state.tps, state.tpsPhase) +
+        (state.tps > 0
+          ? `<span style="color:${tpsCol};font-weight:700">${state.tps}</span><span style="color:#8a94b0"> tps  </span><span style="color:#7d86a2">avg </span><span style="color:#f9d295;font-weight:700">25</span>`
+          : `<span style="color:#7d86a2">ready</span>`);
+
+      const footText = state.mods.phaseShift
+        ? `物理相变激活 (${state.pct < 40 ? "曲速星轨" : (state.pct < 75 ? "高速差分眼图" : "LIGO 高频啁啾")}) · ← 3 agents`
+        : `bypass permissions on (shift+tab to cycle) · ← 3 agents · ↓ to manage`;
+      document.getElementById("line3Left").innerHTML =
+        `<span style="color:${isCrit ? "#f38ba8" : "#9ea8c4"}">▸▸ ${footText}</span>`;
+
+      // Update cards
       for (const b of BARS) {
         const el = document.getElementById(`prev-bar-${b.id}`);
-        if (el) el.innerHTML = renderBarHtml(b.id, 13, state.pct, state.phase, state.mods.lowRed);
+        if (el) el.innerHTML = renderBarHtml(b.id, 16, state.pct, state.phase, state.mods.lowRed, state.mods.doppler);
       }
-
-      const badgeCols = {
-        atom: "#94e2d5",
-        planet: "#f8b2e0",
-        cradle: "#f9e2af",
-        radar: "#a6e3a1",
-        benzene: "#fab387",
-        isotope: "#f38ba8",
-      };
       for (const b of BADGES) {
-        if (b.id === "none") continue;
         const el = document.getElementById(`prev-badge-${b.id}`);
-        if (el) el.innerHTML = renderBadgeHtml(b.id, state.badgePhase, badgeCols[b.id]);
+        if (el) el.innerHTML = b.id === "off"
+          ? `<span style="color:#6a728c;font-size:13px">xhigh • Google</span>`
+          : renderBadgeHtml(b.id, state.badgePhase, b.col || "#94e2d5");
       }
-
       for (const m of TPS_METERS) {
-        if (m.id === "none") continue;
         const el = document.getElementById(`prev-tps-${m.id}`);
-        if (el) el.innerHTML = renderTpsMeterHtml(m.id, Math.max(24, state.tps), state.tpsPhase);
+        if (el) el.innerHTML = m.id === "off"
+          ? `<span style="color:#f9d295;font-size:13px">${state.tps} tps</span>`
+          : renderTpsMeterHtml(m.id, state.tps, state.tpsPhase) + `<span style="color:#9ba4be;font-size:12px">${state.tps} tps</span>`;
       }
+
+      state.phase += 1;
+      state.badgePhase += 0.9;
+      state.tpsPhase += state.tps <= 0 ? 0 : Math.max(0.4, Math.min(2.6, state.tps / 36));
     }
 
-    function setFontMode(mode) {
-      state.fontMode = mode === "pixel" ? "pixel" : "vector";
-      const isPixel = state.fontMode === "pixel";
-      document.documentElement.style.setProperty("--sci-font", isPixel ? '"SciencePixelBar"' : '"ScienceLabBar"');
-      document.getElementById("modePixelBtn")?.classList.toggle("active", isPixel);
-      document.getElementById("modeVecBtn")?.classList.toggle("active", !isPixel);
-      updateSummary();
-      renderAll();
+    document.getElementById("btnVec").onclick = () => setFontMode("vector");
+    document.getElementById("btnPix").onclick = () => setFontMode("pixel");
+
+    for (const btn of document.querySelectorAll("[data-pct]")) {
+      btn.onclick = () => {
+        state.pct = Number(btn.dataset.pct);
+        state.tps = Number(btn.dataset.tps);
+        document.getElementById("pctRange").value = state.pct;
+        document.getElementById("pctVal").textContent = `${state.pct}%`;
+        document.getElementById("tpsRange").value = state.tps;
+        document.getElementById("tpsVal").textContent = `${state.tps}`;
+      };
     }
 
-    // Event wiring
-    document.getElementById("modePixelBtn")?.addEventListener("click", () => setFontMode("pixel"));
-    document.getElementById("modeVecBtn")?.addEventListener("click", () => setFontMode("vector"));
-
-    document.getElementById("barGrid").addEventListener("click", (e) => {
-      const btn = e.target.closest("[data-bar]");
-      if (!btn) return;
-      state.bar = btn.dataset.bar;
-      buildGrids(); updateSummary(); renderAll();
-    });
-
-    document.getElementById("badgeGrid").addEventListener("click", (e) => {
-      const btn = e.target.closest("[data-badge]");
-      if (!btn) return;
-      state.badge = btn.dataset.badge;
-      buildGrids(); updateSummary(); renderAll();
-    });
-
-    document.getElementById("tpsGrid").addEventListener("click", (e) => {
-      const btn = e.target.closest("[data-tps]");
-      if (!btn) return;
-      state.tpsMeter = btn.dataset.tps;
-      buildGrids(); updateSummary(); renderAll();
-    });
-
-    document.getElementById("modToggles").addEventListener("click", (e) => {
-      const chip = e.target.closest("[data-mod]");
-      if (!chip) return;
-      const k = chip.dataset.mod;
-      state.mods[k] = !state.mods[k];
-      buildGrids(); updateSummary(); renderAll();
-    });
-
-    document.getElementById("pctSlider").addEventListener("input", (e) => {
+    document.getElementById("pctRange").oninput = (e) => {
       state.pct = Number(e.target.value);
-      document.getElementById("pctLabel").textContent = `${state.pct}%`;
-      renderAll();
-    });
-
-    document.getElementById("tpsSlider").addEventListener("input", (e) => {
+      document.getElementById("pctVal").textContent = `${state.pct}%`;
+    };
+    document.getElementById("tpsRange").oninput = (e) => {
       state.tps = Number(e.target.value);
-      document.getElementById("tpsLabel").textContent = `${state.tps}`;
-      renderAll();
-    });
+      document.getElementById("tpsVal").textContent = `${state.tps}`;
+    };
+    document.getElementById("sizeRange").oninput = (e) => {
+      document.documentElement.style.setProperty("--term-size", `${e.target.value}px`);
+      document.getElementById("sizeVal").textContent = `${e.target.value}px`;
+    };
 
-    document.getElementById("agentSlider").addEventListener("input", (e) => {
-      state.agents = Number(e.target.value);
-      document.getElementById("agentLabel").textContent = `${state.agents}`;
-      renderAll();
-    });
-
-    document.getElementById("sizeSlider").addEventListener("input", (e) => {
-      const sz = Number(e.target.value);
-      document.documentElement.style.setProperty("--term-size", `${sz}px`);
-      document.getElementById("sizeLabel").textContent = `${sz}px`;
-    });
-
-    document.querySelectorAll("[data-preset]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const p = btn.dataset.preset;
-        if (p === "fresh")    { state.pct = 0;  state.tps = 0;   state.agents = 0; }
-        if (p === "coding")   { state.pct = 42; state.tps = 36;  state.agents = 2; }
-        if (p === "turbo")    { state.pct = 54; state.tps = 110; state.agents = 3; }
-        if (p === "critical") { state.pct = 88; state.tps = 18;  state.agents = 1; }
-        if (p === "idle")     { state.pct = 25; state.tps = 0;   state.agents = 0; }
-        document.getElementById("pctSlider").value = state.pct;
-        document.getElementById("pctLabel").textContent = `${state.pct}%`;
-        document.getElementById("tpsSlider").value = state.tps;
-        document.getElementById("tpsLabel").textContent = `${state.tps}`;
-        document.getElementById("agentSlider").value = state.agents;
-        document.getElementById("agentLabel").textContent = `${state.agents}`;
-        renderAll();
-      });
-    });
-
-    document.getElementById("copyBtn").addEventListener("click", () => {
-      const txt = document.getElementById("comboSummary").textContent;
-      navigator.clipboard?.writeText(txt).catch(() => {});
-      const btn = document.getElementById("copyBtn");
-      btn.textContent = "已复制，直接发我就行";
-      setTimeout(() => { btn.textContent = "复制当前搭配"; }, 1800);
-    });
+    document.getElementById("copyBtn").onclick = async () => {
+      const cmd = document.getElementById("copyBtn").dataset.cmd || "";
+      try {
+        await navigator.clipboard.writeText(cmd);
+        const btn = document.getElementById("copyBtn");
+        btn.textContent = "已复制！粘进 Claude Code 即可";
+        setTimeout(() => (btn.textContent = "复制对应 /bar 命令"), 2000);
+      } catch {
+        prompt("请复制命令：", cmd);
+      }
+    };
 
     buildGrids();
     setFontMode("vector");
-
-    setInterval(() => {
-      state.phase += 0.52;
-      const tpsBoost = state.tps <= 0 ? 0.15 : (0.35 + (state.tps / 120) * 1.45);
-      state.tpsPhase += tpsBoost;
-      const badgeBoost = state.agents > 0 || state.tps > 0 ? 0.72 : 0.25;
-      state.badgePhase += badgeBoost;
-      renderAll();
-    }, 100);
+    tick();
+    setInterval(tick, 100);
   </script>
 </body>
 </html>
-

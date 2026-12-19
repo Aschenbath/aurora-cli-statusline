@@ -548,7 +548,13 @@ DANGER_STOPS = (CORAL, ORANGE, CORAL, '#dc5a7e')
 
 PREFS_PATH = Path.home() / '.claude' / 'plugins' / 'local' / 'aurora-statusline' / 'prefs.json'
 _PREFS_CACHE = {'mtime': None, 'data': None}
-_DEFAULT_PREFS = {'bar': 'pcb', 'badge': 'atom', 'badgePos': 'mid', 'tpsMeter': 'ecg', 'lowRed': True}
+_DEFAULT_PREFS = {'bar': 'pcb', 'badge': 'atom', 'badgePos': 'mid', 'tpsMeter': 'ecg', 'lowRed': True, 'cycle': False, 'doppler': False, 'phaseShift': False}
+_BAR_ORDER = ('pcb', 'dna', 'ecg', 'quantum', 'solenoid', 'vernier', 'eye', 'fiber', 'tape', 'polymer', 'axon', 'chirp', 'vortex', 'gears', 'feynman', 'warp')
+_BADGE_SET = ('atom', 'planet', 'cradle', 'radar', 'benzene', 'isotope', 'helix', 'prism', 'pulsar', 'pendulum', 'magnet', 'crystal', 'off')
+_TPS_SET = ('ecg', 'fft', 'gyro', 'cradle', 'osc', 'gauge', 'binary', 'off')
+_CYCLE_TRIGGER_PCT = 95
+_CYCLE_RESET_PCT = 80
+_CYCLE_STATE = {}
 
 
 def load_science_prefs():
@@ -560,16 +566,22 @@ def load_science_prefs():
         raw = json.loads(PREFS_PATH.read_text(encoding='utf-8'))
         prefs = dict(_DEFAULT_PREFS)
         if isinstance(raw, dict):
-            if raw.get('bar') in ('pcb', 'dna', 'ecg', 'quantum', 'solenoid', 'vernier'):
+            if raw.get('bar') in _BAR_ORDER:
                 prefs['bar'] = raw['bar']
-            if raw.get('badge') in ('atom', 'planet', 'cradle', 'radar', 'benzene', 'isotope', 'off'):
+            if raw.get('badge') in _BADGE_SET:
                 prefs['badge'] = raw['badge']
             if raw.get('badgePos') in ('mid', 'left', 'right', 'footer'):
                 prefs['badgePos'] = raw['badgePos']
-            if raw.get('tpsMeter') in ('ecg', 'fft', 'gyro', 'cradle', 'off'):
+            if raw.get('tpsMeter') in _TPS_SET:
                 prefs['tpsMeter'] = raw['tpsMeter']
             if isinstance(raw.get('lowRed'), bool):
                 prefs['lowRed'] = raw['lowRed']
+            if isinstance(raw.get('cycle'), bool):
+                prefs['cycle'] = raw['cycle']
+            if isinstance(raw.get('doppler'), bool):
+                prefs['doppler'] = raw['doppler']
+            if isinstance(raw.get('phaseShift'), bool):
+                prefs['phaseShift'] = raw['phaseShift']
         _PREFS_CACHE['mtime'] = mtime
         _PREFS_CACHE['data'] = prefs
         return prefs
@@ -577,6 +589,35 @@ def load_science_prefs():
         return _DEFAULT_PREFS
     except Exception:
         return _DEFAULT_PREFS
+
+
+def save_science_prefs(prefs):
+    try:
+        PREFS_PATH.parent.mkdir(parents=True, exist_ok=True)
+        tmp = PREFS_PATH.with_name(f'{PREFS_PATH.name}.{os.getpid()}.tmp')
+        tmp.write_text(json.dumps(prefs, ensure_ascii=False, indent=2), encoding='utf-8')
+        os.replace(tmp, PREFS_PATH)
+        _PREFS_CACHE['mtime'] = PREFS_PATH.stat().st_mtime_ns
+        _PREFS_CACHE['data'] = dict(prefs)
+    except OSError:
+        pass
+
+
+def maybe_cycle_bar(prefs, tid, pct):
+    if not prefs.get('cycle') or pct is None:
+        return prefs
+    key = tid or '__default__'
+    armed = _CYCLE_STATE.get(key, True)
+    if pct >= _CYCLE_TRIGGER_PCT and armed:
+        _CYCLE_STATE[key] = False
+        idx = _BAR_ORDER.index(prefs['bar'])
+        updated = dict(prefs)
+        updated['bar'] = _BAR_ORDER[(idx + 1) % len(_BAR_ORDER)]
+        save_science_prefs(updated)
+        return updated
+    if pct <= _CYCLE_RESET_PCT:
+        _CYCLE_STATE[key] = True
+    return prefs
 
 
 def scale_hex(hex_color, factor):
@@ -587,10 +628,16 @@ def scale_hex(hex_color, factor):
 def badge_color(style):
     return {
         'planet': EFFORT,
+        'prism': EFFORT,
         'cradle': YELLOW,
+        'pendulum': YELLOW,
         'radar': GREEN,
+        'helix': GREEN,
         'benzene': ORANGE,
+        'magnet': ORANGE,
         'isotope': CORAL,
+        'pulsar': CORAL,
+        'crystal': BLUE,
     }.get(style, TEAL)
 
 
@@ -609,6 +656,18 @@ def build_badge_glyph(style, phase):
         return chr(0xEA20 + f16) + chr(0xEA30 + f16)
     if style == 'benzene':
         return chr(0xE9F0 + f8)
+    if style == 'helix':
+        return chr(0xEBC0 + f16)
+    if style == 'prism':
+        return chr(0xEBD0 + f16) + chr(0xEBE0 + f16)
+    if style == 'pulsar':
+        return chr(0xEBF0 + f16) + chr(0xEC00 + f16)
+    if style == 'pendulum':
+        return chr(0xEC10 + f16) + chr(0xEC20 + f16)
+    if style == 'magnet':
+        return chr(0xEC30 + f16)
+    if style == 'crystal':
+        return chr(0xEC40 + f16)
     return chr(0xEA70 + f16)
 
 
@@ -633,6 +692,17 @@ def build_tps_meter_node(style, active, tps_val, phase, active_color):
         return text(s, active_color)
     if style == 'gyro':
         return text(chr(0xEA00 + (f16 if active else 0)), active_color if active else ECG_IDLE)
+    if style == 'osc':
+        if not active:
+            return text(chr(0xE950) * 4, ECG_IDLE)
+        s = ''.join(chr(0xEC50 + ((i * 4 + f16) % 16)) for i in range(4))
+        return text(s, active_color)
+    if style == 'gauge':
+        lvl = min(15, max(1, round((min(120, tps_val or 20) / 120.0) * 15))) if active else 0
+        return text(chr(0xEC60 + lvl) + chr(0xEC70 + lvl), active_color if active else ECG_IDLE)
+    if style == 'binary':
+        f2 = (f16 + 7) % 16
+        return text(chr(0xEC80 + (f16 if active else 0)) + chr(0xEC80 + (f2 if active else 0)), active_color if active else ECG_IDLE)
     cf = f16 if active else 0
     return text(chr(0xEA50 + cf) + chr(0xEA60 + cf), active_color if active else ECG_IDLE)
 
@@ -658,8 +728,19 @@ def text(value, color, bold=False):
     return {'type': 'text', 'props': props, 'children': [value]}
 
 
-def bar(pct, length, phase, style='pcb', low_red=True):
+def doppler_stops(pct):
+    if pct < 35:
+        return ('#78a5ff', '#94e2ff', '#a08cff', '#89b4fa')
+    if pct < 65:
+        return (TEAL, GREEN, '#f9e29b', TEAL)
+    if pct < 80:
+        return (GOLD, ORANGE, '#f59b82', GOLD)
+    return DANGER_STOPS
+
+
+def bar(pct, length, phase, style='pcb', low_red=True, doppler=False, phase_shift=False):
     clamped = min(100, max(0, pct or 0))
+    eff = ('warp' if clamped < 40 else ('eye' if clamped < 75 else 'chirp')) if phase_shift else style
     remaining = 100 - clamped
     filled = round(length * remaining / 100)
     if remaining > 0 and filled == 0:
@@ -669,27 +750,58 @@ def bar(pct, length, phase, style='pcb', low_red=True):
     filled = min(length, max(0, filled))
 
     is_crit = bool(low_red) and clamped >= 80
-    stops = DANGER_STOPS if is_crit else (ECG_STOPS if style == 'ecg' else STOPS)
+    stops = doppler_stops(clamped) if doppler else (DANGER_STOPS if is_crit else (ECG_STOPS if eff == 'ecg' else STOPS))
     step16 = int(phase * 5.2) % 16
     tile_shift = int(phase * 1.3)
     breath = (0.72 + 0.28 * math.sin(phase * 3.8)) if is_crit else 1.0
     pulse = 0.35 + 0.35 * math.sin(phase * 4.4)
+    chirp_ph = [(-step16) % 8]
 
     def pick_cp(i, lit, is_tip):
-        if style == 'dna':
+        if eff == 'dna':
             return (0xE900 if lit else 0xE920) + ((i * 4 - step16) % 16)
-        if style == 'ecg':
+        if eff == 'ecg':
             return (0xE940 + ((i * 4 + step16) % 16)) if lit else 0xE950
-        if style == 'quantum':
+        if eff == 'quantum':
             return (0xE960 + ((i * 4 - step16) % 16)) if lit else 0xE970
-        if style == 'solenoid':
+        if eff == 'solenoid':
             return (0xE980 if lit else 0xE990) + ((-step16) % 16)
-        if style == 'vernier':
+        if eff == 'vernier':
             if is_tip:
                 return 0xE9A2
             if lit:
                 return 0xE9A1 if (i % 4 == 0) else 0xE9A0
             return 0xE9A3
+        if eff == 'eye':
+            return (0xEA80 + ((i * 8 - step16) % 16)) if lit else 0xEA90
+        if eff == 'fiber':
+            return (0xEAA0 + ((i * 8 - step16) % 16)) if lit else 0xEAB0
+        if eff == 'tape':
+            return (0xEAC0 + ((i * 4 - step16) % 16)) if lit else 0xEAD0
+        if eff == 'polymer':
+            return (0xEAE0 if lit else 0xEAF0) + ((i * 4 - step16) % 16)
+        if eff == 'axon':
+            return (0xEB00 if lit else 0xEB10) + ((i * 8 - step16) % 16)
+        if eff == 'chirp':
+            if not lit:
+                return 0xEB38
+            frac = 1.0 if filled <= 1 else i / (filled - 1)
+            tier = 2 if is_crit else (0 if frac < 0.36 else (1 if frac < 0.72 else 2))
+            cp = 0xEB20 + tier * 8 + (chirp_ph[0] % 8)
+            chirp_ph[0] = (chirp_ph[0] + (2 if tier == 0 else (4 if tier == 1 else 8))) % 8
+            return cp
+        if eff == 'vortex':
+            return (0xEB40 + ((i * 8 - step16) % 16)) if lit else 0xEB50
+        if eff == 'gears':
+            if not lit:
+                return 0xEB70
+            return 0xEB60 + (((-step16) % 16) if (i % 2 == 0) else ((step16 + 8) % 16))
+        if eff == 'feynman':
+            if is_tip:
+                return 0xEB90
+            return (0xEB80 + ((i * 4 - step16) % 16)) if lit else 0xEB91
+        if eff == 'warp':
+            return (0xEBA0 + ((i * 4 - step16) % 16)) if lit else (0xEBB0 + (i % 4))
         return (0xE9A8 if lit else 0xE9AC) + ((i - tile_shift) % 4)
 
     for i in range(filled):
@@ -697,13 +809,13 @@ def bar(pct, length, phase, style='pcb', low_red=True):
         pos = (i / max(1, length - 1) * 0.85 - phase * 0.14) % 1 * len(stops)
         j = int(pos)
         color = mix(stops[j], stops[(j + 1) % len(stops)], pos - j)
-        if style == 'pcb':
+        if eff in ('pcb', 'axon', 'fiber', 'feynman'):
             wave = math.pow(0.5 + 0.5 * math.sin(i * 0.65 - phase * 3.4), 5)
-            color = mix(color, BAR_TIP, wave * 0.52)
+            color = mix(color, BAR_TIP, wave * 0.50)
         if is_crit:
             color = scale_hex(color, breath)
         if is_tip:
-            color = mix(color, BAR_TIP, 0.78 if style == 'vernier' else pulse)
+            color = mix(color, BAR_TIP, 0.78 if eff in ('vernier', 'feynman') else pulse)
         yield text(chr(pick_cp(i, True, is_tip)), color)
 
     if length > filled:
@@ -809,7 +921,7 @@ def render(state):
         total_tokens = None
     tokens = fmt_tokens(total_tokens)
 
-    prefs = load_science_prefs()
+    prefs = maybe_cycle_bar(load_science_prefs(), tid, pct)
     now_phase = time.monotonic()
     agent_state = (thread.get('agent') or {}).get('state')
     is_busy = bool(streaming_est > 0 or (isinstance(agent_state, str) and agent_state.lower() in ('running', 'working', 'streaming', 'thinking')))
@@ -872,7 +984,7 @@ def render(state):
     meter = [
         text(capacity, TEAL, True),
         clamp(text('Context', DIM)),
-        clamp(*bar(pct or 0, length, now_phase, prefs['bar'], prefs['lowRed'])),
+        clamp(*bar(pct or 0, length, now_phase, prefs['bar'], prefs['lowRed'], prefs.get('doppler', False), prefs.get('phaseShift', False))),
         text(percent, CORAL if (pct or 0) >= 80 else ORANGE, True),
     ]
     if hit:
