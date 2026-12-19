@@ -713,7 +713,7 @@
       if (state.fontMode === "pixel") args.push("-Pixel");
       args.push("-Bar", state.bar);
       args.push("-Badge", state.badge);
-      if (state.badge !== "off" && state.badgePos !== "mid") args.push("-BadgePos", state.badgePos);
+      if (state.badge !== "off") args.push("-BadgePos", state.badgePos);
       args.push("-TpsMeter", state.tpsMeter);
       if (!state.mods.lowRed) args.push("-NoLowRed");
       if (state.mods.doppler) args.push("-Doppler");
@@ -724,12 +724,12 @@
 
     function buildClaudeCmd() {
       const parts = ["/bar", state.bar, "badge", state.badge];
-      if (state.badge !== "off" && state.badgePos !== "mid") parts.push(state.badgePos);
+      if (state.badge !== "off") parts.push(state.badgePos);
       parts.push("tps", state.tpsMeter);
       parts.push("red", state.mods.lowRed ? "on" : "off");
       parts.push("doppler", state.mods.doppler ? "on" : "off");
       parts.push("phase", state.mods.phaseShift ? "on" : "off");
-      if (state.mods.cycle) parts.push("cycle", "on");
+      parts.push("cycle", state.mods.cycle ? "on" : "off");
       return parts.join(" ");
     }
 
