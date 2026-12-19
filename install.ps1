@@ -89,17 +89,35 @@ function Prepare-RemoteRepo([bool]$remote, [bool]$isDryRun, [bool]$noClaude, [bo
 }
 
 function Resolve-RealPython {
-  $cmd = Get-Command python.exe -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source
-  if ($cmd) {
-    if ($cmd -like '*WindowsApps*') {
+  $all = @(Get-Command python.exe, python3.exe -All -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source -Unique)
+  # 1. Prefer real non-WindowsApps Python first (avoids triggering Microsoft Store stub on fresh Win11!)
+  foreach ($cmd in $all) {
+    if ($cmd -and ($cmd -notlike '*WindowsApps*') -and (Test-Path $cmd)) {
+      return $cmd
+    }
+  }
+  # 2. Check py launcher if installed
+  $pyLauncher = Get-Command py.exe -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source
+  if ($pyLauncher -and (Test-Path $pyLauncher)) {
+    try {
+      $real = & $pyLauncher -3 -c "import sys; print(sys.executable)" 2>$null
+      if ($LASTEXITCODE -eq 0 -and $real -and ($real.Trim() -notlike '*WindowsApps*') -and (Test-Path $real.Trim())) {
+        return $real.Trim()
+      }
+    } catch {}
+  }
+  # 3. Check Microsoft Store Python only if it actually runs (never return a 0-byte WindowsApps stub!)
+  foreach ($cmd in $all) {
+    if ($cmd -and ($cmd -like '*WindowsApps*')) {
       try {
         $real = & $cmd -c "import sys; print(sys.executable)" 2>$null
-        if ($real -and (Test-Path $real)) { return $real.Trim() }
+        if ($LASTEXITCODE -eq 0 -and $real -and ($real.Trim() -notlike '*WindowsApps*') -and (Test-Path $real.Trim())) {
+          return $real.Trim()
+        }
       } catch {}
     }
-    if (Test-Path $cmd) { return $cmd }
   }
-  return 'python.exe'
+  return ''
 }
 
 function Resolve-RealNode {
@@ -175,11 +193,17 @@ function Ensure-JsonObject($obj, [string]$prop) {
   }
 }
 
-function Find-WTSettings {
-  return Get-ChildItem -Path (Join-Path $env:LOCALAPPDATA 'Packages') -Filter 'Microsoft.WindowsTerminal*' -Directory -ErrorAction SilentlyContinue |
-    ForEach-Object { Join-Path $_.FullName 'LocalState\settings.json' } |
-    Where-Object { Test-Path $_ } |
-    Select-Object -First 1
+function Find-AllWTSettings {
+  $found = @()
+  $pkgRoot = Join-Path $env:LOCALAPPDATA 'Packages'
+  if (Test-Path $pkgRoot) {
+    $found += @(Get-ChildItem -Path $pkgRoot -Filter 'Microsoft.WindowsTerminal*' -Directory -ErrorAction SilentlyContinue |
+      ForEach-Object { Join-Path $_.FullName 'LocalState\settings.json' } |
+      Where-Object { Test-Path $_ })
+  }
+  $unpackaged = Join-Path $env:LOCALAPPDATA 'Microsoft\Windows Terminal\settings.json'
+  if (Test-Path $unpackaged) { $found += $unpackaged }
+  return @($found | Select-Object -Unique)
 }
 
 function Broadcast-FontChange([string]$fontPath, [bool]$remove = $false) {
@@ -247,19 +271,21 @@ if ($Doctor) {
     Write-Host "  [!!] 未检测到 ScienceLabBar / SciencePixelBar 注册表项，请先运行 .\install.ps1" -ForegroundColor Red
   }
 
-  $wtSettings = Find-WTSettings
-  if ($wtSettings) {
-    $wtJson = ConvertFrom-JsonC (Get-Content -Raw -Encoding UTF8 $wtSettings)
-    $defFace = [string]$wtJson.profiles.defaults.font.face
-    if ($defFace -match 'Science(Lab|Pixel)Bar') {
-      Write-Host "  [OK] Windows Terminal defaults.font.face = `"$defFace`"" -ForegroundColor Green
-    } else {
-      Write-Host "  [!!] Windows Terminal defaults.font.face 未包含科学字体 (`"$defFace`")，请运行 .\install.ps1" -ForegroundColor Yellow
-    }
-    if ($wtJson.profiles.list) {
-      foreach ($prof in $wtJson.profiles.list) {
-        if ($prof.font -and $prof.font.face -and ([string]$prof.font.face -notmatch 'Science(Lab|Pixel)Bar')) {
-          Write-Host "  [!!] 配置文件 `"$($prof.name)`" 单独覆盖了 font.face = `"$($prof.font.face)`"（缺少科学回退字体，运行 .\install.ps1 会自动补齐）" -ForegroundColor Yellow
+  $wtList = Find-AllWTSettings
+  if ($wtList.Count -gt 0) {
+    foreach ($wtSettings in $wtList) {
+      $wtJson = ConvertFrom-JsonC (Get-Content -Raw -Encoding UTF8 $wtSettings)
+      $defFace = [string]$wtJson.profiles.defaults.font.face
+      if ($defFace -match 'Science(Lab|Pixel)Bar') {
+        Write-Host "  [OK] Windows Terminal defaults.font.face = `"$defFace`" ($wtSettings)" -ForegroundColor Green
+      } else {
+        Write-Host "  [!!] Windows Terminal defaults.font.face 未包含科学字体 (`"$defFace`") ($wtSettings)" -ForegroundColor Yellow
+      }
+      if ($wtJson.profiles.list) {
+        foreach ($prof in $wtJson.profiles.list) {
+          if ($prof.font -and $prof.font.face -and ([string]$prof.font.face -notmatch 'Science(Lab|Pixel)Bar')) {
+            Write-Host "  [!!] 配置文件 `"$($prof.name)`" 单独覆盖了 font.face = `"$($prof.font.face)`"（运行安装脚本会自动补齐）" -ForegroundColor Yellow
+          }
         }
       }
     }
@@ -318,15 +344,14 @@ if ($Uninstall) {
   if ($DryRun) { Write-Host "[DryRun] 仅预览，不修改任何文件" -ForegroundColor Yellow }
 
   if (-not $SkipWT) {
-    $wtSettings = Find-WTSettings
-    if ($wtSettings) {
+    foreach ($wtSettings in (Find-AllWTSettings)) {
       $wtJson = ConvertFrom-JsonC (Get-Content -Raw -Encoding UTF8 $wtSettings)
       $wtChanged = $false
       $curFace = [string]$wtJson.profiles.defaults.font.face
       $cleanFace = (($curFace -split ',') | ForEach-Object { $_.Trim() } | Where-Object { $_ -and $_ -notin @('ScienceLabBar', 'SciencePixelBar', 'DNAHelixBar') }) -join ', '
       if (-not $cleanFace) { $cleanFace = 'Consolas' }
       if ($curFace -ne $cleanFace) {
-        Write-Host "[1/2] 还原 Windows Terminal defaults.font.face: `"$curFace`" -> `"$cleanFace`""
+        Write-Host "[1/2] 还原 Windows Terminal defaults.font.face: `"$curFace`" -> `"$cleanFace`" ($wtSettings)"
         $wtJson.profiles.defaults.font | Add-Member -NotePropertyName 'face' -NotePropertyValue $cleanFace -Force
         $wtChanged = $true
       }
@@ -448,7 +473,11 @@ $fontDst = Join-Path $userFontsDir $FontFile
 Write-Host "`n[1/5] 安装自定义补丁字体 $FontFile -> $fontDst" -ForegroundColor Green
 if (-not $DryRun) {
   New-Item -ItemType Directory -Force -Path $userFontsDir | Out-Null
-  $oldRegPath = (Get-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Fonts' -Name "$FontName (TrueType)" -ErrorAction SilentlyContinue)."$FontName (TrueType)"
+  $fontsRegKey = 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Fonts'
+  if (-not (Test-Path $fontsRegKey)) {
+    New-Item -Path $fontsRegKey -Force | Out-Null
+  }
+  $oldRegPath = (Get-ItemProperty -Path $fontsRegKey -Name "$FontName (TrueType)" -ErrorAction SilentlyContinue)."$FontName (TrueType)"
   try {
     Copy-Item -LiteralPath $fontSrc -Destination $fontDst -Force -ErrorAction Stop
   } catch {
@@ -461,54 +490,56 @@ if (-not $DryRun) {
   if ($oldRegPath -and ($oldRegPath -ne $fontDst)) {
     Broadcast-FontChange $oldRegPath $true
   }
-  Set-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Fonts' -Name "$FontName (TrueType)" -Value $fontDst
+  Set-ItemProperty -Path $fontsRegKey -Name "$FontName (TrueType)" -Value $fontDst
   Broadcast-FontChange $fontDst $false
 }
 
-# 2. Configure Windows Terminal font fallback ("<PrimaryFont>, ScienceLabBar" or "SciencePixelBar")
+# 2. Configure ALL Windows Terminal installations (Store Stable + Preview + Unpackaged)
 if (-not $SkipWT) {
-  $wtSettings = Find-WTSettings
-  if ($wtSettings) {
-    Write-Host "`n[2/5] 配置 Windows Terminal 回退字体: $wtSettings" -ForegroundColor Green
-    $wtJson = ConvertFrom-JsonC (Get-Content -Raw -Encoding UTF8 $wtSettings)
-    Ensure-JsonObject $wtJson 'profiles'
-    Ensure-JsonObject $wtJson.profiles 'defaults'
-    Ensure-JsonObject $wtJson.profiles.defaults 'font'
-    $wtChanged = $false
+  $wtList = Find-AllWTSettings
+  if ($wtList.Count -gt 0) {
+    foreach ($wtSettings in $wtList) {
+      Write-Host "`n[2/5] 配置 Windows Terminal 回退字体: $wtSettings" -ForegroundColor Green
+      $wtJson = ConvertFrom-JsonC (Get-Content -Raw -Encoding UTF8 $wtSettings)
+      Ensure-JsonObject $wtJson 'profiles'
+      Ensure-JsonObject $wtJson.profiles 'defaults'
+      Ensure-JsonObject $wtJson.profiles.defaults 'font'
+      $wtChanged = $false
 
-    $curFace = [string]$wtJson.profiles.defaults.font.face
-    $baseParts = @(($curFace -split ',') | ForEach-Object { $_.Trim() } | Where-Object { $_ -and $_ -notin @('ScienceLabBar', 'SciencePixelBar', 'DNAHelixBar') })
-    if ($baseParts.Count -eq 0) { $baseParts = @('Consolas') }
-    $newFace = (@($baseParts) + @($FontName)) -join ', '
-    if ($curFace -ne $newFace) {
-      Write-Host "  defaults.font.face: `"$curFace`" -> `"$newFace`""
-      $wtJson.profiles.defaults.font | Add-Member -NotePropertyName 'face' -NotePropertyValue $newFace -Force
-      $wtChanged = $true
-    } else {
-      Write-Host "  defaults.font.face 已是 `"$newFace`"，跳过。"
-    }
+      $curFace = [string]$wtJson.profiles.defaults.font.face
+      $baseParts = @(($curFace -split ',') | ForEach-Object { $_.Trim() } | Where-Object { $_ -and $_ -notin @('ScienceLabBar', 'SciencePixelBar', 'DNAHelixBar') })
+      if ($baseParts.Count -eq 0) { $baseParts = @('Consolas') }
+      $newFace = (@($baseParts) + @($FontName)) -join ', '
+      if ($curFace -ne $newFace) {
+        Write-Host "  defaults.font.face: `"$curFace`" -> `"$newFace`""
+        $wtJson.profiles.defaults.font | Add-Member -NotePropertyName 'face' -NotePropertyValue $newFace -Force
+        $wtChanged = $true
+      } else {
+        Write-Host "  defaults.font.face 已是 `"$newFace`"，跳过。"
+      }
 
-    # Also patch any individual profile that overrides font.face so fallback glyphs never render as boxes
-    if ($wtJson.profiles.list) {
-      foreach ($prof in $wtJson.profiles.list) {
-        if ($prof.font -and $prof.font.face) {
-          $pfCur = [string]$prof.font.face
-          $pfBase = @(($pfCur -split ',') | ForEach-Object { $_.Trim() } | Where-Object { $_ -and $_ -notin @('ScienceLabBar', 'SciencePixelBar', 'DNAHelixBar') })
-          if ($pfBase.Count -gt 0) {
-            $pfNew = (@($pfBase) + @($FontName)) -join ', '
-            if ($pfCur -ne $pfNew) {
-              Write-Host "  profile `"$($prof.name)`" font.face: `"$pfCur`" -> `"$pfNew`""
-              $prof.font | Add-Member -NotePropertyName 'face' -NotePropertyValue $pfNew -Force
-              $wtChanged = $true
+      # Also patch any individual profile that overrides font.face so fallback glyphs never render as boxes
+      if ($wtJson.profiles.list) {
+        foreach ($prof in $wtJson.profiles.list) {
+          if ($prof.font -and $prof.font.face) {
+            $pfCur = [string]$prof.font.face
+            $pfBase = @(($pfCur -split ',') | ForEach-Object { $_.Trim() } | Where-Object { $_ -and $_ -notin @('ScienceLabBar', 'SciencePixelBar', 'DNAHelixBar') })
+            if ($pfBase.Count -gt 0) {
+              $pfNew = (@($pfBase) + @($FontName)) -join ', '
+              if ($pfCur -ne $pfNew) {
+                Write-Host "  profile `"$($prof.name)`" font.face: `"$pfCur`" -> `"$pfNew`""
+                $prof.font | Add-Member -NotePropertyName 'face' -NotePropertyValue $pfNew -Force
+                $wtChanged = $true
+              }
             }
           }
         }
       }
-    }
 
-    if ($wtChanged -and -not $DryRun) {
-      Backup-Once $wtSettings
-      Write-Utf8NoBom $wtSettings ($wtJson | ConvertTo-Json -Depth 32)
+      if ($wtChanged -and -not $DryRun) {
+        Backup-Once $wtSettings
+        Write-Utf8NoBom $wtSettings ($wtJson | ConvertTo-Json -Depth 32)
+      }
     }
   } else {
     Write-Host "`n[2/5] 未检测到 Windows Terminal settings.json，跳过（非 WT 终端请手动将 $FontName 设为回退字体）。" -ForegroundColor Yellow
@@ -545,12 +576,16 @@ if (-not $SkipClaude) {
     } elseif ($curDirs -notmatch [regex]::Escape($pluginDirFwd)) {
       $ccJson.env | Add-Member -NotePropertyName 'CLAUDE_CODE_PLUGIN_DIRS' -NotePropertyValue "$curDirs;$pluginDirFwd" -Force
     }
-    $pyFwd = Quote-CmdArg ($pyExe -replace '\\', '/')
-    $scriptFwd = Quote-CmdArg ($ccScriptDst -replace '\\', '/')
-    $ccJson | Add-Member -NotePropertyName 'statusLine' -NotePropertyValue ([pscustomobject]@{
-      type = 'command'
-      command = "$pyFwd -B -X utf8 $scriptFwd"
-    }) -Force
+    if ($pyExe) {
+      $pyFwd = Quote-CmdArg ($pyExe -replace '\\', '/')
+      $scriptFwd = Quote-CmdArg ($ccScriptDst -replace '\\', '/')
+      $ccJson | Add-Member -NotePropertyName 'statusLine' -NotePropertyValue ([pscustomobject]@{
+        type = 'command'
+        command = "$pyFwd -B -X utf8 $scriptFwd"
+      }) -Force
+    } else {
+      Write-Host "  [提示] 未检测到可用的 Python 3（已跳过 WindowsApps 占位符），仅配置了插件目录；如需 statusLine 兜底脚本请先安装 Python 3。" -ForegroundColor Yellow
+    }
     Write-Utf8NoBom $ccSettingsPath ($ccJson | ConvertTo-Json -Depth 32)
   }
 }
@@ -577,7 +612,7 @@ status_line_use_colors = true
 terminal_title = ["spinner", "project", "thread"]
 
 [mcp_servers.aurora]
-command = '$pyExe'
+command = '$(if ($pyExe) { $pyExe } else { 'python.exe' })'
 args = ['-I', '-B', '-u', '$codexDst']
 "@
   }

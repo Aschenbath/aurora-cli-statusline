@@ -46,7 +46,7 @@ SKIP_AGY=0
 
 usage() {
   cat <<'EOF'
-Aurora Science CLI Statusline v2.0 (macOS / Linux)
+Aurora Science CLI Statusline v2.1 (macOS / Linux)
 
 Options:
   --pixel                     Enable 8-BIT Pixel style by default (unified dual-bank ScienceLabBar.ttf supports live /bar pixel <-> vector)
@@ -128,10 +128,10 @@ fetch_asset() {
   local rel="$1"
   local dst="$2"
   mkdir -p "$(dirname "$dst")"
-  if curl -fsSL --retry 2 --connect-timeout 10 "${PAGES_BASE}/${rel}" -o "$dst" 2>/dev/null; then
+  if curl -fsSL --retry 2 --connect-timeout 8 --max-time 25 "${PAGES_BASE}/${rel}" -o "$dst" 2>/dev/null; then
     return 0
   fi
-  if curl -fsSL --retry 2 --connect-timeout 10 "${RAW_BASE}/${rel}" -o "$dst"; then
+  if curl -fsSL --retry 2 --connect-timeout 8 --max-time 25 "${RAW_BASE}/${rel}" -o "$dst"; then
     return 0
   fi
   echo "ERROR: Failed to download ${rel} from ${PAGES_BASE} and ${RAW_BASE}" >&2
@@ -151,7 +151,9 @@ prepare_remote_repo() {
     echo "[Remote] DryRun: would download ~1.7 MB runtime assets (incl. AuroraMono for macOS) from $PAGES_BASE"
     return 0
   fi
-  TMP_REPO="$(mktemp -d "${TMPDIR:-/tmp}/aurora-statusline.XXXXXX")"
+  local tmp_base="${TMPDIR:-/tmp}"
+  tmp_base="${tmp_base%/}"
+  TMP_REPO="$(mktemp -d "${tmp_base}/aurora-statusline.XXXXXX")"
   trap '[[ -n "${TMP_REPO:-}" ]] && rm -rf "$TMP_REPO"' EXIT
   REPO_ROOT="$TMP_REPO"
   echo ""
@@ -336,11 +338,13 @@ if [[ "$UNINSTALL" -eq 1 ]]; then
     if [[ -n "$ORIG_FONT" ]]; then
       echo "  Restoring macOS Terminal.app font -> $ORIG_FONT"
       osascript \
-        -e "tell application \"Terminal\" to set font name of default settings to \"$ORIG_FONT\"" \
-        -e "tell application \"Terminal\" to set font name of startup settings to \"$ORIG_FONT\"" \
-        -e "tell application \"Terminal\" to try" \
-        -e "  set font name of current settings of front window to \"$ORIG_FONT\"" \
-        -e "end try" 2>/dev/null || true
+        -e 'tell application "Terminal"' \
+        -e "  set font name of default settings to \"$ORIG_FONT\"" \
+        -e "  set font name of startup settings to \"$ORIG_FONT\"" \
+        -e '  try' \
+        -e "    set font name of current settings of front window to \"$ORIG_FONT\"" \
+        -e '  end try' \
+        -e 'end tell' >/dev/null 2>&1 || true
       rm -f "$TERM_FONT_BAK"
     fi
   fi
@@ -360,7 +364,7 @@ if [[ "$PRESET_ONLY" -eq 1 ]]; then
 fi
 
 echo "=== Aurora Science CLI Statusline Installer ($OS_TYPE) ==="
-echo "Font: $FONT_FILE -> $FONT_DIR"
+echo "Fonts: ScienceLabBar + AuroraMono -> $FONT_DIR"
 [[ "$DRY_RUN" -eq 1 ]] && echo "[DryRun] Preview only, no files modified"
 
 prepare_remote_repo
@@ -381,8 +385,10 @@ if [[ "$DRY_RUN" -eq 0 ]]; then
   fi
 fi
 
+MAC_TERM_SWITCHED=0
+GHOSTTY_OR_KITTY_PATCHED=0
+
 configure_terminal_fonts() {
-  local configured=0
   # Auto-patch Ghostty config if present or running in Ghostty
   local ghostty_cfg=""
   if [[ -f "$HOME/Library/Application Support/com.mitchellh.ghostty/config" ]]; then
@@ -395,7 +401,7 @@ configure_terminal_fonts() {
   if [[ -n "$ghostty_cfg" ]]; then
     if [[ -f "$ghostty_cfg" ]] && grep -q "ScienceLabBar" "$ghostty_cfg" 2>/dev/null; then
       echo "  [Terminal] Ghostty already configured: $ghostty_cfg"
-      configured=1
+      GHOSTTY_OR_KITTY_PATCHED=1
     else
       echo "  [Terminal] Adding U+E900-U+EF59 fallback to Ghostty -> $ghostty_cfg"
       if [[ "$DRY_RUN" -eq 0 ]]; then
@@ -403,7 +409,7 @@ configure_terminal_fonts() {
         [[ -f "$ghostty_cfg" && ! -f "${ghostty_cfg}.aurora.bak" ]] && cp -f "$ghostty_cfg" "${ghostty_cfg}.aurora.bak"
         printf '\n# Aurora Science CLI Statusline\nfont-codepoint-map = U+E900-U+EF59=ScienceLabBar\n' >> "$ghostty_cfg"
       fi
-      configured=1
+      GHOSTTY_OR_KITTY_PATCHED=1
     fi
   fi
 
@@ -412,7 +418,7 @@ configure_terminal_fonts() {
   if [[ -f "$kitty_cfg" || "${TERM_PROGRAM:-}" == "kitty" ]]; then
     if [[ -f "$kitty_cfg" ]] && grep -q "ScienceLabBar" "$kitty_cfg" 2>/dev/null; then
       echo "  [Terminal] Kitty already configured: $kitty_cfg"
-      configured=1
+      GHOSTTY_OR_KITTY_PATCHED=1
     else
       echo "  [Terminal] Adding U+E900-U+EF59 symbol_map to Kitty -> $kitty_cfg"
       if [[ "$DRY_RUN" -eq 0 ]]; then
@@ -420,7 +426,7 @@ configure_terminal_fonts() {
         [[ -f "$kitty_cfg" && ! -f "${kitty_cfg}.aurora.bak" ]] && cp -f "$kitty_cfg" "${kitty_cfg}.aurora.bak"
         printf '\n# Aurora Science CLI Statusline\nsymbol_map U+E900-U+EF59 ScienceLabBar\n' >> "$kitty_cfg"
       fi
-      configured=1
+      GHOSTTY_OR_KITTY_PATCHED=1
     fi
   fi
 
@@ -437,9 +443,8 @@ configure_terminal_fonts() {
           printf '%s\n' "$cur_font" > "$bak"
         fi
       fi
-      # Give macOS fontd a moment to index the newly copied ~/Library/Fonts/AuroraMono-*.ttf
-      local switched=0
-      for _try in 1 2 3; do
+      # Retry up to 4 times (1s interval) while macOS fontd indexes the newly copied AuroraMono-*.ttf
+      for _try in 1 2 3 4; do
         osascript \
           -e 'tell application "Terminal"' \
           -e '  set font name of default settings to "AuroraMono-Regular"' \
@@ -449,22 +454,24 @@ configure_terminal_fonts() {
           -e '  end try' \
           -e 'end tell' >/dev/null 2>&1 || true
         local cur_after
-        cur_after="$(osascript -e 'tell application "Terminal" to get font name of default settings' 2>/dev/null || true)"
+        cur_after="$(osascript \
+          -e 'tell application "Terminal"' \
+          -e '  try' \
+          -e '    get font name of current settings of front window' \
+          -e '  on error' \
+          -e '    get font name of default settings' \
+          -e '  end try' \
+          -e 'end tell' 2>/dev/null || true)"
         if [[ "$cur_after" == "AuroraMono-Regular" ]]; then
-          switched=1
+          MAC_TERM_SWITCHED=1
           break
         fi
         sleep 1
       done
-      if [[ "$switched" -eq 1 ]]; then
-        echo "  [OK] macOS Terminal.app font switched to AuroraMono-Regular!"
-      else
-        echo "  [Note] Font index still refreshing. After Cmd+Q reopening Terminal, run:"
-        echo "         osascript -e 'tell application \"Terminal\"' -e 'set font name of default settings to \"AuroraMono-Regular\"' -e 'set font name of startup settings to \"AuroraMono-Regular\"' -e 'set font name of current settings of front window to \"AuroraMono-Regular\"' -e 'end tell'"
-        echo "         Or press Cmd+, -> Profiles -> Text -> Font -> Change -> AuroraMono."
+      if [[ "$MAC_TERM_SWITCHED" -eq 1 ]]; then
+        echo "  [OK] macOS Terminal.app switched live to AuroraMono-Regular!"
       fi
     fi
-    configured=1
   fi
 }
 
@@ -483,12 +490,35 @@ if [[ "$SKIP_CLAUDE" -eq 0 ]]; then
     cp -Rf "$REPO_ROOT/claude-code/aurora-statusline/." "$CC_PLUGIN_DIR/"
     if [[ -n "$PY_EXE" ]]; then
       "$PY_EXE" - "$CC_DIR/settings.json" "$CC_PLUGIN_DIR" "$PY_EXE" "$CC_DIR/statusline.py" <<'PY'
-import json, pathlib, shutil, sys
+import json, pathlib, re, shutil, sys
+def loads_jsonc(s):
+    out, i, n, ins, esc = [], 0, len(s), False, False
+    while i < n:
+        c = s[i]
+        if ins:
+            out.append(c)
+            if esc: esc = False
+            elif c == '\\': esc = True
+            elif c == '"': ins = False
+            i += 1
+        elif c == '"':
+            ins = True; out.append(c); i += 1
+        elif c == '/' and i + 1 < n and s[i + 1] == '/':
+            i += 2
+            while i < n and s[i] != '\n': i += 1
+        elif c == '/' and i + 1 < n and s[i + 1] == '*':
+            i += 2
+            while i + 1 < n and not (s[i] == '*' and s[i + 1] == '/'): i += 1
+            i += 2
+        else:
+            out.append(c); i += 1
+    clean = re.sub(r',(\s*[\]}])', r'\1', ''.join(out))
+    return json.loads(clean) if clean.strip() else {}
 settings_path, plugin_dir, py_exe, script_path = sys.argv[1:5]
 p = pathlib.Path(settings_path)
 if p.is_file() and not pathlib.Path(settings_path + ".aurora.bak").exists():
     shutil.copy2(p, settings_path + ".aurora.bak")
-data = json.loads(p.read_text(encoding="utf-8-sig")) if p.is_file() else {}
+data = loads_jsonc(p.read_text(encoding="utf-8-sig")) if p.is_file() else {}
 env = data.setdefault("env", {})
 cur = str(env.get("CLAUDE_CODE_PLUGIN_DIRS", ""))
 parts = [x for x in cur.split(":") if x] if cur else []
@@ -502,11 +532,25 @@ PY
     elif [[ -n "$NODE_EXE" ]]; then
       "$NODE_EXE" - "$CC_DIR/settings.json" "$CC_PLUGIN_DIR" <<'JS'
 const fs = require('node:fs');
+function parseJsonC(raw) {
+  const s = raw.replace(/^\uFEFF/, '');
+  let out = '', ins = false, esc = false;
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (ins) { out += c; if (esc) esc = false; else if (c === '\\') esc = true; else if (c === '"') ins = false; }
+    else if (c === '"') { ins = true; out += c; }
+    else if (c === '/' && s[i + 1] === '/') { i += 2; while (i < s.length && s[i] !== '\n') i++; i--; }
+    else if (c === '/' && s[i + 1] === '*') { i += 2; while (i + 1 < s.length && !(s[i] === '*' && s[i + 1] === '/')) i++; i++; }
+    else out += c;
+  }
+  const clean = out.replace(/,(\s*[\]}])/g, '$1').trim();
+  return clean ? JSON.parse(clean) : {};
+}
 const [settingsPath, pluginDir] = process.argv.slice(2);
 if (fs.existsSync(settingsPath) && !fs.existsSync(settingsPath + '.aurora.bak')) {
   fs.copyFileSync(settingsPath, settingsPath + '.aurora.bak');
 }
-const data = fs.existsSync(settingsPath) ? JSON.parse(fs.readFileSync(settingsPath, 'utf8').replace(/^\uFEFF/, '')) : {};
+const data = fs.existsSync(settingsPath) ? parseJsonC(fs.readFileSync(settingsPath, 'utf8')) : {};
 data.env = data.env || {};
 const parts = String(data.env.CLAUDE_CODE_PLUGIN_DIRS || '').split(':').filter(Boolean);
 if (!parts.includes(pluginDir)) parts.push(pluginDir);
@@ -556,12 +600,35 @@ if [[ "$SKIP_AGY" -eq 0 ]]; then
     cp -f "$REPO_ROOT/agy-cli/title.cjs" "$AGY_DIR/title.cjs"
     if [[ -n "$PY_EXE" ]]; then
       "$PY_EXE" - "$AGY_DIR/settings.json" "${NODE_EXE:-node}" "$AGY_DIR/statusline.cjs" "$AGY_DIR/title.cjs" <<'PY'
-import json, pathlib, shutil, sys
+import json, pathlib, re, shutil, sys
+def loads_jsonc(s):
+    out, i, n, ins, esc = [], 0, len(s), False, False
+    while i < n:
+        c = s[i]
+        if ins:
+            out.append(c)
+            if esc: esc = False
+            elif c == '\\': esc = True
+            elif c == '"': ins = False
+            i += 1
+        elif c == '"':
+            ins = True; out.append(c); i += 1
+        elif c == '/' and i + 1 < n and s[i + 1] == '/':
+            i += 2
+            while i < n and s[i] != '\n': i += 1
+        elif c == '/' and i + 1 < n and s[i + 1] == '*':
+            i += 2
+            while i + 1 < n and not (s[i] == '*' and s[i + 1] == '/'): i += 1
+            i += 2
+        else:
+            out.append(c); i += 1
+    clean = re.sub(r',(\s*[\]}])', r'\1', ''.join(out))
+    return json.loads(clean) if clean.strip() else {}
 settings_path, node_exe, status_js, title_js = sys.argv[1:5]
 p = pathlib.Path(settings_path)
 if p.is_file() and not pathlib.Path(settings_path + ".aurora.bak").exists():
     shutil.copy2(p, settings_path + ".aurora.bak")
-data = json.loads(p.read_text(encoding="utf-8-sig")) if p.is_file() else {}
+data = loads_jsonc(p.read_text(encoding="utf-8-sig")) if p.is_file() else {}
 q = lambda s: f'"{s}"' if " " in s else s
 data["statusLine"] = {"type": "command", "command": f"{q(node_exe)} {q(status_js)}", "enabled": True}
 data["title"] = {"type": "command", "command": f"{q(node_exe)} {q(title_js)}", "enabled": True}
@@ -588,18 +655,35 @@ if [[ "$HAS_PRESET" -eq 1 ]]; then
   write_prefs
 fi
 
-cat <<EOF
-
-=== Installation Complete ===
-Important for macOS / Linux (avoid [?] missing-glyph boxes for PUA U+E900-U+EF59):
-  We installed BOTH "ScienceLabBar" (fallback-only) AND "AuroraMono" (JetBrains Mono + all 1,430 Aurora glyphs)!
-  - macOS Terminal.app: Auto-configured to AuroraMono (or Settings -> Profiles -> Text -> Font -> AuroraMono), then Cmd+Q & reopen!
-  - iTerm2:             Settings -> Profiles -> Text -> Font -> AuroraMono  (OR check "Use a different font for non-ASCII text" -> ScienceLabBar)
-  - Warp:               Settings -> Appearance -> Text -> Terminal font -> AuroraMono
-  - VS Code / Cursor:   "terminal.integrated.fontFamily": "'AuroraMono', 'Menlo', 'ScienceLabBar'"
-  - Ghostty / Kitty:    Auto-configured U+E900-U+EF59 -> ScienceLabBar (reload config / reopen terminal)
-  - WezTerm:            config.font = wezterm.font_with_fallback({ "JetBrains Mono", "ScienceLabBar" })
-
-Next: Restart terminal (macOS: Cmd+Q), open Claude Code (or /reload-plugins), and type /bar (press v for 8-BIT Pixel <-> Vector)!
-Self-check anytime: curl -fsSL ${PAGES_BASE}/install.sh | bash -s -- --doctor
-EOF
+echo ""
+echo "=== Installation Complete ==="
+if [[ "$OS_TYPE" == "Darwin" && "${TERM_PROGRAM:-}" == "Apple_Terminal" ]]; then
+  if [[ "$MAC_TERM_SWITCHED" -eq 1 ]]; then
+    echo "  [OK] macOS Terminal.app 已自动切为 AuroraMono 字体（无需手动改字体）！"
+    echo "       直接输入 claude（已开会话执行 /reload-plugins），输入 /bar 可实时试戴（按 v 切 8-BIT 像素）。"
+  else
+    echo "  [!] macOS Terminal.app 字体索引尚未刷新（否则会看到 [?] 问号方框）："
+    echo "      方法 A（3 秒）：按 Cmd+, -> 描述文件 -> 文本 -> 字体点「更改」-> 选 AuroraMono。"
+    echo "      方法 B：按 Cmd+Q 彻底退出并重开终端后，粘贴运行："
+    echo "        osascript -e 'tell application \"Terminal\"' -e 'set font name of default settings to \"AuroraMono-Regular\"' -e 'set font name of startup settings to \"AuroraMono-Regular\"' -e 'set font name of current settings of front window to \"AuroraMono-Regular\"' -e 'end tell'"
+  fi
+elif [[ "${TERM_PROGRAM:-}" == "iTerm.app" ]]; then
+  echo "  [!] 检测到 iTerm2（必做 1 步，否则会看到 [?]）："
+  echo "      Settings -> Profiles -> Text -> Font 选 AuroraMono（或勾选 Use a different font for non-ASCII text 选 ScienceLabBar）。"
+elif [[ "${TERM_PROGRAM:-}" == "WarpTerminal" ]]; then
+  echo "  [!] 检测到 Warp（必做 1 步，否则会看到 [?]）："
+  echo "      Settings -> Appearance -> Text -> Terminal font -> 选 AuroraMono。"
+elif [[ "${TERM_PROGRAM:-}" == "vscode" ]]; then
+  echo "  [!] 检测到 VS Code / Cursor（必做 1 步，否则会看到 [?]）："
+  echo "      设置 terminal.integrated.fontFamily 为: 'AuroraMono', 'Menlo', 'ScienceLabBar'"
+elif [[ "$GHOSTTY_OR_KITTY_PATCHED" -eq 1 ]]; then
+  echo "  [OK] 已自动写入 Ghostty/Kitty 私有区回退映射 (U+E900-U+EF59 -> ScienceLabBar)！"
+  echo "       重载配置或重开终端后启动 claude，输入 /bar 即可实时试戴（按 v 切 8-BIT 像素）。"
+else
+  echo "  已安装 ScienceLabBar（纯回退）+ AuroraMono（完整等宽 + 全部 1,430 矢量/像素字形）："
+  echo "  - Terminal.app / Warp / iTerm2：将终端字体设为 AuroraMono（iTerm2 也可 Non-ASCII 选 ScienceLabBar）"
+  echo "  - WezTerm：config.font = wezterm.font_with_fallback({ 'JetBrains Mono', 'ScienceLabBar' })"
+  echo "  - Ghostty：font-codepoint-map = U+E900-U+EF59=ScienceLabBar"
+  echo "  - Kitty：  symbol_map U+E900-U+EF59 ScienceLabBar"
+fi
+echo "  自检命令：curl -fsSL ${PAGES_BASE}/install.sh | bash -s -- --doctor"
