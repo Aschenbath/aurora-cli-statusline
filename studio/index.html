@@ -3,7 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>走近科学 · 终端贴纸工坊 v2.0</title>
+  <title>Aurora Science Studio · 深夜终端贴纸工坊</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='2' y='2' width='60' height='60' rx='15' fill='%23191716' stroke='%23efe3d2' stroke-opacity='.14'/%3E%3Cg fill='none' stroke-width='2.2'%3E%3Cellipse cx='32' cy='32' rx='21' ry='8' stroke='%238fd6c8' transform='rotate(-30 32 32)'/%3E%3Cellipse cx='32' cy='32' rx='21' ry='8' stroke='%23e9b97e' transform='rotate(30 32 32)'/%3E%3Cellipse cx='32' cy='32' rx='21' ry='8' stroke='%23d8a7e8' transform='rotate(90 32 32)'/%3E%3C/g%3E%3Ccircle cx='32' cy='32' r='4.6' fill='%23f2c48c'/%3E%3C/svg%3E" />
   <style>
     @font-face {
       font-family: "SciencePixelBar";
@@ -17,109 +18,228 @@
     }
 
     :root {
-      --bg: #0c0e14;
-      --card: #141824;
-      --card-hover: #1a2030;
-      --border: #262c3f;
-      --accent: #94e2d5;
-      --accent2: #e0a8f8;
-      --text: #e4eafc;
-      --muted: #8b93ad;
+      --bg: #151311;
+      --bg-soft: #1b1816;
+      --surface: #201d1a;
+      --surface-hover: #272320;
+      --surface-deep: #141210;
+      --border: rgba(238, 226, 208, 0.09);
+      --border-strong: rgba(238, 226, 208, 0.16);
+      --jade: #8fd6c8;
+      --amber: #e9b97e;
+      --orchid: #d8a7e8;
+      --coral: #eb8fa7;
+      --ink: #f0eae0;
+      --muted: #a69d91;
+      --dim: #797167;
       --term-size: 15.5px;
       --sci-font: "ScienceLabBar";
+      --serif: "Georgia", "Songti SC", "STSong", "Noto Serif SC", serif;
+      --sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Segoe UI", sans-serif;
+      --mono: "Consolas", "SFMono-Regular", "JetBrains Mono", monospace;
     }
 
     * { box-sizing: border-box; }
+
     body {
       margin: 0;
-      background: var(--bg);
-      color: var(--text);
-      font-family: "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif;
-      padding: 16px 16px 44px;
+      min-height: 100vh;
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(ellipse 68% 45% at 14% 0%, rgba(233, 185, 126, 0.085), transparent 62%),
+        radial-gradient(ellipse 56% 42% at 88% 12%, rgba(143, 214, 200, 0.06), transparent 60%),
+        radial-gradient(ellipse 60% 50% at 50% 100%, rgba(216, 167, 232, 0.045), transparent 65%);
+      color: var(--ink);
+      font-family: var(--sans);
+      padding: 20px 18px 56px;
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 16px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Whisper-subtle film grain overlay for warm cozy tactile depth */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0.032;
+      z-index: 999;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
     }
 
     .wrap {
-      width: 100%;
-      max-width: 1060px;
+      width: min(1060px, 100%);
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      gap: 20px;
+      position: relative;
+      z-index: 1;
     }
 
+    /* Cozy Brand Header */
+    .brand-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      padding: 4px 4px 2px;
+      animation: fadeUp 0.5s ease both;
+    }
+    .brand-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .atom-mark {
+      width: 44px;
+      height: 44px;
+      flex-shrink: 0;
+      filter: drop-shadow(0 6px 16px rgba(233, 185, 126, 0.14));
+    }
+    .atom-mark .core-pulse {
+      animation: cozyBreath 4.2s ease-in-out infinite;
+      transform-origin: 256px 256px;
+    }
+    @keyframes cozyBreath {
+      0%, 100% { opacity: 0.88; transform: scale(1); }
+      50% { opacity: 1; transform: scale(1.06); }
+    }
+    .brand-title {
+      font-family: var(--serif);
+      font-size: 20px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      color: var(--ink);
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .brand-ver {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--amber);
+      background: rgba(233, 185, 126, 0.10);
+      border: 1px solid rgba(233, 185, 126, 0.24);
+      padding: 1px 8px;
+      border-radius: 99px;
+      letter-spacing: 0.03em;
+    }
+    .brand-sub {
+      font-size: 12.5px;
+      color: var(--muted);
+      margin-top: 2px;
+      letter-spacing: 0.01em;
+    }
+    .brand-links {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .ghost-link {
+      text-decoration: none;
+      color: var(--muted);
+      font-size: 12px;
+      padding: 6px 12px;
+      border-radius: 99px;
+      background: rgba(238, 226, 208, 0.04);
+      border: 1px solid var(--border);
+      transition: color 0.16s, border-color 0.16s, background 0.16s;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .ghost-link:hover {
+      color: var(--ink);
+      border-color: rgba(233, 185, 126, 0.35);
+      background: rgba(233, 185, 126, 0.08);
+    }
+
+    /* Sticky Cozy Terminal Workbench */
     .stage-sticky {
       position: sticky;
-      top: 10px;
+      top: 12px;
       z-index: 20;
-      background: rgba(12, 14, 20, 0.94);
-      backdrop-filter: blur(12px);
-      border: 1px solid #2b3248;
-      border-radius: 14px;
+      border-radius: 18px;
+      background: rgba(29, 26, 23, 0.94);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border-strong);
+      box-shadow:
+        0 20px 54px rgba(0, 0, 0, 0.52),
+        inset 0 1px 0 rgba(255, 245, 230, 0.06);
       overflow: hidden;
-      box-shadow: 0 20px 52px rgba(0, 0, 0, 0.62);
+      animation: fadeUp 0.55s ease 0.05s both;
     }
 
     .wt-top {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 8px 14px;
-      background: #181c27;
-      border-bottom: 1px solid #252b3d;
+      padding: 10px 16px;
+      background: rgba(20, 18, 16, 0.65);
+      border-bottom: 1px solid var(--border);
       font-size: 12px;
-      color: #9ba4be;
+      color: var(--muted);
       flex-wrap: wrap;
       gap: 8px;
     }
-
     .preset-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+    .preset-label { font-size: 11.5px; color: var(--dim); margin-right: 2px; }
 
     .preset-btn {
-      background: #222738;
-      color: #cfd7ee;
-      border: 1px solid #323a52;
-      border-radius: 6px;
-      padding: 3px 9px;
+      background: rgba(238, 226, 208, 0.04);
+      color: #cfc6b9;
+      border: 1px solid var(--border);
+      border-radius: 99px;
+      padding: 4px 11px;
       font-size: 11.5px;
       cursor: pointer;
+      transition: all 0.15s ease;
     }
-    .preset-btn:hover { border-color: var(--accent); color: #fff; }
+    .preset-btn:hover {
+      border-color: rgba(233, 185, 126, 0.40);
+      color: var(--ink);
+      background: rgba(233, 185, 126, 0.08);
+    }
     .preset-btn.active {
-      border-color: #94e2d5 !important;
-      background: #1d3538 !important;
-      color: #dffcf6 !important;
+      border-color: rgba(143, 214, 200, 0.55) !important;
+      background: rgba(143, 214, 200, 0.14) !important;
+      color: #e6fbf6 !important;
       font-weight: 600;
     }
     .preset-btn.active-purple {
-      border-color: #e0a8f8 !important;
-      background: #302042 !important;
+      border-color: rgba(216, 167, 232, 0.55) !important;
+      background: rgba(216, 167, 232, 0.15) !important;
       color: #f6e7ff !important;
       font-weight: 600;
     }
-    .preset-btn.active-warn {
-      border-color: #f38ba8 !important;
-      background: #3c1f2c !important;
-      color: #ffe3ec !important;
-      font-weight: 600;
-    }
 
+    /* Cinema Window Preview */
     .wt-body {
       position: relative;
-      padding: 18px 20px 16px;
-      background: #10121a;
+      padding: 20px 22px 18px;
+      background: #141312;
       overflow: hidden;
     }
     .wt-bg {
       position: absolute;
       inset: 0;
       background:
-        radial-gradient(circle at 22% 18%, rgba(148, 226, 213, 0.08), transparent 46%),
-        radial-gradient(circle at 82% 80%, rgba(224, 168, 248, 0.08), transparent 48%),
+        radial-gradient(circle at 20% 18%, rgba(233, 185, 126, 0.08), transparent 48%),
+        radial-gradient(circle at 82% 82%, rgba(143, 214, 200, 0.08), transparent 50%),
         url("./bg.jpg") center / cover no-repeat;
-      opacity: 0.45;
+      opacity: 0.44;
+      pointer-events: none;
+    }
+    .wt-body::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(20, 18, 16, 0.18) 0%, rgba(20, 18, 16, 0.06) 50%, rgba(20, 18, 16, 0.34) 100%);
       pointer-events: none;
     }
 
@@ -128,124 +248,309 @@
       z-index: 1;
       font-family: "Consolas", var(--sci-font), "Microsoft YaHei UI", monospace;
       font-size: var(--term-size);
-      line-height: 1.5;
+      line-height: 1.54;
       white-space: normal;
       font-variant-ligatures: none;
-      -webkit-font-smoothing: antialiased;
     }
-
-    .sci { font-family: var(--sci-font), "Consolas", monospace; letter-spacing: 0; }
-    .sp { display: inline-block; width: 1ch; }
-
     .prompt-line {
-      border-top: 1px solid rgba(226, 232, 250, 0.55);
-      margin-bottom: 6px;
+      height: 1px;
+      background: linear-gradient(90deg, rgba(238,226,208,0.10), rgba(238,226,208,0.34), rgba(238,226,208,0.10));
+      margin: 2px 0 12px;
       position: relative;
     }
     .session-pill {
       position: absolute;
-      right: 14px;
-      top: -11px;
-      background: rgba(16, 18, 26, 0.85);
+      right: 12px;
+      top: -10px;
       padding: 0 8px;
-      color: #d7deef;
-      font-size: 12.5px;
+      background: rgba(22, 20, 19, 0.88);
+      border-radius: 6px;
+      color: #c2b9ae;
+      font-size: 12px;
     }
-
     .status-row {
       display: flex;
       justify-content: space-between;
-      align-items: center;
-      width: 100%;
+      align-items: baseline;
+      gap: 14px;
+      white-space: pre;
     }
-    .sl, .sr { display: inline-flex; align-items: center; white-space: pre; }
-
-    .knobs {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 10px 18px;
-      padding: 10px 16px;
-      background: #151924;
-      border-top: 1px solid #242a3b;
-      font-size: 12.5px;
-      color: #c4cde6;
+    .sl, .sr { display: inline-flex; align-items: baseline; white-space: pre; }
+    .sci {
+      font-family: var(--sci-font), "Consolas", monospace;
+      font-variant-ligatures: none;
+      letter-spacing: 0;
+      display: inline-block;
     }
-    .knob { display: inline-flex; align-items: center; gap: 7px; }
-    .knob input[type="range"] { width: 108px; accent-color: var(--accent); }
-    .knob b { color: var(--accent); min-width: 38px; font-weight: 600; }
+    .sp { display: inline-block; width: 0.55ch; }
 
-    .tray {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 13px;
-      padding: 14px 16px;
+    /* Warm Cozy Knobs + Single-Entry Command Dock */
+    .stage-foot {
+      padding: 12px 16px 14px;
+      background: rgba(24, 21, 19, 0.92);
+      border-top: 1px solid var(--border);
       display: flex;
       flex-direction: column;
       gap: 11px;
+    }
+    .knobs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px;
+      align-items: center;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .knob { display: inline-flex; align-items: center; gap: 9px; }
+    .knob input[type="range"] {
+      width: 116px;
+      accent-color: var(--amber);
+      cursor: pointer;
+    }
+    .knob b {
+      color: var(--ink);
+      min-width: 38px;
+      font-family: var(--mono);
+      font-weight: 500;
+    }
+
+    .combo-dock {
+      padding-top: 10px;
+      border-top: 1px dashed rgba(238, 226, 208, 0.09);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .combo-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1 1 440px;
+      min-width: 0;
+      flex-wrap: wrap;
+    }
+    .cmd-tabs {
+      display: inline-flex;
+      background: var(--surface-deep);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 3px;
+      gap: 2px;
+      flex-shrink: 0;
+    }
+    .cmd-tab {
+      background: transparent;
+      color: var(--muted);
+      border: 0;
+      border-radius: 7px;
+      padding: 4px 10px;
+      font-size: 11.5px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.14s ease;
+    }
+    .cmd-tab:hover { color: var(--ink); }
+    .cmd-tab.active-ps { background: rgba(233, 185, 126, 0.16); color: var(--amber); font-weight: 600; }
+    .cmd-tab.active-sh { background: rgba(216, 167, 232, 0.16); color: var(--orchid); font-weight: 600; }
+    .cmd-tab.active { background: rgba(143, 214, 200, 0.16); color: var(--jade); font-weight: 600; }
+
+    .cmd-code {
+      flex: 1 1 260px;
+      min-width: 0;
+      background: var(--surface-deep);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 7px 12px;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: #d6f5ee;
+      white-space: nowrap;
+      overflow-x: auto;
+      user-select: all;
+    }
+    .cmd-code.ps { color: #f6dec0; }
+    .cmd-code.sh { color: #ebd2f7; }
+
+    .cmd-actions { display: inline-flex; align-items: center; gap: 7px; flex-shrink: 0; }
+    .copy-btn {
+      background: linear-gradient(135deg, #2d4c46, #4b3d2b);
+      color: #f9f4ec;
+      border: 1px solid rgba(233, 185, 126, 0.36);
+      border-radius: 10px;
+      padding: 7px 15px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: transform 0.12s ease, filter 0.15s ease, box-shadow 0.15s ease;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+    }
+    .copy-btn:hover { filter: brightness(1.12); transform: translateY(-1px); }
+    .copy-btn:active { transform: translateY(0); }
+
+    .share-btn {
+      background: rgba(238, 226, 208, 0.04);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 7px 11px;
+      font-size: 12px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.14s ease;
+    }
+    .share-btn:hover {
+      border-color: rgba(143, 214, 200, 0.42);
+      color: var(--ink);
+      background: rgba(143, 214, 200, 0.08);
+    }
+    .cmd-hint {
+      font-size: 11.5px;
+      color: var(--dim);
+      width: 100%;
+      line-height: 1.45;
+    }
+
+    /* Curated Cozy Kits Shelf */
+    .kit-strip {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 13px 16px;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      animation: fadeUp 0.6s ease 0.1s both;
+    }
+    .kit-label {
+      font-family: var(--serif);
+      font-size: 13px;
+      color: var(--amber);
+      margin-right: 4px;
+      letter-spacing: 0.02em;
+    }
+    .kit-pill {
+      background: rgba(20, 18, 16, 0.72);
+      color: #dbd2c6;
+      border: 1px solid var(--border);
+      border-radius: 99px;
+      padding: 5px 13px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .kit-pill:hover {
+      border-color: rgba(233, 185, 126, 0.42);
+      color: var(--ink);
+      transform: translateY(-1px);
+    }
+    .kit-pill.active {
+      border-color: rgba(143, 214, 200, 0.58);
+      background: rgba(143, 214, 200, 0.14);
+      color: #ecfffb;
+      font-weight: 600;
+    }
+    .kit-pill.dice {
+      border-color: rgba(216, 167, 232, 0.34);
+      color: #ebd2f7;
+      background: rgba(216, 167, 232, 0.09);
+      margin-left: auto;
+    }
+    .kit-pill.dice:hover {
+      border-color: rgba(216, 167, 232, 0.65);
+      background: rgba(216, 167, 232, 0.16);
+    }
+
+    /* Cozy Sticker Trays */
+    .tray {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 18px 20px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      box-shadow: inset 0 1px 0 rgba(255, 245, 230, 0.03);
+      animation: fadeUp 0.65s ease 0.14s both;
     }
     .tray-head {
       display: flex;
       align-items: baseline;
       justify-content: space-between;
-      gap: 10px;
       flex-wrap: wrap;
+      gap: 8px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid rgba(238, 226, 208, 0.06);
     }
     .tray-title {
-      font-size: 14px;
+      font-size: 15px;
       font-weight: 600;
-      color: #edf2ff;
+      color: var(--ink);
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 9px;
+      flex-wrap: wrap;
+    }
+    .tray-num {
+      font-family: var(--serif);
+      font-style: italic;
+      font-size: 14px;
+      color: var(--amber);
+      opacity: 0.9;
     }
     .tray-tag {
       font-size: 11px;
-      padding: 2px 7px;
+      padding: 2px 8px;
       border-radius: 99px;
-      background: #21283b;
-      color: var(--accent);
+      background: rgba(143, 214, 200, 0.11);
+      color: var(--jade);
+      border: 1px solid rgba(143, 214, 200, 0.24);
       font-weight: 500;
     }
-    .tray-tag.new { background: #312145; color: #e0a8f8; }
-    .tray-sub { font-size: 12px; color: var(--muted); }
+    .tray-tag.new {
+      background: rgba(233, 185, 126, 0.11);
+      color: var(--amber);
+      border-color: rgba(233, 185, 126, 0.26);
+    }
+    .tray-sub { font-size: 12px; color: var(--dim); }
 
-    .grid-bars {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(305px, 1fr));
-      gap: 10px;
-    }
-    .grid-icons {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
-      gap: 10px;
-    }
+    .grid-bars { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 11px; }
+    .grid-icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 11px; }
 
     .sticker {
-      background: #10131d;
-      border: 1px solid #252b3e;
-      border-radius: 10px;
-      padding: 11px 12px;
+      background: rgba(20, 18, 16, 0.66);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px 13px;
       cursor: pointer;
       display: flex;
       flex-direction: column;
-      gap: 7px;
-      transition: transform 0.12s ease, border-color 0.14s ease, background 0.14s ease;
-      position: relative;
+      gap: 8px;
+      transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
       text-align: left;
       color: inherit;
     }
-    .sticker:hover { background: var(--card-hover); border-color: #485579; transform: translateY(-1px); }
+    .sticker:hover {
+      background: var(--surface-hover);
+      border-color: rgba(233, 185, 126, 0.34);
+      transform: translateY(-2px);
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.26);
+    }
     .sticker.selected {
-      border-color: var(--accent);
-      background: #15232a;
-      box-shadow: 0 0 0 1px rgba(148, 226, 213, 0.25);
+      background: linear-gradient(155deg, rgba(143, 214, 200, 0.11), rgba(233, 185, 126, 0.06));
+      border-color: rgba(143, 214, 200, 0.62);
+      box-shadow:
+        0 0 0 1px rgba(143, 214, 200, 0.18),
+        0 10px 26px rgba(0, 0, 0, 0.30);
     }
     .sticker-preview {
-      background: #090b10;
-      border: 1px solid #1e2434;
-      border-radius: 7px;
-      padding: 8px 10px;
+      background: #12100f;
+      border: 1px solid rgba(238, 226, 208, 0.06);
+      border-radius: 9px;
+      padding: 8px 11px;
       font-family: "Consolas", var(--sci-font), monospace;
       font-size: 15.5px;
       line-height: 1.25;
@@ -258,167 +563,132 @@
     .sticker-name {
       font-size: 13px;
       font-weight: 600;
-      color: #edf2ff;
+      color: var(--ink);
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 6px;
     }
     .sticker-cmd {
-      font-family: "Consolas", monospace;
+      font-family: var(--mono);
       font-size: 11px;
-      color: #82a0cf;
+      color: var(--dim);
       font-weight: 400;
     }
-    .sticker-desc { font-size: 11.5px; color: var(--muted); line-height: 1.4; }
+    .sticker.selected .sticker-cmd { color: var(--jade); }
+    .sticker-desc { font-size: 11.5px; color: var(--muted); line-height: 1.48; }
     .badge-new {
-      font-size: 10px;
+      font-size: 9.5px;
       padding: 1px 6px;
       border-radius: 99px;
-      background: #302044;
-      color: #e0a8f8;
+      background: rgba(233, 185, 126, 0.14);
+      color: var(--amber);
       font-weight: 600;
+      margin-left: 4px;
     }
 
-    .toggles { display: flex; flex-wrap: wrap; gap: 10px; }
+    .toggles { display: flex; flex-wrap: wrap; gap: 9px; }
     .toggle-chip {
-      background: #10131d;
-      border: 1px solid #273049;
-      border-radius: 9px;
-      padding: 8px 12px;
+      background: rgba(20, 18, 16, 0.72);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 13px;
       font-size: 12.5px;
-      color: #d6dff7;
+      color: #d6cdc0;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
       gap: 8px;
+      transition: all 0.14s ease;
     }
-    .toggle-chip.on { border-color: var(--accent); background: #16282e; color: #e9fffb; }
+    .toggle-chip:hover { border-color: rgba(233, 185, 126, 0.36); color: var(--ink); }
+    .toggle-chip.on {
+      border-color: rgba(143, 214, 200, 0.56);
+      background: rgba(143, 214, 200, 0.13);
+      color: #ecfffb;
+    }
 
-    .combo-dock {
-      margin-top: 10px;
-      padding-top: 10px;
-      border-top: 1px solid #21283c;
+    .cozy-footer {
+      text-align: center;
+      font-size: 12px;
+      color: var(--dim);
+      padding-top: 8px;
       display: flex;
       align-items: center;
-      justify-content: space-between;
+      justify-content: center;
       gap: 10px;
       flex-wrap: wrap;
     }
-    .combo-left {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex: 1 1 420px;
-      min-width: 0;
-      flex-wrap: wrap;
+    .cozy-footer a { color: var(--muted); text-decoration: none; border-bottom: 1px dotted var(--dim); }
+    .cozy-footer a:hover { color: var(--amber); border-color: var(--amber); }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
     }
-    .cmd-tabs {
-      display: inline-flex;
-      background: #0d1018;
-      border: 1px solid #252e45;
-      border-radius: 8px;
-      padding: 2px;
-      gap: 2px;
-      flex-shrink: 0;
+
+    @media (max-width: 640px) {
+      body { padding: 14px 12px 42px; }
+      .stage-sticky { position: static; }
+      .kit-pill.dice { margin-left: 0; }
     }
-    .cmd-tab {
-      background: transparent;
-      color: var(--muted);
-      border: 0;
-      border-radius: 6px;
-      padding: 4px 9px;
-      font-size: 11.5px;
-      cursor: pointer;
-      white-space: nowrap;
-    }
-    .cmd-tab.active { background: #1a2d36; color: var(--accent); font-weight: 600; }
-    .cmd-tab.active-ps { background: #262040; color: #e0a8f8; font-weight: 600; }
-    .cmd-tab.active-sh { background: #1d2c3f; color: #89b4fa; font-weight: 600; }
-    .cmd-code {
-      flex: 1 1 260px;
-      min-width: 0;
-      background: #0b0e16;
-      border: 1px solid #222a40;
-      border-radius: 8px;
-      padding: 6px 10px;
-      font-family: "Consolas", monospace;
-      font-size: 12px;
-      color: #c9f5ec;
-      white-space: nowrap;
-      overflow-x: auto;
-      user-select: all;
-    }
-    .cmd-code.ps { color: #e8c8ff; }
-    .cmd-code.sh { color: #b7d7ff; }
-    .cmd-actions { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
-    .copy-btn {
-      background: linear-gradient(135deg, #275856, #324a78);
-      color: #eef9ff;
-      border: 1px solid #4e8a8a;
-      border-radius: 8px;
-      padding: 6px 14px;
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-      white-space: nowrap;
-      flex-shrink: 0;
-    }
-    .copy-btn:hover { filter: brightness(1.12); }
-    .share-btn {
-      background: #171d2c;
-      color: #c5d1ec;
-      border: 1px solid #2e3854;
-      border-radius: 8px;
-      padding: 6px 10px;
-      font-size: 12px;
-      cursor: pointer;
-      white-space: nowrap;
-    }
-    .share-btn:hover { border-color: var(--accent); color: #fff; }
-    .kit-strip {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 10px 14px;
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-    .kit-label { font-size: 12px; color: var(--muted); font-weight: 600; margin-right: 2px; }
-    .kit-pill {
-      background: #101420;
-      color: #d6dff7;
-      border: 1px solid #273049;
-      border-radius: 99px;
-      padding: 4px 11px;
-      font-size: 12px;
-      cursor: pointer;
-      transition: border-color .12s, background .12s;
-    }
-    .kit-pill:hover { border-color: var(--accent); color: #fff; }
-    .kit-pill.active { border-color: var(--accent); background: #16282e; color: #e9fffb; font-weight: 600; }
-    .kit-pill.dice { border-color: #463366; color: #e8c8ff; background: #1a1529; }
-    .kit-pill.dice:hover { border-color: #e0a8f8; background: #261d3b; }
-    .cmd-hint { font-size: 11px; color: var(--muted); width: 100%; margin-top: -2px; }
   </style>
 </head>
 <body>
   <div class="wrap">
-    <div class="stage-sticky">
+    <!-- Cozy Brand Header with Custom Rutherford Atomic Nucleus Logo -->
+    <header class="brand-bar">
+      <div class="brand-left">
+        <svg class="atom-mark" viewBox="0 0 512 512" aria-hidden="true">
+          <defs>
+            <radialGradient id="hBg" cx="38%" cy="32%" r="72%">
+              <stop offset="0%" stop-color="#2a2521"/>
+              <stop offset="100%" stop-color="#131110"/>
+            </radialGradient>
+            <radialGradient id="hCore" cx="38%" cy="34%" r="65%">
+              <stop offset="0%" stop-color="#fff8ea"/>
+              <stop offset="50%" stop-color="#f0c488"/>
+              <stop offset="100%" stop-color="#c98552"/>
+            </radialGradient>
+          </defs>
+          <rect x="16" y="16" width="480" height="480" rx="116" fill="url(#hBg)" stroke="#efe3d2" stroke-opacity="0.14" stroke-width="4"/>
+          <g fill="none" stroke-width="11" stroke-linecap="round">
+            <ellipse cx="256" cy="256" rx="170" ry="64" stroke="#8fd6c8" stroke-opacity="0.90" transform="rotate(-30 256 256)"/>
+            <ellipse cx="256" cy="256" rx="170" ry="64" stroke="#e9b97e" stroke-opacity="0.88" transform="rotate(30 256 256)"/>
+            <ellipse cx="256" cy="256" rx="170" ry="64" stroke="#d8a7e8" stroke-opacity="0.86" transform="rotate(90 256 256)"/>
+          </g>
+          <circle class="core-pulse" cx="256" cy="256" r="28" fill="url(#hCore)"/>
+          <circle cx="403" cy="171" r="11" fill="#d9fff8"/>
+          <circle cx="109" cy="171" r="11" fill="#fff0d9"/>
+          <circle cx="256" cy="426" r="11" fill="#f6e6ff"/>
+        </svg>
+        <div>
+          <div class="brand-title">
+            Aurora Science Studio
+            <span class="brand-ver">v2.0 · 718 Glyphs</span>
+          </div>
+          <div class="brand-sub">深夜终端贴纸工坊 · 自由搭配 16 款科学进度条、12 款旋转挂件与 7 款 TPS 仪，选完一键复制装上</div>
+        </div>
+      </div>
+      <div class="brand-links">
+        <a class="ghost-link" href="https://github.com/Aschenbath/aurora-cli-statusline" target="_blank" rel="noopener">GitHub 开源仓库 ↗</a>
+      </div>
+    </header>
+
+    <!-- Sticky Cozy Terminal Preview & One-Line Command Dock -->
+    <section class="stage-sticky">
       <div class="wt-top">
         <div class="preset-bar">
-          <span>渲染风格：</span>
-          <button class="preset-btn active" id="btnVec">矢量科学原版 (718 字形)</button>
-          <button class="preset-btn" id="btnPix">8-BIT 像素科学版 (716 字形)</button>
+          <span class="preset-label">画风</span>
+          <button class="preset-btn active" id="btnVec">矢量科学原版 (718)</button>
+          <button class="preset-btn" id="btnPix">8-BIT 像素版 (716)</button>
         </div>
         <div class="preset-bar">
-          <button class="preset-btn" data-pct="0" data-tps="42">满血开局 0%</button>
-          <button class="preset-btn" data-pct="36" data-tps="48">日常编码 36%</button>
-          <button class="preset-btn" data-pct="62" data-tps="96">爆速飙车 96 tps</button>
-          <button class="preset-btn" data-pct="88" data-tps="28">残血告警 88%</button>
-          <button class="preset-btn" data-pct="42" data-tps="0">待命 0 tps</button>
+          <button class="preset-btn" data-pct="0" data-tps="42">满血 0%</button>
+          <button class="preset-btn" data-pct="36" data-tps="48">日常 36%</button>
+          <button class="preset-btn" data-pct="62" data-tps="96">爆速 96 tps</button>
+          <button class="preset-btn" data-pct="88" data-tps="28">残血 88%</button>
+          <button class="preset-btn" data-pct="42" data-tps="0">待命</button>
         </div>
       </div>
 
@@ -440,68 +710,78 @@
         </div>
       </div>
 
-      <div class="knobs">
-        <label class="knob">已用上下文 <input type="range" id="pctRange" min="0" max="100" value="36" /><b id="pctVal">36%</b></label>
-        <label class="knob">实时 TPS <input type="range" id="tpsRange" min="0" max="120" value="48" /><b id="tpsVal">48</b></label>
-        <label class="knob">字号 <input type="range" id="sizeRange" min="13" max="21" step="0.5" value="15.5" /><b id="sizeVal">15.5px</b></label>
-      </div>
+      <div class="stage-foot">
+        <div class="knobs">
+          <label class="knob">已用上下文 <input type="range" id="pctRange" min="0" max="100" value="36" /><b id="pctVal">36%</b></label>
+          <label class="knob">实时 TPS <input type="range" id="tpsRange" min="0" max="120" value="48" /><b id="tpsVal">48</b></label>
+          <label class="knob">字号 <input type="range" id="sizeRange" min="13" max="21" step="0.5" value="15.5" /><b id="sizeVal">15.5px</b></label>
+        </div>
 
-      <div class="combo-dock">
-        <div class="combo-left">
-          <div class="cmd-tabs">
-            <button class="cmd-tab active-ps" id="tabCmdPs">Windows (PS)</button>
-            <button class="cmd-tab" id="tabCmdSh">macOS/Linux</button>
-            <button class="cmd-tab" id="tabCmdCc">Claude Code (/bar)</button>
+        <div class="combo-dock">
+          <div class="combo-left">
+            <div class="cmd-tabs">
+              <button class="cmd-tab active-ps" id="tabCmdPs">Windows (PS)</button>
+              <button class="cmd-tab" id="tabCmdSh">macOS/Linux</button>
+              <button class="cmd-tab" id="tabCmdCc">Claude Code (/bar)</button>
+            </div>
+            <code class="cmd-code ps" id="cmdCode"></code>
           </div>
-          <code class="cmd-code ps" id="cmdCode"></code>
+          <div class="cmd-actions">
+            <button class="copy-btn" id="copyBtn">复制一键安装命令</button>
+            <button class="share-btn" id="shareBtn" title="复制带当前搭配参数的分享链接">分享链接</button>
+          </div>
+          <div class="cmd-hint" id="cmdHint"></div>
         </div>
-        <div class="cmd-actions">
-          <button class="copy-btn" id="copyBtn">复制一键安装命令</button>
-          <button class="share-btn" id="shareBtn" title="复制带当前搭配参数的分享链接">分享链接</button>
-        </div>
-        <div class="cmd-hint" id="cmdHint"></div>
       </div>
-    </div>
+    </section>
 
     <!-- Curated Designer Kits + Blind-Box Randomizer -->
     <div class="kit-strip" id="kitStrip"></div>
 
     <!-- Tray 1: 16 Context Bars -->
-    <div class="tray">
+    <section class="tray">
       <div class="tray-head">
-        <div class="tray-title">一、主进度条贴纸（满血消耗型 · Vol.1 + Vol.2 全 16 款）<span class="tray-tag">16 选 1</span><span class="tray-tag new">Vol.2 +10 NEW</span></div>
+        <div class="tray-title"><span class="tray-num">01</span>主进度条贴纸（满血消耗型 · 全 16 款）<span class="tray-tag">16 选 1</span><span class="tray-tag new">Vol.2 +10 NEW</span></div>
         <div class="tray-sub">0% 开局整条满血点亮，消耗段自动退成暗影轨道 · 点卡片立即试戴</div>
       </div>
       <div class="grid-bars" id="barsGrid"></div>
-    </div>
+    </section>
 
     <!-- Tray 2: 12 Scientific Badges -->
-    <div class="tray">
+    <section class="tray">
       <div class="tray-head">
-        <div class="tray-title">二、旋转科学小挂件（模型思考强度与 Google 之间）<span class="tray-tag">13 选 1</span><span class="tray-tag new">Vol.2 +6 NEW</span></div>
+        <div class="tray-title"><span class="tray-num">02</span>旋转科学小挂件<span class="tray-tag">13 选 1</span><span class="tray-tag new">Vol.2 +6 NEW</span></div>
         <div class="tray-sub">支持中置 / 左置 / 右置 / 底部，后台有子代理时自动加速旋转</div>
       </div>
       <div class="grid-icons" id="badgesGrid"></div>
-    </div>
+    </section>
 
     <!-- Tray 3: 7 Live TPS Meters -->
-    <div class="tray">
+    <section class="tray">
       <div class="tray-head">
-        <div class="tray-title">三、实时 TPS 仪表贴纸（紧贴 tps 左侧，与实时吐字速度联动）<span class="tray-tag">8 选 1</span><span class="tray-tag new">Vol.2 +3 NEW</span></div>
+        <div class="tray-title"><span class="tray-num">03</span>实时 TPS 仪表贴纸<span class="tray-tag">8 选 1</span><span class="tray-tag new">Vol.2 +3 NEW</span></div>
         <div class="tray-sub">拖动上方「实时 TPS」滑块感受模拟转速表甩针 / 心率 / 频谱随吐字飙升</div>
       </div>
       <div class="grid-icons" id="tpsGrid"></div>
-    </div>
+    </section>
 
     <!-- Tray 4: Modifiers & Position -->
-    <div class="tray">
+    <section class="tray">
       <div class="tray-head">
-        <div class="tray-title">四、挂件位置与动态物理机制<span class="tray-tag">自由叠加</span></div>
-        <div class="tray-sub">上方命令栏会同步更新为单行组合命令，一键复制即可全套生效并三端同步</div>
+        <div class="tray-title"><span class="tray-num">04</span>挂件位置与动态物理机制<span class="tray-tag">自由叠加</span></div>
+        <div class="tray-sub">上方命令栏会同步更新为所见即所得单行命令，Claude Code / Codex / agy 三端联动</div>
       </div>
-      <div class="toggles" id="posToggles" style="margin-bottom:10px;"></div>
+      <div class="toggles" id="posToggles"></div>
       <div class="toggles" id="modToggles"></div>
-    </div>
+    </section>
+
+    <footer class="cozy-footer">
+      <span>Aurora Science CLI Statusline v2.0</span>
+      <span>·</span>
+      <a href="https://github.com/Aschenbath/aurora-cli-statusline" target="_blank" rel="noopener">GitHub (MIT License)</a>
+      <span>·</span>
+      <span>Claude Code · Codex CLI · agy CLI 三端通用</span>
+    </footer>
   </div>
 
   <script>
@@ -509,8 +789,8 @@
       aurora: [[148,226,213], [137,180,250], [224,168,248], [243,139,168]],
       danger: [[243,139,168], [250,179,135], [243,139,168], [220,90,126]],
       ecg:    [[148,226,213], [166,227,161], [148,226,213], [137,180,250]],
-      dim:    [76, 82, 106],
-      tip:    [255, 244, 252],
+      dim:    [86, 82, 92],
+      tip:    [255, 245, 236],
     };
 
     const BARS = [
@@ -711,7 +991,7 @@
       const f16 = ((Math.floor(tpsPhaseVal) % 16) + 16) % 16;
       const active = tpsVal > 0;
       if (id === "ecg") {
-        if (!active) return `<span class="sci" style="color:#5c637e">${String.fromCodePoint(0xE950).repeat(4)}</span><span class="sp"></span>`;
+        if (!active) return `<span class="sci" style="color:#6c6670">${String.fromCodePoint(0xE950).repeat(4)}</span><span class="sp"></span>`;
         let s = "";
         for (let i = 0; i < 4; i++) s += String.fromCodePoint(0xE940 + (((i * 4 + f16) % 16) + 16) % 16);
         return `<span class="sci" style="color:${col}">${s}</span><span class="sp"></span>`;
@@ -732,7 +1012,7 @@
         return `<span class="sci" style="color:${col}">${String.fromCodePoint(0xEA50 + cf, 0xEA60 + cf)}</span><span class="sp"></span>`;
       }
       if (id === "osc") {
-        if (!active) return `<span class="sci" style="color:#5c637e">${String.fromCodePoint(0xE950).repeat(4)}</span><span class="sp"></span>`;
+        if (!active) return `<span class="sci" style="color:#6c6670">${String.fromCodePoint(0xE950).repeat(4)}</span><span class="sp"></span>`;
         let s = "";
         for (let i = 0; i < 4; i++) s += String.fromCodePoint(0xEC50 + (((i * 4 + f16) % 16) + 16) % 16);
         return `<span class="sci" style="color:${col}">${s}</span><span class="sp"></span>`;
@@ -888,7 +1168,7 @@
 
     function buildGrids() {
       const ks = document.getElementById("kitStrip");
-      ks.innerHTML = '<span class="kit-label">精选灵感套装：</span>';
+      ks.innerHTML = '<span class="kit-label">今晚配哪一套？</span>';
       for (const k of CURATED_KITS) {
         const pill = document.createElement("button");
         pill.className = "kit-pill";
@@ -929,7 +1209,7 @@
         card.dataset.id = b.id;
         card.innerHTML = `
           <div class="sticker-preview" id="prev-bar-${b.id}"></div>
-          <div class="sticker-name"><span>${b.name} ${b.v2 ? '<span class="badge-new">NEW</span>' : ''}</span><span class="sticker-cmd">/bar ${b.id}</span></div>
+          <div class="sticker-name"><span>${b.name}${b.v2 ? '<span class="badge-new">NEW</span>' : ''}</span><span class="sticker-cmd">/bar ${b.id}</span></div>
           <div class="sticker-desc">${b.desc}</div>
         `;
         card.onclick = () => {
@@ -950,7 +1230,7 @@
         card.dataset.id = b.id;
         card.innerHTML = `
           <div class="sticker-preview" id="prev-badge-${b.id}" style="font-size:19px;"></div>
-          <div class="sticker-name"><span>${b.name} ${b.v2 ? '<span class="badge-new">NEW</span>' : ''}</span><span class="sticker-cmd">${b.id}</span></div>
+          <div class="sticker-name"><span>${b.name}${b.v2 ? '<span class="badge-new">NEW</span>' : ''}</span><span class="sticker-cmd">${b.id}</span></div>
           <div class="sticker-desc">${b.desc}</div>
         `;
         card.onclick = () => {
@@ -969,7 +1249,7 @@
         card.dataset.id = m.id;
         card.innerHTML = `
           <div class="sticker-preview" id="prev-tps-${m.id}" style="font-size:17px;"></div>
-          <div class="sticker-name"><span>${m.name} ${m.v2 ? '<span class="badge-new">NEW</span>' : ''}</span><span class="sticker-cmd">${m.id}</span></div>
+          <div class="sticker-name"><span>${m.name}${m.v2 ? '<span class="badge-new">NEW</span>' : ''}</span><span class="sticker-cmd">${m.id}</span></div>
           <div class="sticker-desc">${m.desc}</div>
         `;
         card.onclick = () => {
@@ -1039,46 +1319,45 @@
       const leftBadge = badgeHtml && state.badgePos === "left" ? `${badgeHtml}<span class="sp"></span>` : "";
       const midSep = badgeHtml && state.badgePos === "mid"
         ? `<span class="sp"></span>${badgeHtml}<span class="sp"></span>`
-        : `<span style="color:#6a728c"> • </span>`;
+        : `<span style="color:#78707d"> • </span>`;
       const rightBadge = badgeHtml && state.badgePos === "right"
-        ? `${badgeHtml}<span style="color:#6a728c"> · </span>`
+        ? `${badgeHtml}<span style="color:#78707d"> · </span>`
         : "";
       const footBadge = badgeHtml && state.badgePos === "footer"
-        ? `${badgeHtml}<span style="color:#6a728c"> · </span>`
+        ? `${badgeHtml}<span style="color:#78707d"> · </span>`
         : "";
 
       document.getElementById("line1Left").innerHTML =
         leftBadge +
-        `<span style="color:#f4f7ff;font-weight:700">gemini-4-neon</span>` +
-        `<span style="color:#8d97b3">-cc-format</span><span class="sp"></span>` +
+        `<span style="color:#f6f1ea;font-weight:700">gemini-4-neon</span>` +
+        `<span style="color:#9e9790">-cc-format</span><span class="sp"></span>` +
         `<span style="color:#f5acde;font-weight:700">xhigh</span>` +
-        midSep + `<span style="color:#afbcda">Google</span>`;
+        midSep + `<span style="color:#c4bdb4">Google</span>`;
 
       document.getElementById("line1Right").innerHTML =
         rightBadge +
-        `<span style="color:#89b4fa;font-weight:700">51.40M</span><span class="sp"></span><span style="color:#8691ad">tokens</span>`;
+        `<span style="color:#89b4fa;font-weight:700">51.40M</span><span class="sp"></span><span style="color:#99928a">tokens</span>`;
 
       document.getElementById("line2Left").innerHTML =
         `<span style="color:#94e2d5;font-weight:700">1M</span><span class="sp"></span>` +
-        `<span style="color:#8c96b0">Context</span><span class="sp"></span>` +
+        `<span style="color:#9d968e">Context</span><span class="sp"></span>` +
         renderBarHtml(effBar, 18, state.pct, state.phase, state.mods.lowRed, state.mods.doppler) +
         `<span class="sp"></span><span style="color:${pctCol};font-weight:700">${state.pct}%</span>` +
-        `<span style="color:#6a728c"> · </span><span style="color:#9ea8c2">cache</span><span class="sp"></span>` +
+        `<span style="color:#78707d"> · </span><span style="color:#b0a89f">cache</span><span class="sp"></span>` +
         `<span style="color:#a6e3a1;font-weight:700">63%</span>`;
 
       document.getElementById("line2Right").innerHTML =
         renderTpsMeterHtml(state.tpsMeter, state.tps, state.tpsPhase) +
         (state.tps > 0
-          ? `<span style="color:${tpsCol};font-weight:700">${state.tps}</span><span style="color:#8a94b0"> tps  </span><span style="color:#7d86a2">avg </span><span style="color:#f9d295;font-weight:700">25</span>`
-          : `<span style="color:#7d86a2">ready</span>`);
+          ? `<span style="color:${tpsCol};font-weight:700">${state.tps}</span><span style="color:#9b948c"> tps  </span><span style="color:#8a837b">avg </span><span style="color:#f9d295;font-weight:700">25</span>`
+          : `<span style="color:#8a837b">ready</span>`);
 
       const footText = state.mods.phaseShift
         ? `物理相变激活 (${state.pct < 40 ? "曲速星轨" : (state.pct < 75 ? "高速差分眼图" : "LIGO 高频啁啾")}) · ← 3 agents`
         : `bypass permissions on (shift+tab to cycle) · ← 3 agents · ↓ to manage`;
       document.getElementById("line3Left").innerHTML =
-        `<span style="color:${isCrit ? "#f38ba8" : "#9ea8c4"}">▸▸ </span>${footBadge}<span style="color:${isCrit ? "#f38ba8" : "#9ea8c4"}">${footText}</span>`;
+        `<span style="color:${isCrit ? "#f38ba8" : "#b0a9a2"}">▸▸ </span>${footBadge}<span style="color:${isCrit ? "#f38ba8" : "#b0a9a2"}">${footText}</span>`;
 
-      // Update cards
       for (const b of BARS) {
         const el = document.getElementById(`prev-bar-${b.id}`);
         if (el) el.innerHTML = renderBarHtml(b.id, 16, state.pct, state.phase, state.mods.lowRed, state.mods.doppler);
@@ -1086,14 +1365,14 @@
       for (const b of BADGES) {
         const el = document.getElementById(`prev-badge-${b.id}`);
         if (el) el.innerHTML = b.id === "off"
-          ? `<span style="color:#6a728c;font-size:13px">xhigh • Google</span>`
+          ? `<span style="color:#797167;font-size:13px">xhigh • Google</span>`
           : renderBadgeHtml(b.id, state.badgePhase, b.col || "#94e2d5");
       }
       for (const m of TPS_METERS) {
         const el = document.getElementById(`prev-tps-${m.id}`);
         if (el) el.innerHTML = m.id === "off"
           ? `<span style="color:#f9d295;font-size:13px">${state.tps} tps</span>`
-          : renderTpsMeterHtml(m.id, state.tps, state.tpsPhase) + `<span style="color:#9ba4be;font-size:12px">${state.tps} tps</span>`;
+          : renderTpsMeterHtml(m.id, state.tps, state.tpsPhase) + `<span style="color:#a69d91;font-size:12px">${state.tps} tps</span>`;
       }
 
       state.phase += 1;

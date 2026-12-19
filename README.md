@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="./assets/logo.png" alt="Aurora Science Atomic Nucleus Logo" width="96" />
+
 # Aurora Science CLI Statusline v2.0
 
 <p align="center">
@@ -13,8 +15,8 @@
   <img src="https://img.shields.io/badge/Vol.1%2B2-16%20Bars%20%C2%B7%2012%20Badges%20%C2%B7%207%20TPS-e0a8f8.svg" alt="Vol.2 Complete Collection" />
   <img src="https://img.shields.io/badge/Glyphs-718%20Vector%20%2F%20716%20Pixel-fab387.svg" alt="Custom PUA Fonts" />
   <img src="https://img.shields.io/badge/Tests-20%2F20%20Passing-a6e3a1.svg" alt="Plugin Tests Passing" />
-  <a href="https://usemagpie.ai/a/t5wqqdbsmc4l4pjn">
-    <img src="https://img.shields.io/badge/Online%20Studio-v2.0%20Live-f38ba8.svg" alt="Online Interactive Studio" />
+  <a href="https://aschenbath.github.io/aurora-cli-statusline/studio/">
+    <img src="https://img.shields.io/badge/Online%20Studio-v2.0%20Live-e9b97e.svg" alt="Online Interactive Studio" />
   </a>
 </p>
 
@@ -24,7 +26,7 @@
 
 [效果全览](#二高清效果全览原生-bar-展板--全部-16-条进度条--12-款挂件--7-款-tps-仪表) · [核心亮点](#一核心亮点) · [贴纸图鉴](#三走近科学全套贴纸图鉴) · [3 步安装](#四3-步安装指南windows-照抄即可) · [`/bar` 换肤](#五命令行实时换肤指南bar-交互式展板--零重启秒切) · [技术原理](#六技术原理与架构设计) · [排障指南](#八常见问题-faq--排障)
 
-**[点此打开在线互动展板 v2.0：免安装实时试戴全部 16 款进度条 + 12 款挂件 + 7 款 TPS 仪（矢量 ↔ 8-BIT 像素秒切）→](https://usemagpie.ai/a/t5wqqdbsmc4l4pjn)**
+**[点此打开在线贴纸工坊 v2.0（GitHub Pages 零水印直达）：免安装实时试戴全部 16 款进度条 + 12 款挂件 + 7 款 TPS 仪 →](https://aschenbath.github.io/aurora-cli-statusline/studio/)**
 
 <br />
 
@@ -238,7 +240,7 @@ cd aurora-cli-statusline
 
 ### 4 套推荐高颜值配方（单行命令直接复制粘贴进 Claude Code！）
 
-> **现已支持单行组合命令**：进度条 + 挂件 + 位置 + TPS 仪 + 全部开关可以**写在同一行 `/bar` 里一次性生效**，也可以在[在线贴纸工坊 v2.0](https://usemagpie.ai/a/t5wqqdbsmc4l4pjn) 选完直接一键复制 `PowerShell 一键装上` 或 `Claude Code 单行 /bar` 命令！
+> **现已支持单行组合命令**：进度条 + 挂件 + 位置 + TPS 仪 + 全部开关可以**写在同一行 `/bar` 里一次性生效**，也可以在[在线贴纸工坊 v2.0](https://aschenbath.github.io/aurora-cli-statusline/studio/) 选完直接一键复制 `Windows (PS)` / `macOS·Linux` / `Claude Code (/bar)` 单行命令！
 
 - **星际高能风**（LIGO 引力波啁啾 + 灯塔脉冲星 + 模拟转速表 + 多普勒红移）：
   `/bar chirp badge pulsar tps gauge doppler on`
@@ -360,7 +362,7 @@ chmod +x install.sh
 
 ## 九、本地工坊预览、二次定制字形与单元测试
 
-- **在线免安装试戴 v2.0**：https://usemagpie.ai/a/t5wqqdbsmc4l4pjn
+- **在线免安装试戴 v2.0**：https://aschenbath.github.io/aurora-cli-statusline/studio/
 - **本地启动贴纸工坊**：`python -m http.server 8765` → 访问 `http://127.0.0.1:8765/studio/`
 - **重新编译矢量 / 像素字体**（`pip install fonttools`）：
   ```powershell
