@@ -24,7 +24,7 @@
 
 *不改你原本的英文字体（Consolas / JetBrains Mono）和中文字体（微软雅黑），只挂载一个双字库私有区回退字体（内置 716 矢量 + 714 8-BIT 像素共 1,430 字形），把 DNA 双螺旋、透明咬合齿轮、LIGO 引力波啁啾、费曼图、牛顿三棱镜、模拟指针转速表搬进终端状态栏，`/bar` 内按 `v` 即可零重启热切像素/矢量。*
 
-[效果全览](#二高清效果全览原生-bar-展板--全部-16-条进度条--12-款挂件--7-款-tps-仪表) · [核心亮点](#一核心亮点) · [贴纸图鉴](#三走近科学全套贴纸图鉴) · [3 步安装](#四3-步安装指南windows-照抄即可) · [`/bar` 换肤](#五命令行实时换肤指南bar-交互式展板--零重启秒切) · [技术原理](#六技术原理与架构设计) · [排障指南](#八常见问题-faq--排障)
+[效果全览](#二高清效果全览原生-bar-展板--全部-16-条进度条--12-款挂件--7-款-tps-仪表) · [核心亮点](#一核心亮点) · [贴纸图鉴](#三走近科学全套贴纸图鉴) · [1 行安装](#四免克隆-1-行安装指南windows--macos--linux-直接粘贴即装) · [`/bar` 换肤](#五命令行实时换肤指南bar-交互式展板--零重启秒切) · [技术原理](#六技术原理与架构设计) · [排障指南](#八常见问题-faq--排障)
 
 **[点此打开在线贴纸工坊 v2.0（GitHub Pages 零水印直达）：免安装实时试戴全部 16 款进度条 + 12 款挂件 + 7 款 TPS 仪 →](https://aschenbath.github.io/aurora-cli-statusline/studio/)**
 
@@ -177,51 +177,44 @@
 
 ---
 
-## 四、3 步安装指南（Windows 照抄即可）
+## 四、免克隆 1 行安装指南（Windows / macOS / Linux 直接粘贴即装）
 
-### 前置要求
-- **Windows 10 / 11 + Windows Terminal**（原生支持逗号分隔回退字体链，不覆盖原字体）
-- **Python 3**（用于 Claude Code 兜底脚本与 Codex MCP 状态栏）
-- **Node.js**（仅使用 `agy CLI` 时需要）
+> **无需 `git clone`**：直接复制下面任一命令到终端回车，脚本会自动拉取 ~600 KB 双字库与运行文件并配置三端（如果已经克隆了仓库，也可以在仓库目录直接跑 `.\install.ps1` 或 `./install.sh`）。
 
-### 第 1 步：克隆（或拉取最新）仓库
+### Windows（PowerShell 一键安装）
 
 ```powershell
-git clone https://github.com/Aschenbath/aurora-cli-statusline.git
-cd aurora-cli-statusline
-# 已克隆过的用户直接升级：git pull
+# ① 默认安装（双字库同时内置矢量 + 8-BIT 像素，配置 Claude Code / Codex / agy）：
+& ([scriptblock]::Create([Text.Encoding]::UTF8.GetString((New-Object Net.WebClient).DownloadData('https://aschenbath.github.io/aurora-cli-statusline/install.ps1'))))
+
+# ② 想要 8-BIT 像素版或直接套用精选套装（如 retro / cyber / morph）：
+& ([scriptblock]::Create([Text.Encoding]::UTF8.GetString((New-Object Net.WebClient).DownloadData('https://aschenbath.github.io/aurora-cli-statusline/install.ps1')))) -Preset retro
+
+# ③ 一键环境自检（排查字体、多 profile 覆盖与双字库字形验真）：
+& ([scriptblock]::Create([Text.Encoding]::UTF8.GetString((New-Object Net.WebClient).DownloadData('https://aschenbath.github.io/aurora-cli-statusline/install.ps1')))) -Doctor
 ```
 
-### 第 2 步：运行一键安装脚本（按需求任选一条）
+> **升级免报错 & 防方块**：无需修改 `ExecutionPolicy`；如果升级时 Windows Terminal 占用旧 `.ttf`，`install.ps1` 会自动写入新版带时间戳文件并切换注册表，自动修补 `profiles.defaults` 与单个 profile 的 `font.face`，所有 JSON 均无 BOM 写入并自动留 `.aurora.bak` 备份。
 
-```powershell
-# ① 默认推荐：安装「矢量科学原版」+ Claude Code / Codex / agy 全部配置
-.\install.ps1
+### macOS / Linux（终端一键安装）
 
-# ② 想要 8-BIT 像素科学版（同一套码点，一行代码不改）：
-.\install.ps1 -Pixel
+```bash
+# ① 默认安装（双字库字体 + Claude Code / Codex / agy）：
+curl -fsSL https://aschenbath.github.io/aurora-cli-statusline/install.sh | bash
 
-# ③ 一键安装精选套装（lab / cyber / swiss / bio / retro / morph / zen）：
-.\install.ps1 -Preset cyber
+# ② 带套装 / 8-BIT 像素参数直接安装（也可在在线工坊选完一键复制）：
+curl -fsSL https://aschenbath.github.io/aurora-cli-statusline/install.sh | bash -s -- --pixel --preset retro
 
-# ④ 在线展板选好整套皮肤后，直接粘贴带套装参数的一键安装命令：
-.\install.ps1 -Bar chirp -Badge pulsar -BadgePos mid -TpsMeter gauge -Doppler
-
-# ⑤ 一键环境自检（排查字体、多 profile 覆盖与三端配置 + 实时字形验真）：
-.\install.ps1 -Doctor
-
-# ⑥ 只装 Claude Code / 仅预览不写文件：
-.\install.ps1 -SkipCodex -SkipAgy
-.\install.ps1 -DryRun
+# ③ 一键环境自检与双字库字形验真：
+curl -fsSL https://aschenbath.github.io/aurora-cli-statusline/install.sh | bash -s -- --doctor
 ```
 
-> **升级免报错 & 防方块**：如果升级时 Windows Terminal 占用旧 `.ttf`，`install.ps1` 会自动写入新版带时间戳文件并切换注册表；同时自动修补 `profiles.defaults` 与单个 profile 的 `font.face` 覆盖，所有 JSON 均无 BOM 写入并自动留 `.aurora.bak` 备份。
+### 装完最后一步：重启终端生效（关键！）
 
-### 第 3 步：重启终端生效（关键！）
-
-1. **关闭所有 Windows Terminal 窗口并重新打开一次**（DirectWrite 仅在进程启动时读取新安装/更新的用户字体，不重开的话新增字形会暂时显示成 `◆?` 或 `□`）。
-2. 启动 `claude`（或已有会话执行 `/reload-plugins`），立即生效。
-3. 使用 Codex CLI 时，重开一次 `codex` 会话即可重载新版 MCP 状态栏。
+1. **Windows**：关闭**所有** Windows Terminal 窗口并重新打开一次（刷新 DirectWrite 字体表）。
+2. **macOS**：按 **`Cmd+Q`** 完全退出 Terminal.app / iTerm2 再重新打开（仅点左上角红 `×` 不会退出进程刷新字体）。
+3. 启动 `claude`（或已有会话执行 `/reload-plugins`），输入 `/bar` 即可呼出原生展板，按 `v` 永久零重启热切矢量/像素！
+4. 使用 Codex CLI 时，重开一次 `codex` 会话即可重载新版 MCP 状态栏。
 
 ---
 
@@ -335,23 +328,14 @@ flowchart LR
 
 ---
 
-## 七、macOS / Linux / 其他终端手动配置
+## 七、macOS / Linux / 其他终端字体回退参考
 
-仓库已提供 **macOS / Linux 一键安装脚本 [`install.sh`](./install.sh)**（支持与 Windows 完全对等的参数）：
-
-```bash
-chmod +x install.sh
-./install.sh                              # 矢量科学原版 + 自动配置 Claude Code / Codex / agy
-./install.sh --pixel --preset retro       # 8-BIT 像素版 + 阿波罗复古像素套装
-./install.sh --doctor                     # 一键自检与终端字形验真
-./install.sh --uninstall                  # 一键卸载还原
-```
-
-随后在你的终端里把双字库 `ScienceLabBar` 加为回退字体即可：
+使用上面的 `curl -fsSL https://aschenbath.github.io/aurora-cli-statusline/install.sh | bash` 安装后，双字库 `ScienceLabBar.ttf` 会自动装到 `~/Library/Fonts/`（macOS）或 `~/.local/share/fonts/`（Linux）：
+- **macOS Terminal.app**：系统 CoreText 会自动回退到 `~/Library/Fonts/ScienceLabBar.ttf`，只需按 **`Cmd+Q`** 彻底退出终端后重开即可！
 - **WezTerm**：`config.font = wezterm.font_with_fallback({ 'JetBrains Mono', 'ScienceLabBar' })`
 - **Kitty**：`symbol_map U+E900-U+EF59 ScienceLabBar`
 - **Ghostty**：`font-codepoint-map = U+E900-U+EF59=ScienceLabBar`
-- **iTerm2 / Alacritty**：添加为 Non-ASCII / 第二回退字体即可。
+- **iTerm2 / Alacritty**：添加 `ScienceLabBar` 为 Non-ASCII / 第二回退字体即可。
 
 ---
 

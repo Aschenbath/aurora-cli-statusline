@@ -1038,7 +1038,7 @@
     }
 
     function buildInstallCmd() {
-      const args = [".\\install.ps1"];
+      const args = ["& ([scriptblock]::Create([Text.Encoding]::UTF8.GetString((New-Object Net.WebClient).DownloadData('https://aschenbath.github.io/aurora-cli-statusline/install.ps1'))))"];
       if (state.fontMode === "pixel") args.push("-Pixel");
       args.push("-Bar", state.bar);
       args.push("-Badge", state.badge);
@@ -1052,7 +1052,7 @@
     }
 
     function buildShellCmd() {
-      const args = ["./install.sh"];
+      const args = ["curl -fsSL https://aschenbath.github.io/aurora-cli-statusline/install.sh | bash -s --"];
       if (state.fontMode === "pixel") args.push("--pixel");
       args.push("--bar", state.bar);
       args.push("--badge", state.badge);
@@ -1151,10 +1151,10 @@
       btnEl.dataset.cmd = cmd;
       btnEl.textContent = m === "ps" ? "复制 PowerShell 一键安装" : (m === "sh" ? "复制 macOS/Linux 一键安装" : "复制单行 /bar 秒切命令");
       hintEl.textContent = m === "ps"
-        ? `克隆仓库后在 Windows PowerShell 运行：装双字库字体（同时含矢量 + 8-BIT 像素）+ 配三端 + 默认套用${state.fontMode === "pixel" ? " 8-BIT 像素" : "矢量原版"}当前搭配（已装好可加 -PresetOnly）`
+        ? `免 git clone！直接打开 Windows PowerShell 粘贴回车即可：自动拉取双字库字体（含矢量 + 8-BIT 像素）+ 配三端 + 套用${state.fontMode === "pixel" ? " 8-BIT 像素" : "矢量原版"}当前搭配（装完关闭所有 WT 窗口重开一次）`
         : m === "sh"
-          ? `克隆仓库后在 macOS / Linux 终端运行：装双字库字体（同时含矢量 + 8-BIT 像素）+ 配三端 + 默认套用${state.fontMode === "pixel" ? " 8-BIT 像素" : "矢量原版"}当前搭配（已装好可加 --preset-only）`
-          : "直接粘贴到 Claude Code 输入框回车（单行不拆行、含 pixel/vector 零重启热切、零 Token 消耗）：全套生效且 Codex / agy 自动同步（/bar 展板内也可按 v 秒切像素/矢量）";
+          ? `免 git clone！直接打开 macOS / Linux 终端粘贴回车即可：自动拉取双字库字体（含矢量 + 8-BIT 像素）+ 配三端 + 套用${state.fontMode === "pixel" ? " 8-BIT 像素" : "矢量原版"}当前搭配（macOS 装完按 Cmd+Q 彻底退出终端再重开）`
+          : "已装好后直接粘贴到 Claude Code 输入框回车（单行不拆行、含 pixel/vector 零重启热切、零 Token 消耗）：全套生效且 Codex / agy 自动同步（/bar 展板内也可按 v 秒切像素/矢量）";
       refreshKitPills();
       syncUrlHash();
     }

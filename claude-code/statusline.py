@@ -1,6 +1,4 @@
 #!/usr/bin/env python3
-import ctypes
-from ctypes import wintypes
 from datetime import datetime
 import json
 import math
@@ -41,6 +39,8 @@ def detect_terminal_width():
 
     if sys.platform == "win32":
         try:
+            import ctypes
+            from ctypes import wintypes
             kernel32 = ctypes.windll.kernel32
             CreateFileW = kernel32.CreateFileW
             CreateFileW.argtypes = [

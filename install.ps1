@@ -26,10 +26,67 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$RepoRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
+$PagesBase = 'https://aschenbath.github.io/aurora-cli-statusline'
+$RawBase = 'https://raw.githubusercontent.com/Aschenbath/aurora-cli-statusline/main'
+$ScriptPath = $MyInvocation.MyCommand.Path
+$RepoRoot = if ($ScriptPath) { Split-Path -Parent $ScriptPath } else { '' }
+$IsRemote = -not ($RepoRoot -and (Test-Path (Join-Path $RepoRoot 'font\ScienceLabBar.ttf')))
+$TmpRepo = ''
 
 $FontName = 'ScienceLabBar'
 $FontFile = 'ScienceLabBar.ttf'
+
+function Download-AuroraAsset([string]$rel, [string]$dst) {
+  $dir = Split-Path -Parent $dst
+  if ($dir -and -not (Test-Path $dir)) {
+    New-Item -ItemType Directory -Force -Path $dir | Out-Null
+  }
+  try {
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072
+  } catch {}
+  $wc = New-Object System.Net.WebClient
+  try {
+    try {
+      $wc.DownloadFile("$PagesBase/$rel", $dst)
+      return
+    } catch {
+      $wc.DownloadFile("$RawBase/$rel", $dst)
+      return
+    }
+  } finally {
+    $wc.Dispose()
+  }
+}
+
+function Prepare-RemoteRepo([bool]$remote, [bool]$isDryRun, [bool]$noClaude, [bool]$noCodex, [bool]$noAgy) {
+  if (-not $remote) { return @{ RepoRoot = $RepoRoot; TmpRepo = '' } }
+  if ($isDryRun) {
+    Write-Host "[Remote] DryRun 预览：正式运行将从 $PagesBase 自动拉取约 600 KB 运行文件（免 git clone）" -ForegroundColor Yellow
+    return @{ RepoRoot = (Join-Path $env:TEMP 'aurora-statusline-dryrun'); TmpRepo = '' }
+  }
+  $tmp = Join-Path $env:TEMP ("aurora-statusline-" + [guid]::NewGuid().ToString('N').Substring(0, 8))
+  New-Item -ItemType Directory -Force -Path $tmp | Out-Null
+  Write-Host "`n[0/5] 从 $PagesBase 自动拉取运行文件（约 600 KB，免 git clone）..." -ForegroundColor Green
+  Download-AuroraAsset 'font/ScienceLabBar.ttf' (Join-Path $tmp 'font\ScienceLabBar.ttf')
+  if (-not $noClaude) {
+    Download-AuroraAsset 'claude-code/statusline.py' (Join-Path $tmp 'claude-code\statusline.py')
+    Download-AuroraAsset 'claude-code/aurora-statusline/.claude-plugin/plugin.json' (Join-Path $tmp 'claude-code\aurora-statusline\.claude-plugin\plugin.json')
+    Download-AuroraAsset 'assets/logo.png' (Join-Path $tmp 'claude-code\aurora-statusline\.claude-plugin\icon.png')
+    Download-AuroraAsset 'claude-code/aurora-statusline/hooks/hooks.json' (Join-Path $tmp 'claude-code\aurora-statusline\hooks\hooks.json')
+    Download-AuroraAsset 'claude-code/aurora-statusline/hooks/register.tsx' (Join-Path $tmp 'claude-code\aurora-statusline\hooks\register.tsx')
+    $ccFontsDir = Join-Path $tmp 'claude-code\aurora-statusline\fonts'
+    New-Item -ItemType Directory -Force -Path $ccFontsDir | Out-Null
+    Copy-Item -LiteralPath (Join-Path $tmp 'font\ScienceLabBar.ttf') -Destination (Join-Path $ccFontsDir 'ScienceLabBar.ttf') -Force
+  }
+  if (-not $noCodex) {
+    Download-AuroraAsset 'codex-cli/statusline.py' (Join-Path $tmp 'codex-cli\statusline.py')
+  }
+  if (-not $noAgy) {
+    Download-AuroraAsset 'agy-cli/statusline.cjs' (Join-Path $tmp 'agy-cli\statusline.cjs')
+    Download-AuroraAsset 'agy-cli/title.cjs' (Join-Path $tmp 'agy-cli\title.cjs')
+  }
+  return @{ RepoRoot = $tmp; TmpRepo = $tmp }
+}
 
 function Resolve-RealPython {
   $cmd = Get-Command python.exe -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source
@@ -377,10 +434,15 @@ if ($PresetOnly) {
 $modeLabel = if ($Pixel) { '双字库 ScienceLabBar（默认启用 8-BIT 像素，支持 /bar 零重启热切矢量）' } else { '双字库 ScienceLabBar（默认矢量原版，支持 /bar pixel 零重启热切 8-BIT 像素）' }
 Write-Host "=== Aurora Science CLI Statusline Installer ===" -ForegroundColor Cyan
 Write-Host "字体风格: $modeLabel"
-Write-Host "仓库目录: $RepoRoot"
+if (-not $IsRemote) { Write-Host "仓库目录: $RepoRoot" }
 if ($DryRun) { Write-Host "[DryRun] 仅预览，不写入文件" -ForegroundColor Yellow }
 
-# 1. Install selected font (ScienceLabBar.ttf or SciencePixelBar.ttf)
+try {
+$prep = Prepare-RemoteRepo ([bool]$IsRemote) ([bool]$DryRun) ([bool]$SkipClaude) ([bool]$SkipCodex) ([bool]$SkipAgy)
+$RepoRoot = $prep.RepoRoot
+$TmpRepo = $prep.TmpRepo
+
+# 1. Install selected font (ScienceLabBar.ttf)
 $fontSrc = Join-Path $RepoRoot "font\$FontFile"
 $fontDst = Join-Path $userFontsDir $FontFile
 Write-Host "`n[1/5] 安装自定义补丁字体 $FontFile -> $fontDst" -ForegroundColor Green
@@ -557,6 +619,12 @@ if (-not $SkipAgy) {
 
 if ($hasPreset) {
   Write-AuroraPrefs
+}
+
+} finally {
+  if ($TmpRepo -and (Test-Path $TmpRepo)) {
+    Remove-Item -LiteralPath $TmpRepo -Recurse -Force -ErrorAction SilentlyContinue
+  }
 }
 
 Write-Host "`n=== 安装完成 ===" -ForegroundColor Cyan

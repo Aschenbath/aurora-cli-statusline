@@ -17,7 +17,10 @@ import sqlite3
 import subprocess
 import sys
 import time
-import tomllib
+try:
+    import tomllib
+except ImportError:
+    tomllib = None
 import unicodedata
 from contextlib import closing
 from datetime import datetime
@@ -104,9 +107,12 @@ def catalog_override(argv):
         key, separator, raw = setting.partition('=')
         if not separator or key.strip() != 'model_catalog_json':
             continue
-        try:
-            value = tomllib.loads('value = ' + raw)['value']
-        except (ValueError, KeyError):
+        if tomllib is not None:
+            try:
+                value = tomllib.loads('value = ' + raw)['value']
+            except (ValueError, KeyError):
+                value = raw.strip()
+        else:
             value = raw.strip()
         if isinstance(value, str) and value:
             catalog = Path(value).expanduser()
