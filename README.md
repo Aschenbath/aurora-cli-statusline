@@ -328,14 +328,19 @@ flowchart LR
 
 ---
 
-## 七、macOS / Linux / 其他终端字体回退参考
+## 七、macOS / Linux / 其他终端字体配置（彻底告别 `[?]` 方框）
 
-使用上面的 `curl -fsSL https://aschenbath.github.io/aurora-cli-statusline/install.sh | bash` 安装后，双字库 `ScienceLabBar.ttf` 会自动装到 `~/Library/Fonts/`（macOS）或 `~/.local/share/fonts/`（Linux）：
-- **macOS Terminal.app**：系统 CoreText 会自动回退到 `~/Library/Fonts/ScienceLabBar.ttf`，只需按 **`Cmd+Q`** 彻底退出终端后重开即可！
+> **为什么 macOS 上直接装回退字体有时会看到 `[?]`？** macOS 的 CoreText 引擎**不会**对 Unicode 私有区（`U+E900–U+EF59`）自动扫描 `~/Library/Fonts/` 回退；因此 `install.sh` 会**同时安装两套字体**：
+> - **`ScienceLabBar.ttf`**（纯私有区回退字体，适合 Ghostty / Kitty / WezTerm / iTerm2 Non-ASCII / VS Code）
+> - **`AuroraMono`**（`AuroraMono-Regular.ttf` + `AuroraMono-Bold.ttf`，基于开源 JetBrains Mono OFL-1.1 预打补丁，内置全部 1,430 矢量 + 8-BIT 像素字形，类似 Nerd Font，适合所有单字体终端）
+
+运行上面的一键 `curl | bash` 安装脚本后：
+- **macOS 原生 Terminal.app**：脚本自动将默认配置字体切为 `AuroraMono`（若未自动生效，打开 `Terminal → 设置 → 描述文件 → 字体 → 更改` 选 **`AuroraMono`**，按 **`Cmd+Q`** 彻底退出终端再重开）。
+- **iTerm2**：`Settings → Profiles → Text → Font` 选 **`AuroraMono`**（或保留原字体、勾选 `Use a different font for non-ASCII text` 并选 **`ScienceLabBar`**）。
+- **Warp**：`Settings → Appearance → Text → Terminal font` 选 **`AuroraMono`**。
+- **Ghostty / Kitty**：`install.sh` 自动写入 `U+E900-U+EF59 -> ScienceLabBar` 映射，重载配置或重开终端即可。
 - **WezTerm**：`config.font = wezterm.font_with_fallback({ 'JetBrains Mono', 'ScienceLabBar' })`
-- **Kitty**：`symbol_map U+E900-U+EF59 ScienceLabBar`
-- **Ghostty**：`font-codepoint-map = U+E900-U+EF59=ScienceLabBar`
-- **iTerm2 / Alacritty**：添加 `ScienceLabBar` 为 Non-ASCII / 第二回退字体即可。
+- **VS Code / Cursor 集成终端**：`"terminal.integrated.fontFamily": "'AuroraMono', 'Menlo', 'ScienceLabBar'"`
 
 ---
 
@@ -343,6 +348,7 @@ flowchart LR
 
 | 现象 / 问题 | 原因与解决方法 |
 | --- | --- |
+| macOS 终端里图形显示成 **`[?]`** 问号方框 | macOS CoreText 不自动回退私有区字符：`install.sh` 已一并安装内置全部 1,430 字形的 **`AuroraMono`**（JetBrains Mono 补丁版）。请将终端字体设为 **`AuroraMono`**（iTerm2 也可在 Non-ASCII 字体选 `ScienceLabBar`），然后按 **`Cmd+Q`** 彻底退出终端再重开即可！ |
 | 新增的 Vol.2 样式显示成 **`◆?`** 或 **`□`** | 先运行 `.\install.ps1 -Doctor`（或在 CC 内输入 `/bar doctor`）定位原因；绝大多数情况只需**关闭所有 Windows Terminal 窗口并重开一次**刷新 DirectWrite 字体表即可。 |
 | 在 Claude Code 里敲 `/bar` 提示未知命令 | 在会话内执行 `/reload-plugins`，确认 `~/.claude/settings.json` 的 `env.CLAUDE_CODE_PLUGIN_DIRS` 指向了 `~/.claude/plugins/local/aurora-statusline`。 |
 | Codex CLI 状态栏没有变化 | 确认 `~/.codex/config.toml` 已合并 [`codex-cli/config.snippet.toml`](./codex-cli/config.snippet.toml)，重开一次 `codex` 会话重载 MCP 子进程。 |
@@ -371,5 +377,5 @@ flowchart LR
 
 ## 十、开源协议与社区致谢
 
-- 本项目基于 **[MIT License](./LICENSE)** 完整开源，无任何闭源组件。
+- 本项目代码基于 **[MIT License](./LICENSE)** 完整开源；预打补丁字体 `AuroraMono` 基于 JetBrains Mono（**[SIL OFL 1.1](./font/OFL-JetBrainsMono.txt)**）衍生制作并依规重命名。
 - 感谢并认可 **[LINUX DO 社区](https://linux.do/)** 的开源分享氛围——8-BIT 像素科学版与 Vol.2 全套新仪表灵感均来自社区佬友的讨论与反馈，欢迎提 Issue 或 PR 继续往私有区加脑洞！

@@ -148,15 +148,17 @@ prepare_remote_repo() {
   fi
   if [[ "$DRY_RUN" -eq 1 ]]; then
     REPO_ROOT="(remote:${PAGES_BASE})"
-    echo "[Remote] DryRun: would download ~600 KB runtime assets from $PAGES_BASE"
+    echo "[Remote] DryRun: would download ~1.7 MB runtime assets (incl. AuroraMono for macOS) from $PAGES_BASE"
     return 0
   fi
   TMP_REPO="$(mktemp -d "${TMPDIR:-/tmp}/aurora-statusline.XXXXXX")"
   trap '[[ -n "${TMP_REPO:-}" ]] && rm -rf "$TMP_REPO"' EXIT
   REPO_ROOT="$TMP_REPO"
   echo ""
-  echo "[0/4] Downloading runtime assets (~600 KB) from $PAGES_BASE ..."
+  echo "[0/4] Downloading runtime assets (~1.7 MB) from $PAGES_BASE ..."
   fetch_asset "font/ScienceLabBar.ttf" "$REPO_ROOT/font/ScienceLabBar.ttf"
+  fetch_asset "font/AuroraMono-Regular.ttf" "$REPO_ROOT/font/AuroraMono-Regular.ttf"
+  fetch_asset "font/AuroraMono-Bold.ttf" "$REPO_ROOT/font/AuroraMono-Bold.ttf"
   if [[ "$SKIP_CLAUDE" -eq 0 ]]; then
     fetch_asset "claude-code/statusline.py" "$REPO_ROOT/claude-code/statusline.py"
     fetch_asset "claude-code/aurora-statusline/.claude-plugin/plugin.json" "$REPO_ROOT/claude-code/aurora-statusline/.claude-plugin/plugin.json"
@@ -267,14 +269,15 @@ JS
 
 if [[ "$DOCTOR" -eq 1 ]]; then
   echo "=== Aurora Science CLI Statusline · Doctor ($OS_TYPE) ==="
-  for fn in ScienceLabBar SciencePixelBar; do
+  for fn in ScienceLabBar AuroraMono-Regular AuroraMono-Bold SciencePixelBar; do
     if [[ -f "$FONT_DIR/${fn}.ttf" ]]; then
       echo "  [OK] Font installed: $FONT_DIR/${fn}.ttf"
     fi
   done
-  if [[ ! -f "$FONT_DIR/ScienceLabBar.ttf" && ! -f "$FONT_DIR/SciencePixelBar.ttf" ]]; then
-    echo "  [!!] No Aurora font found in $FONT_DIR — run ./install.sh first"
+  if [[ ! -f "$FONT_DIR/ScienceLabBar.ttf" && ! -f "$FONT_DIR/AuroraMono-Regular.ttf" ]]; then
+    echo "  [!!] No Aurora font found in $FONT_DIR — run install.sh first"
   fi
+  echo "  [--] Detected terminal: TERM_PROGRAM=${TERM_PROGRAM:-unknown}"
   if [[ -f "$HOME/.claude/settings.json" ]]; then
     if grep -q "aurora-statusline" "$HOME/.claude/settings.json"; then
       echo "  [OK] Claude Code plugin configured in ~/.claude/settings.json"
@@ -319,7 +322,7 @@ fi
 
 if [[ "$UNINSTALL" -eq 1 ]]; then
   echo "=== Aurora Science CLI Statusline Uninstaller ($OS_TYPE) ==="
-  for fn in ScienceLabBar SciencePixelBar DNAHelixBar; do
+  for fn in ScienceLabBar SciencePixelBar AuroraMono DNAHelixBar; do
     for p in "$FONT_DIR"/${fn}*.ttf; do
       if [[ -f "$p" ]]; then
         echo "  Removing $p"
@@ -327,10 +330,19 @@ if [[ "$UNINSTALL" -eq 1 ]]; then
       fi
     done
   done
+  TERM_FONT_BAK="$HOME/.claude/plugins/local/aurora-statusline/macos-terminal-font.bak"
+  if [[ "$OS_TYPE" == "Darwin" && -f "$TERM_FONT_BAK" && "$DRY_RUN" -eq 0 ]]; then
+    ORIG_FONT="$(cat "$TERM_FONT_BAK" 2>/dev/null || true)"
+    if [[ -n "$ORIG_FONT" ]]; then
+      echo "  Restoring macOS Terminal.app font -> $ORIG_FONT"
+      osascript -e "tell application \"Terminal\" to set font name of default settings to \"$ORIG_FONT\"" 2>/dev/null || true
+      rm -f "$TERM_FONT_BAK"
+    fi
+  fi
   if [[ "$OS_TYPE" != "Darwin" && "$DRY_RUN" -eq 0 ]] && command -v fc-cache >/dev/null 2>&1; then
     fc-cache -f "$FONT_DIR" || true
   fi
-  echo "Done. Remove ScienceLabBar/SciencePixelBar from your terminal's fallback font list if desired."
+  echo "Done. Remove ScienceLabBar/AuroraMono from your terminal's font settings if desired."
   exit 0
 fi
 
@@ -348,16 +360,89 @@ echo "Font: $FONT_FILE -> $FONT_DIR"
 
 prepare_remote_repo
 
-# 1. Install font
+# 1. Install fonts (ScienceLabBar fallback + AuroraMono patched Regular/Bold for macOS Terminal.app / Warp)
 echo ""
-echo "[1/4] Installing custom PUA font $FONT_FILE -> $FONT_DIR"
+echo "[1/4] Installing fonts (ScienceLabBar + AuroraMono Regular/Bold) -> $FONT_DIR"
 if [[ "$DRY_RUN" -eq 0 ]]; then
   mkdir -p "$FONT_DIR"
   cp -f "$REPO_ROOT/font/$FONT_FILE" "$FONT_DIR/$FONT_FILE"
+  for am in AuroraMono-Regular.ttf AuroraMono-Bold.ttf; do
+    if [[ -f "$REPO_ROOT/font/$am" ]]; then
+      cp -f "$REPO_ROOT/font/$am" "$FONT_DIR/$am"
+    fi
+  done
   if [[ "$OS_TYPE" != "Darwin" ]] && command -v fc-cache >/dev/null 2>&1; then
     fc-cache -f "$FONT_DIR" || true
   fi
 fi
+
+configure_terminal_fonts() {
+  local configured=0
+  # Auto-patch Ghostty config if present or running in Ghostty
+  local ghostty_cfg=""
+  if [[ -f "$HOME/Library/Application Support/com.mitchellh.ghostty/config" ]]; then
+    ghostty_cfg="$HOME/Library/Application Support/com.mitchellh.ghostty/config"
+  elif [[ -f "${XDG_CONFIG_HOME:-$HOME/.config}/ghostty/config" ]]; then
+    ghostty_cfg="${XDG_CONFIG_HOME:-$HOME/.config}/ghostty/config"
+  elif [[ "${TERM_PROGRAM:-}" == "ghostty" ]]; then
+    ghostty_cfg="${XDG_CONFIG_HOME:-$HOME/.config}/ghostty/config"
+  fi
+  if [[ -n "$ghostty_cfg" ]]; then
+    if [[ -f "$ghostty_cfg" ]] && grep -q "ScienceLabBar" "$ghostty_cfg" 2>/dev/null; then
+      echo "  [Terminal] Ghostty already configured: $ghostty_cfg"
+      configured=1
+    else
+      echo "  [Terminal] Adding U+E900-U+EF59 fallback to Ghostty -> $ghostty_cfg"
+      if [[ "$DRY_RUN" -eq 0 ]]; then
+        mkdir -p "$(dirname "$ghostty_cfg")"
+        [[ -f "$ghostty_cfg" && ! -f "${ghostty_cfg}.aurora.bak" ]] && cp -f "$ghostty_cfg" "${ghostty_cfg}.aurora.bak"
+        printf '\n# Aurora Science CLI Statusline\nfont-codepoint-map = U+E900-U+EF59=ScienceLabBar\n' >> "$ghostty_cfg"
+      fi
+      configured=1
+    fi
+  fi
+
+  # Auto-patch Kitty config if present or running in Kitty
+  local kitty_cfg="${XDG_CONFIG_HOME:-$HOME/.config}/kitty/kitty.conf"
+  if [[ -f "$kitty_cfg" || "${TERM_PROGRAM:-}" == "kitty" ]]; then
+    if [[ -f "$kitty_cfg" ]] && grep -q "ScienceLabBar" "$kitty_cfg" 2>/dev/null; then
+      echo "  [Terminal] Kitty already configured: $kitty_cfg"
+      configured=1
+    else
+      echo "  [Terminal] Adding U+E900-U+EF59 symbol_map to Kitty -> $kitty_cfg"
+      if [[ "$DRY_RUN" -eq 0 ]]; then
+        mkdir -p "$(dirname "$kitty_cfg")"
+        [[ -f "$kitty_cfg" && ! -f "${kitty_cfg}.aurora.bak" ]] && cp -f "$kitty_cfg" "${kitty_cfg}.aurora.bak"
+        printf '\n# Aurora Science CLI Statusline\nsymbol_map U+E900-U+EF59 ScienceLabBar\n' >> "$kitty_cfg"
+      fi
+      configured=1
+    fi
+  fi
+
+  # Auto-switch macOS Terminal.app profile font to AuroraMono-Regular (CoreText does not auto-fallback PUA!)
+  if [[ "$OS_TYPE" == "Darwin" && "${TERM_PROGRAM:-}" == "Apple_Terminal" ]]; then
+    echo "  [Terminal] Detected macOS Terminal.app -> setting font to AuroraMono-Regular"
+    if [[ "$DRY_RUN" -eq 0 ]] && command -v osascript >/dev/null 2>&1; then
+      local bak="$HOME/.claude/plugins/local/aurora-statusline/macos-terminal-font.bak"
+      if [[ ! -f "$bak" ]]; then
+        local cur_font
+        cur_font="$(osascript -e 'tell application "Terminal" to get font name of default settings' 2>/dev/null || true)"
+        if [[ -n "$cur_font" && "$cur_font" != AuroraMono* ]]; then
+          mkdir -p "$(dirname "$bak")"
+          printf '%s\n' "$cur_font" > "$bak"
+        fi
+      fi
+      osascript \
+        -e 'tell application "Terminal" to set font name of default settings to "AuroraMono-Regular"' \
+        -e 'tell application "Terminal" to try' \
+        -e '  set font name of current settings of front window to "AuroraMono-Regular"' \
+        -e 'end try' >/dev/null 2>&1 || echo "  [Note] Please select AuroraMono manually in Terminal -> Settings -> Profiles -> Font."
+    fi
+    configured=1
+  fi
+}
+
+configure_terminal_fonts
 
 # 2. Claude Code
 if [[ "$SKIP_CLAUDE" -eq 0 ]]; then
@@ -480,13 +565,15 @@ fi
 cat <<EOF
 
 === Installation Complete ===
-Next steps:
-1. Terminal font fallback (dual-bank Vector U+E900-U+EC8F + 8-BIT Pixel U+EC90-U+EF59):
-   - macOS Terminal.app: CoreText picks up ~/Library/Fonts/$FONT_FILE automatically — press Cmd+Q to FULLY quit Terminal.app and reopen!
-   - iTerm2:  Settings -> Profiles -> Text -> Use a different font for non-ASCII text -> $FONT_NAME
-   - Kitty:   symbol_map U+E900-U+EF59 $FONT_NAME
-   - WezTerm: config.font = wezterm.font_with_fallback({ "JetBrains Mono", "$FONT_NAME" })
-   - Ghostty: font-codepoint-map = U+E900-U+EF59=$FONT_NAME
-2. Fully restart your terminal (macOS: Cmd+Q), then open Claude Code (or run /reload-plugins) and type /bar (press v to hot-switch Vector <-> 8-BIT Pixel)!
-3. Self-check anytime: curl -fsSL ${PAGES_BASE}/install.sh | bash -s -- --doctor
+Important for macOS / Linux (avoid [?] missing-glyph boxes for PUA U+E900-U+EF59):
+  We installed BOTH "ScienceLabBar" (fallback-only) AND "AuroraMono" (JetBrains Mono + all 1,430 Aurora glyphs)!
+  - macOS Terminal.app: Auto-configured to AuroraMono (or Settings -> Profiles -> Text -> Font -> AuroraMono), then Cmd+Q & reopen!
+  - iTerm2:             Settings -> Profiles -> Text -> Font -> AuroraMono  (OR check "Use a different font for non-ASCII text" -> ScienceLabBar)
+  - Warp:               Settings -> Appearance -> Text -> Terminal font -> AuroraMono
+  - VS Code / Cursor:   "terminal.integrated.fontFamily": "'AuroraMono', 'Menlo', 'ScienceLabBar'"
+  - Ghostty / Kitty:    Auto-configured U+E900-U+EF59 -> ScienceLabBar (reload config / reopen terminal)
+  - WezTerm:            config.font = wezterm.font_with_fallback({ "JetBrains Mono", "ScienceLabBar" })
+
+Next: Restart terminal (macOS: Cmd+Q), open Claude Code (or /reload-plugins), and type /bar (press v for 8-BIT Pixel <-> Vector)!
+Self-check anytime: curl -fsSL ${PAGES_BASE}/install.sh | bash -s -- --doctor
 EOF
