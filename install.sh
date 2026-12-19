@@ -335,7 +335,12 @@ if [[ "$UNINSTALL" -eq 1 ]]; then
     ORIG_FONT="$(cat "$TERM_FONT_BAK" 2>/dev/null || true)"
     if [[ -n "$ORIG_FONT" ]]; then
       echo "  Restoring macOS Terminal.app font -> $ORIG_FONT"
-      osascript -e "tell application \"Terminal\" to set font name of default settings to \"$ORIG_FONT\"" 2>/dev/null || true
+      osascript \
+        -e "tell application \"Terminal\" to set font name of default settings to \"$ORIG_FONT\"" \
+        -e "tell application \"Terminal\" to set font name of startup settings to \"$ORIG_FONT\"" \
+        -e "tell application \"Terminal\" to try" \
+        -e "  set font name of current settings of front window to \"$ORIG_FONT\"" \
+        -e "end try" 2>/dev/null || true
       rm -f "$TERM_FONT_BAK"
     fi
   fi
@@ -421,7 +426,7 @@ configure_terminal_fonts() {
 
   # Auto-switch macOS Terminal.app profile font to AuroraMono-Regular (CoreText does not auto-fallback PUA!)
   if [[ "$OS_TYPE" == "Darwin" && "${TERM_PROGRAM:-}" == "Apple_Terminal" ]]; then
-    echo "  [Terminal] Detected macOS Terminal.app -> setting font to AuroraMono-Regular"
+    echo "  [Terminal] Detected macOS Terminal.app -> switching font to AuroraMono-Regular"
     if [[ "$DRY_RUN" -eq 0 ]] && command -v osascript >/dev/null 2>&1; then
       local bak="$HOME/.claude/plugins/local/aurora-statusline/macos-terminal-font.bak"
       if [[ ! -f "$bak" ]]; then
@@ -432,11 +437,32 @@ configure_terminal_fonts() {
           printf '%s\n' "$cur_font" > "$bak"
         fi
       fi
-      osascript \
-        -e 'tell application "Terminal" to set font name of default settings to "AuroraMono-Regular"' \
-        -e 'tell application "Terminal" to try' \
-        -e '  set font name of current settings of front window to "AuroraMono-Regular"' \
-        -e 'end try' >/dev/null 2>&1 || echo "  [Note] Please select AuroraMono manually in Terminal -> Settings -> Profiles -> Font."
+      # Give macOS fontd a moment to index the newly copied ~/Library/Fonts/AuroraMono-*.ttf
+      local switched=0
+      for _try in 1 2 3; do
+        osascript \
+          -e 'tell application "Terminal"' \
+          -e '  set font name of default settings to "AuroraMono-Regular"' \
+          -e '  set font name of startup settings to "AuroraMono-Regular"' \
+          -e '  try' \
+          -e '    set font name of current settings of front window to "AuroraMono-Regular"' \
+          -e '  end try' \
+          -e 'end tell' >/dev/null 2>&1 || true
+        local cur_after
+        cur_after="$(osascript -e 'tell application "Terminal" to get font name of default settings' 2>/dev/null || true)"
+        if [[ "$cur_after" == "AuroraMono-Regular" ]]; then
+          switched=1
+          break
+        fi
+        sleep 1
+      done
+      if [[ "$switched" -eq 1 ]]; then
+        echo "  [OK] macOS Terminal.app font switched to AuroraMono-Regular!"
+      else
+        echo "  [Note] Font index still refreshing. After Cmd+Q reopening Terminal, run:"
+        echo "         osascript -e 'tell application \"Terminal\"' -e 'set font name of default settings to \"AuroraMono-Regular\"' -e 'set font name of startup settings to \"AuroraMono-Regular\"' -e 'set font name of current settings of front window to \"AuroraMono-Regular\"' -e 'end tell'"
+        echo "         Or press Cmd+, -> Profiles -> Text -> Font -> Change -> AuroraMono."
+      fi
     fi
     configured=1
   fi
