@@ -3,10 +3,13 @@ import { expect, mock, test } from 'claude-code/testing'
 import {
   completeBarSuggestions,
   computeOverlapLastTps,
+  createDefaultPrefs,
+  createPickerState,
   intervalsDurationMs,
   mergeIntervals,
   parseStatusText,
   resolveUniqueBarPrefix,
+  stepPickerKey,
 } from './register.tsx'
 
 const ACTIVE_TEXT = [
@@ -1338,6 +1341,7 @@ test('supports Vol.2 bars, badges, TPS meters, doppler and phase-shift modes via
       columns: 110,
     },
   })
+  expect(await ui.keepsBeneath()).toBe(false)
   const txt1 = collectText(await ui.findAll({ type: 'Text' }))
   expect(txt1).toMatch(/[\uEB60-\uEB6F]+\uEB70+/)
   expect(txt1).toMatch(/[\uEBD0-\uEBDF][\uEBE0-\uEBEF]/)
@@ -1352,4 +1356,147 @@ test('supports Vol.2 bars, badges, TPS meters, doppler and phase-shift modes via
   expect(collectText(await ui.findAll({ type: 'Text' }))).toMatch(/[\uEB30-\uEB37]+\uEB38+/)
 
   await ui.unmount()
+})
+
+test('opens lightweight interactive /bar Pane studio with live previews, scroll/key navigation, revert, and fallback', async ($, on) => {
+  const clock = mock.clock(on)
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  let writeCount = 0
+  on('fs.write', () => {
+    writeCount += 1
+    return { value: undefined }
+  })
+
+  let allowOpen = true
+  const openedArgs: Array<{ id: string; focus?: boolean; closeOnEscape?: boolean; rows?: number; backgroundColor?: string }> = []
+  on('ui.open', (_, e) => {
+    openedArgs.push({
+      id: e.id,
+      focus: e.focus,
+      closeOnEscape: e.closeOnEscape,
+      rows: e.rows,
+      backgroundColor: typeof e.backgroundColor === 'string' ? e.backgroundColor : undefined,
+    })
+    if (!allowOpen) return { value: { isPlaced: false as const, reason: 'no-surface' as const } }
+    return { value: { isPlaced: true as const } }
+  })
+
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+
+  const runBar = (args: string) =>
+    $.command.run({
+      command: 'bar',
+      args,
+      origin: { kind: 'composer' },
+      presentation: { isFullscreen: false, columns: 120 },
+    })
+
+  // 1. /bar status prints aligned multi-column table without opening a pane
+  const statusRes = await runBar('status')
+  expect(statusRes.text).toContain('Aurora 科学状态栏')
+  expect(statusRes.text).toContain('1.✓pcb')
+  expect(statusRes.text).toContain('16. warp')
+  expect(openedArgs.length).toBe(0)
+
+  // 2. /bar (no args) opens native Pane with transparent bg & 16 rows
+  const openRes = await runBar('')
+  expect(openRes.text).toBeUndefined()
+  expect(openedArgs.length).toBe(1)
+  expect(openedArgs[0]).toEqual({
+    id: 'bar-studio',
+    focus: true,
+    closeOnEscape: true,
+    rows: 16,
+    backgroundColor: 'transparent',
+  })
+
+  const PANE_PROPS = {
+    title: 'Aurora 贴纸展板',
+    isFocused: true,
+    bodyColumns: 92,
+    placement: 'inline' as const,
+    scroll: { offset: 0, bodyRows: 16, contentRows: 16 },
+    view: {},
+  }
+  const pane = await $.ui.mount({
+    plugin: 'aurora-statusline',
+    component: 'Pane',
+    requestId: 'bar-studio',
+    surface: 'terminal',
+    props: PANE_PROPS,
+  })
+  expect(await pane.keepsBeneath()).toBe(false)
+
+  const initialPaneText = collectText(await pane.findAll({ type: 'Text' }))
+  expect(initialPaneText).toContain('[进度条 16]')
+  expect(initialPaneText).toContain('PCB 示波电路板')
+  expect(initialPaneText).toContain('DNA 双螺旋')
+  expect(initialPaneText).toContain('日常 36% · 58 tps')
+  // Inline live PCB & DNA bars both render inside the viewport
+  expect(initialPaneText).toMatch(/[\uE9A8-\uE9AB]+[\uE9AC-\uE9AF]+/)
+  expect(initialPaneText).toMatch(/[\uE900-\uE90F]+[\uE920-\uE92F]+/)
+
+  // 3. Mouse wheel scroll advances cursor live inside the mounted Pane & previews DNA
+  await $.ui.scroll({
+    component: 'Pane',
+    requestId: 'bar-studio',
+    offset: 1,
+    by: 1,
+    bodyRows: 16,
+    contentRows: 16,
+    origin: { kind: 'person' },
+  })
+  await clock.advance(100)
+  const afterScroll = collectText(await pane.findAll({ type: 'Text' }))
+  expect(afterScroll).toContain('2/16')
+  expect(afterScroll).toContain('DNA 双螺旋 · 卢瑟福原子核')
+
+  // Narrow width + unfocused hint render cleanly
+  await pane.redraw({ ...PANE_PROPS, bodyColumns: 50, isFocused: false })
+  const narrowText = collectText(await pane.findAll({ type: 'Text' }))
+  expect(narrowText).toContain('展板未聚焦')
+  expect(narrowText).toContain('36%')
+
+  // 4. Closing without confirm (via Esc / close mark) does not write prefs.json and keeps backup intact
+  // (Verify pure key state machine across all 4 tabs, toggles, 3-stage load preview, reset, confirm, cancel)
+  const prefs = createDefaultPrefs()
+  const picker = createPickerState(prefs)
+  picker.open = true
+  expect(stepPickerKey(picker, prefs, 'down')).toBe('redraw')
+  expect(prefs.bar).toBe('dna')
+  expect(stepPickerKey(picker, prefs, 'right')).toBe('redraw')
+  expect(picker.tab).toBe('badge')
+  expect(stepPickerKey(picker, prefs, 'down')).toBe('redraw')
+  expect(prefs.badge).toBe('planet')
+  expect(stepPickerKey(picker, prefs, 'right')).toBe('redraw')
+  expect(picker.tab).toBe('tps')
+  expect(stepPickerKey(picker, prefs, 'down')).toBe('redraw')
+  expect(prefs.tpsMeter).toBe('fft')
+  expect(stepPickerKey(picker, prefs, 'right')).toBe('redraw')
+  expect(picker.tab).toBe('opts')
+  expect(stepPickerKey(picker, prefs, 'down')).toBe('redraw') // left
+  expect(stepPickerKey(picker, prefs, 'down')).toBe('redraw') // right
+  expect(stepPickerKey(picker, prefs, 'down')).toBe('redraw') // footer
+  expect(prefs.badgePos).toBe('footer')
+  expect(stepPickerKey(picker, prefs, 'down')).toBe('redraw') // lowRed
+  expect(stepPickerKey(picker, prefs, 'down')).toBe('redraw') // doppler
+  expect(stepPickerKey(picker, prefs, 'space')).toBe('redraw')
+  expect(prefs.doppler).toBe(true)
+  expect(stepPickerKey(picker, prefs, 'p')).toBe('redraw')
+  expect(picker.previewStage).toBe(1)
+  expect(stepPickerKey(picker, prefs, 'p')).toBe('redraw')
+  expect(picker.previewStage).toBe(2)
+  expect(stepPickerKey(picker, prefs, 'return')).toBe('confirm')
+  expect(stepPickerKey(picker, prefs, 'escape')).toBe('cancel')
+  expect(stepPickerKey(picker, prefs, 'r')).toBe('redraw')
+  expect(prefs.bar).toBe('pcb')
+  expect(prefs.doppler).toBe(false)
+  expect(writeCount).toBe(0)
+
+  // 5. Non-pane surface fallback returns aligned text summary
+  allowOpen = false
+  const fallbackRes = await runBar('')
+  expect(fallbackRes.text).toContain('Aurora 科学状态栏')
+
+  await pane.unmount()
 })

@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/CLIs-Claude%20Code%20%7C%20Codex%20%7C%20agy-89b4fa.svg" alt="Supported CLIs" />
   <img src="https://img.shields.io/badge/Vol.1%2B2-16%20Bars%20%C2%B7%2012%20Badges%20%C2%B7%207%20TPS-e0a8f8.svg" alt="Vol.2 Complete Collection" />
   <img src="https://img.shields.io/badge/Glyphs-718%20Vector%20%2F%20716%20Pixel-fab387.svg" alt="Custom PUA Fonts" />
-  <img src="https://img.shields.io/badge/Tests-17%2F17%20Passing-a6e3a1.svg" alt="Plugin Tests Passing" />
+  <img src="https://img.shields.io/badge/Tests-18%2F18%20Passing-a6e3a1.svg" alt="Plugin Tests Passing" />
   <a href="https://usemagpie.ai/a/t5wqqdbsmc4l4pjn">
     <img src="https://img.shields.io/badge/Online%20Studio-v2.0%20Live-f38ba8.svg" alt="Online Interactive Studio" />
   </a>
@@ -42,7 +42,7 @@
 | **上下文进度条** | 单调的 `███░░░` 静态方块 | **16 套 10fps 满血消耗型科学仪表**（Vol.1 6 款 + Vol.2 10 款），支持 `≥80%` 残血红橙呼吸告警、**多普勒红移光谱**与**物理相变模式** |
 | **小挂件 & TPS 仪** | 静态符号或纯数字 | **12 款旋转科学挂件**（原子核 / 黑洞 / 三棱镜 / 脉冲星 / 3D 晶格等）+ **7 款实时 TPS 仪表**（含随吐字真实甩针的模拟转速表 `gauge`） |
 | **双画风秒切** | 换风格要重写代码 | **矢量原版 & 8-BIT 像素版共用完全相同的码点**，一行代码不改，`-Pixel` 参数一键切换画风 |
-| **皮肤热切换与联动** | 改完脚本要重启 CLI | Claude Code 内敲 **`/bar`**（支持前缀 Tab 补全、`/bar cycle` 满载自动轮换）零 Token 消耗即时秒切，**Codex CLI / `agy CLI` 自动读取 `prefs.json` 同步换肤** |
+| **皮肤热切换与联动** | 改完脚本要重启 CLI | Claude Code 内敲 **`/bar`** 直接弹出原生 `/theme` 同款**交互式实时预览展板**（4 大分页 + 10fps 逐行动态预览 + 极轻量关闭零开销），也支持前缀 Tab 快捷命令与 `/bar cycle` 自动轮换，**Codex CLI / `agy CLI` 自动读取 `prefs.json` 同步换肤** |
 | **TPS & 子代理统计** | 刷新慢、子代理需等结算才入账 | Claude Code 进程内直接读内存 `$.agent.list()`（**零磁盘轮询**），并行子代理区间并集精准算 `avg` / `last tps` |
 | **四分之一窄屏适配** | 窗格拉窄直接换行错位 | **多级自适应退化**：窄屏依次省略装饰图形与次要字段，死守 `tps` / `avg` / Context 百分比，30 列零换行 |
 
@@ -208,9 +208,17 @@ cd aurora-cli-statusline
 
 ---
 
-## 五、命令行实时换肤指南（`/bar` 零重启秒切）
+## 五、命令行实时换肤指南（`/bar` 交互式展板 & 零重启秒切）
 
-在 Claude Code 任意输入框输入 `/bar`（支持 **前缀 + Tab 自动补全**），**不发模型请求、不消耗 Token**，配置保存在 `~/.claude/plugins/local/aurora-statusline/prefs.json`，**Codex CLI** 与 **`agy CLI`** 自动读取联动。
+在 Claude Code 任意输入框直接敲 **`/bar`**，会弹出原生 `/theme` 同款**交互式科学贴纸展板**（透明背景贴合终端壁纸，复用原有单定时器、关闭后零额外渲染与键盘拦截开销）：
+
+- **`↑` / `↓`（或滚轮 / `j` / `k`）**：上下浏览，**每一行直接 10fps 实时动画预览**，同时底部 2 行状态栏与真实状态栏同步试戴
+- **`←` / `→`（或 `Tab`）**：切换 4 大分类页签（`进度条 16` · `小挂件 12` · `TPS 仪 7` · `位置与开关`）
+- **`Space`**：在「位置与开关」页开关残血告警 / 多普勒红移 / 物理相变 / 满载轮换
+- **`p`**：循环切换 3 档负载预览态（`日常 36%` → `中载 62%` → `残血 86%`），一眼验收红移、相变与告警效果
+- **`r`**：恢复默认搭配 · **`Enter`**：保存至 `prefs.json`（三端秒同步）并关闭 · **`Esc`**：取消并原样还原
+
+命令行快捷参数同样全部保留（支持 **前缀 + Tab 自动补全**），**不发模型请求、不消耗 Token**，配置保存在 `~/.claude/plugins/local/aurora-statusline/prefs.json`，**Codex CLI** 与 **`agy CLI`** 自动读取联动。
 
 ### 4 套推荐高颜值配方（直接复制）
 
@@ -226,7 +234,8 @@ cd aurora-cli-statusline
 ### 全部 `/bar` 命令速查
 
 ```text
-/bar                                    查看当前搭配与全部 16 条进度条 / 12 挂件 / 7 TPS 仪
+/bar                                    打开原生交互式实时预览展板（/theme 同款透明 Pane）
+/bar status                             输出整齐多列对齐的当前搭配与全部样式速查表
 /bar next                               顺切下一套进度条（1 ~ 16 循环）
 /bar <名称或 1~16>                      切换主进度条（如 /bar gears、/bar feynman、/bar 14）
 /bar badge <挂件名|off> [mid|left|right|footer]   换挂件样式 / 挂载位置（也可直接 /bar prism）

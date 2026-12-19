@@ -169,6 +169,53 @@ type AnimState = {
   prefsLoaded: boolean
 }
 
+type PickerTab = 'bar' | 'badge' | 'tps' | 'opts'
+
+type PickerState = {
+  open: boolean
+  tab: PickerTab
+  index: number
+  scroll: number
+  previewStage: 0 | 1 | 2
+  backup: ThemePrefs
+  committed: boolean
+}
+
+const BAR_PANE_ID = 'bar-studio'
+const PICKER_TABS: readonly PickerTab[] = ['bar', 'badge', 'tps', 'opts']
+const PICKER_TAB_LABELS: Record<PickerTab, string> = {
+  bar: '进度条 16',
+  badge: '小挂件 12',
+  tps: 'TPS 仪 7',
+  opts: '位置与开关',
+}
+const PICKER_PREVIEW_STAGES: readonly {
+  readonly pct: number
+  readonly tps: number
+  readonly avg: number
+  readonly label: string
+}[] = [
+  { pct: 36, tps: 58, avg: 32, label: '日常 36% · 58 tps' },
+  { pct: 62, tps: 74, avg: 38, label: '中载 62% · 74 tps' },
+  { pct: 86, tps: 92, avg: 41, label: '残血 86% · 92 tps' },
+]
+const PICKER_VIEW_ROWS = 7
+const PICKER_OPTS_ITEMS: readonly {
+  readonly kind: 'pos' | 'toggle'
+  readonly key: BadgePos | 'lowRed' | 'doppler' | 'phaseShift' | 'cycle'
+  readonly label: string
+  readonly desc: string
+}[] = [
+  { kind: 'pos', key: 'mid', label: '挂件位置 · 强度与供应商之间', desc: 'mid（默认：xhigh · 挂件 · Google）' },
+  { kind: 'pos', key: 'left', label: '挂件位置 · 模型名最左侧', desc: 'left（挂件 · gemini-4-neon）' },
+  { kind: 'pos', key: 'right', label: '挂件位置 · Token 计数左侧', desc: 'right（挂件 · 51.40M tokens）' },
+  { kind: 'pos', key: 'footer', label: '挂件位置 · 底部会话模式栏', desc: 'footer（SessionMode 代理行）' },
+  { kind: 'toggle', key: 'lowRed', label: '残血红橙呼吸告警', desc: '上下文 ≥80% 自动变暖红脉冲' },
+  { kind: 'toggle', key: 'doppler', label: '多普勒红移光谱', desc: '0% 蓝移 → 50% 翠金 → 80%+ 深红' },
+  { kind: 'toggle', key: 'phaseShift', label: '物理相变模式', desc: '0% 曲速 → 40% 眼图 → 75%+ 引力波' },
+  { kind: 'toggle', key: 'cycle', label: '满载自动轮换', desc: '≥95% 满载或 /compact /clear 切下款' },
+]
+
 const ANSI_RE = /\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g
 
 const PALETTE = {
@@ -387,7 +434,7 @@ const BADGE_POS_LABELS: Record<BadgePos, string> = {
 const CYCLE_TRIGGER_PCT = 95
 const CYCLE_RESET_PCT = 80
 
-function createDefaultPrefs(): ThemePrefs {
+export function createDefaultPrefs(): ThemePrefs {
   return {
     bar: 'pcb',
     badge: 'atom',
@@ -1640,15 +1687,244 @@ function buildTpsMeterSpan(
   }
 }
 
+function padDisplay(text: string, targetWidth: number): string {
+  const w = displayWidth(text)
+  if (w >= targetWidth) return truncateDisplay(text, targetWidth)
+  return text + ' '.repeat(targetWidth - w)
+}
+
 function formatPrefsSummary(prefs: ThemePrefs): string {
-  const barList = BAR_ORDER.map((b, idx) => `${idx + 1}:${b}${b === prefs.bar ? '✓' : ''}`).join(' ')
+  const onOff = (v: boolean) => (v ? '开' : '关')
+  const badgeIcon = prefs.badge === 'off' ? '•' : buildBadgeGlyph(prefs.badge, 0)
+  const barGridLines: string[] = []
+  const cols = 4
+  for (let r = 0; r < BAR_ORDER.length; r += cols) {
+    const row = BAR_ORDER.slice(r, r + cols)
+      .map((b, c) => {
+        const num = String(r + c + 1).padStart(2, ' ')
+        const mark = b === prefs.bar ? '✓' : ' '
+        return padDisplay(`${num}.${mark}${b}`, 16)
+      })
+      .join(' ')
+      .trimEnd()
+    barGridLines.push(`  ${row}`)
+  }
   return [
-    `当前状态栏贴纸：进度条=${BAR_LABELS[prefs.bar]}(${prefs.bar}) · 徽章=${BADGE_LABELS[prefs.badge]}(${prefs.badge}/${prefs.badgePos}) · TPS仪=${TPS_METER_LABELS[prefs.tpsMeter]}(${prefs.tpsMeter}) · 残血告警=${prefs.lowRed ? '开' : '关'} · 满载轮换=${prefs.cycle ? '开' : '关'} · 多普勒=${prefs.doppler ? '开' : '关'} · 物理相变=${prefs.phaseShift ? '开' : '关'}`,
-    `16 款进度条：${barList}`,
-    `12 款挂件：/bar badge atom|planet|cradle|radar|benzene|isotope|helix|prism|pulsar|pendulum|magnet|crystal|off  位置：mid|left|right|footer`,
-    `7 款 TPS 仪：/bar tps ecg|fft|gyro|cradle|osc|gauge|binary|off`,
-    `动态模式：/bar cycle [on|off] · /bar red [on|off] · /bar doppler [on|off] · /bar phase [on|off] · /bar reset`,
+    `Aurora 科学状态栏 · 当前配置（直接输入 /bar 可打开交互式预览展板）`,
+    `  进度条  ${padDisplay(`${BAR_LABELS[prefs.bar]} (${prefs.bar})`, 28)}  挂件    ${badgeIcon} ${BADGE_LABELS[prefs.badge]} (${prefs.badge}/${prefs.badgePos})`,
+    `  TPS 仪  ${padDisplay(`${TPS_METER_LABELS[prefs.tpsMeter]} (${prefs.tpsMeter})`, 28)}  开关    残血:${onOff(prefs.lowRed)} · 多普勒:${onOff(prefs.doppler)} · 相变:${onOff(prefs.phaseShift)} · 轮换:${onOff(prefs.cycle)}`,
+    `  进度条列表（/bar <名或编号> | /bar next）：`,
+    ...barGridLines,
+    `  挂件    atom | planet | cradle | radar | benzene | isotope | helix | prism | pulsar | pendulum | magnet | crystal | off`,
+    `  TPS 仪  ecg | fft | gyro | cradle | osc | gauge | binary | off    位置  mid | left | right | footer`,
+    `  动态    /bar red [on|off] · /bar doppler [on|off] · /bar phase [on|off] · /bar cycle [on|off] · /bar reset`,
   ].join('\n')
+}
+
+export function createPickerState(prefs: ThemePrefs): PickerState {
+  return {
+    open: false,
+    tab: 'bar',
+    index: Math.max(0, BAR_ORDER.indexOf(prefs.bar)),
+    scroll: 0,
+    previewStage: 0,
+    backup: { ...prefs },
+    committed: false,
+  }
+}
+
+function pickerItemCount(tab: PickerTab): number {
+  if (tab === 'bar') return BAR_ORDER.length
+  if (tab === 'badge') return BADGE_ORDER.length
+  if (tab === 'tps') return TPS_METER_ORDER.length
+  return PICKER_OPTS_ITEMS.length
+}
+
+function pickerSelectedIndexForTab(tab: PickerTab, prefs: ThemePrefs): number {
+  if (tab === 'bar') return Math.max(0, BAR_ORDER.indexOf(prefs.bar))
+  if (tab === 'badge') return Math.max(0, BADGE_ORDER.indexOf(prefs.badge))
+  if (tab === 'tps') return Math.max(0, TPS_METER_ORDER.indexOf(prefs.tpsMeter))
+  return Math.max(0, BADGE_POS_ORDER.indexOf(prefs.badgePos))
+}
+
+function clampPickerScroll(picker: PickerState): void {
+  const total = pickerItemCount(picker.tab)
+  const maxScroll = Math.max(0, total - PICKER_VIEW_ROWS)
+  if (picker.index < picker.scroll) {
+    picker.scroll = picker.index
+  } else if (picker.index >= picker.scroll + PICKER_VIEW_ROWS) {
+    picker.scroll = picker.index - PICKER_VIEW_ROWS + 1
+  }
+  picker.scroll = Math.max(0, Math.min(maxScroll, picker.scroll))
+}
+
+function applyPickerCursorPreview(picker: PickerState, prefs: ThemePrefs): void {
+  if (picker.tab === 'bar') {
+    const nextBar = BAR_ORDER[picker.index]
+    if (nextBar) {
+      prefs.bar = nextBar
+      prefs.phaseShift = false
+    }
+  } else if (picker.tab === 'badge') {
+    const nextBadge = BADGE_ORDER[picker.index]
+    if (nextBadge) prefs.badge = nextBadge
+  } else if (picker.tab === 'tps') {
+    const nextTps = TPS_METER_ORDER[picker.index]
+    if (nextTps) prefs.tpsMeter = nextTps
+  } else {
+    const item = PICKER_OPTS_ITEMS[picker.index]
+    if (item && item.kind === 'pos') {
+      prefs.badgePos = item.key as BadgePos
+    }
+  }
+}
+
+function togglePickerCurrentOpt(picker: PickerState, prefs: ThemePrefs): boolean {
+  if (picker.tab !== 'opts') return false
+  const item = PICKER_OPTS_ITEMS[picker.index]
+  if (!item) return false
+  if (item.kind === 'pos') {
+    prefs.badgePos = item.key as BadgePos
+    return true
+  }
+  const k = item.key as 'lowRed' | 'doppler' | 'phaseShift' | 'cycle'
+  prefs[k] = !prefs[k]
+  return true
+}
+
+function movePickerTab(picker: PickerState, prefs: ThemePrefs, delta: number): void {
+  const idx = PICKER_TABS.indexOf(picker.tab)
+  const nextIdx = (((idx + delta) % PICKER_TABS.length) + PICKER_TABS.length) % PICKER_TABS.length
+  picker.tab = PICKER_TABS[nextIdx]!
+  picker.index = pickerSelectedIndexForTab(picker.tab, prefs)
+  picker.scroll = 0
+  clampPickerScroll(picker)
+}
+
+function movePickerCursor(picker: PickerState, prefs: ThemePrefs, delta: number): void {
+  const total = pickerItemCount(picker.tab)
+  if (total <= 0) return
+  picker.index = (((picker.index + delta) % total) + total) % total
+  clampPickerScroll(picker)
+  applyPickerCursorPreview(picker, prefs)
+}
+
+export function stepPickerKey(
+  picker: PickerState,
+  prefs: ThemePrefs,
+  key: string,
+  shift = false,
+): 'redraw' | 'confirm' | 'cancel' | 'pass' {
+  if (key === 'up' || key === 'k') {
+    movePickerCursor(picker, prefs, -1)
+    return 'redraw'
+  }
+  if (key === 'down' || key === 'j') {
+    movePickerCursor(picker, prefs, 1)
+    return 'redraw'
+  }
+  if (key === 'pageup') {
+    movePickerCursor(picker, prefs, -PICKER_VIEW_ROWS)
+    return 'redraw'
+  }
+  if (key === 'pagedown') {
+    movePickerCursor(picker, prefs, PICKER_VIEW_ROWS)
+    return 'redraw'
+  }
+  if (key === 'left' || key === 'h' || (key === 'tab' && shift)) {
+    movePickerTab(picker, prefs, -1)
+    return 'redraw'
+  }
+  if (key === 'right' || key === 'l' || key === 'tab') {
+    movePickerTab(picker, prefs, 1)
+    return 'redraw'
+  }
+  if (key === ' ' || key === 'space') {
+    if (picker.tab === 'opts') {
+      togglePickerCurrentOpt(picker, prefs)
+    }
+    return 'redraw'
+  }
+  if (key === 'p' || key === 'P') {
+    picker.previewStage = ((picker.previewStage + 1) % 3) as 0 | 1 | 2
+    return 'redraw'
+  }
+  if (key === 'r' || key === 'R') {
+    Object.assign(prefs, createDefaultPrefs())
+    picker.index = pickerSelectedIndexForTab(picker.tab, prefs)
+    clampPickerScroll(picker)
+    return 'redraw'
+  }
+  if (key === 'return' || key === 'enter') {
+    return 'confirm'
+  }
+  if (key === 'escape') {
+    return 'cancel'
+  }
+  return 'pass'
+}
+
+async function openBarStudio(
+  $: EngineInterface,
+  anim: AnimState,
+  live: LiveState,
+  prefs: ThemePrefs,
+  picker: PickerState,
+): Promise<boolean> {
+  picker.backup = { ...prefs }
+  picker.committed = false
+  picker.tab = 'bar'
+  picker.index = Math.max(0, BAR_ORDER.indexOf(prefs.bar))
+  picker.scroll = 0
+  clampPickerScroll(picker)
+  picker.previewStage = 0
+  picker.open = true
+  ensureTicker($, anim, live, prefs, picker)
+  try {
+    const res = await $.ui.open({
+      id: BAR_PANE_ID,
+      title: 'Aurora 贴纸展板',
+      focus: true,
+      closeOnEscape: true,
+      holdToasts: true,
+      backgroundColor: 'transparent',
+      rows: 16,
+    })
+    if (!res.isPlaced) {
+      picker.open = false
+      return false
+    }
+    $.ui.invalidate('ui.render')
+    return true
+  } catch {
+    picker.open = false
+    return false
+  }
+}
+
+function confirmAndCloseBarStudio(
+  $: EngineInterface,
+  prefs: ThemePrefs,
+  picker: PickerState,
+): void {
+  picker.committed = true
+  picker.open = false
+  void savePrefs($, prefs)
+  void $.ui.close({ id: BAR_PANE_ID, value: 'saved' }).catch(() => {})
+  $.ui.invalidate('ui.render')
+}
+
+function cancelAndCloseBarStudio(
+  $: EngineInterface,
+  prefs: ThemePrefs,
+  picker: PickerState,
+): void {
+  if (!picker.committed) {
+    Object.assign(prefs, picker.backup)
+  }
+  picker.open = false
+  void $.ui.close({ id: BAR_PANE_ID }).catch(() => {})
+  $.ui.invalidate('ui.render')
 }
 
 function countActiveSubagentSteps(live: LiveState): number {
@@ -1857,8 +2133,8 @@ function registerBarCommandOnce($: EngineInterface, anim: AnimState): void {
   $.command
     .register({
       name: 'bar',
-      description: '实时切换状态栏科学贴纸（进度条 / 徽章 / TPS 示波器 / 满载轮换）',
-      argumentHint: '[pcb|dna|ecg|quantum|solenoid|vernier|next|cycle | badge ... | tps ...]',
+      description: '打开交互式科学贴纸展板，或快捷切换 16 款进度条 / 12 款挂件 / 7 款 TPS 仪',
+      argumentHint: '[status | <1-16|风格名> | badge ... | tps ... | doppler | phase | cycle | reset]',
       immediate: true,
       isTerminalOnly: true,
     })
@@ -1867,7 +2143,13 @@ function registerBarCommandOnce($: EngineInterface, anim: AnimState): void {
     })
 }
 
-function ensureTicker($: EngineInterface, anim: AnimState, live: LiveState, prefs: ThemePrefs): void {
+function ensureTicker(
+  $: EngineInterface,
+  anim: AnimState,
+  live: LiveState,
+  prefs: ThemePrefs,
+  picker?: PickerState,
+): void {
   loadPrefsOnce($, anim, prefs)
   registerBarCommandOnce($, anim)
   if (anim.ticker) return
@@ -1875,17 +2157,20 @@ function ensureTicker($: EngineInterface, anim: AnimState, live: LiveState, pref
   anim.ticker = $.clock.every(TICK_MS, () => {
     const streaming = live.activeSteps.size > 0
     const activeAgents = Math.max(live.runningAgentCount, countActiveSubagentSteps(live))
+    const studioOpen = Boolean(picker && picker.open)
     const busy = anim.lastWorking || streaming || activeAgents > 0
-    anim.phase += busy ? 0.16 : 0.09
+    anim.phase += busy || studioOpen ? 0.16 : 0.09
     if (streaming) {
       live.nowMs += TICK_MS
       live.liveTps = computeLiveTps(live)
       const tpsForEcg = live.liveTps ?? live.lastSettledTps ?? 20
       anim.ecgPhase += 0.35 + Math.min(1.45, (tpsForEcg / 120) * 1.45)
+    } else if (studioOpen) {
+      anim.ecgPhase += 0.72
     } else if (busy) {
       anim.ecgPhase += 0.35
     }
-    anim.atomPhase += busy ? 0.72 : 0.24
+    anim.atomPhase += busy || studioOpen ? 0.72 : 0.24
     anim.agentSyncTicks += 1
     const syncEvery = busy ? AGENT_SYNC_ACTIVE_TICKS : AGENT_SYNC_IDLE_TICKS
     if (anim.agentSyncTicks >= syncEvery) {
@@ -1919,10 +2204,11 @@ export const register: Register = (on) => {
   }
   const live: LiveState = createLiveState()
   const prefs: ThemePrefs = createDefaultPrefs()
+  const picker: PickerState = createPickerState(prefs)
 
   on('session.start', ($, e, next) => {
     if (e.surface === 'terminal') {
-      ensureTicker($, anim, live, prefs)
+      ensureTicker($, anim, live, prefs, picker)
     }
     return next(e)
   })
@@ -1935,9 +2221,12 @@ export const register: Register = (on) => {
     if (e.reason === 'clear' && prefs.cycle) {
       triggerCycleAdvance($, prefs)
     }
-    if (e.reason !== 'clear' && e.reason !== 'resume' && anim.ticker) {
-      anim.ticker.cancel()
-      anim.ticker = null
+    if (e.reason !== 'clear' && e.reason !== 'resume') {
+      picker.open = false
+      if (anim.ticker) {
+        anim.ticker.cancel()
+        anim.ticker = null
+      }
     }
     return next(e)
   })
@@ -1980,7 +2269,12 @@ export const register: Register = (on) => {
     const picked = suggestions[0]!
     const afterCursor = box.text.slice(box.cursor)
     const needsSpace =
-      (picked.text === 'badge' || picked.text === 'tps' || picked.text === 'red' || picked.text === 'cycle') &&
+      (picked.text === 'badge' ||
+        picked.text === 'tps' ||
+        picked.text === 'red' ||
+        picked.text === 'cycle' ||
+        picked.text === 'doppler' ||
+        picked.text === 'phase') &&
       !/^\s/.test(afterCursor)
     const replacement = needsSpace ? `${picked.text} ` : picked.text
     const newText = `${box.text.slice(0, prefixStart)}${replacement}${afterCursor}`
@@ -1993,7 +2287,12 @@ export const register: Register = (on) => {
 
   on('command.run', { command: 'bar' }, async ($, e) => {
     const rawArgs = (e.args ?? '').trim().toLowerCase()
-    if (!rawArgs || rawArgs === 'list' || rawArgs === 'help' || rawArgs === 'status') {
+    if (!rawArgs) {
+      const opened = await openBarStudio($, anim, live, prefs, picker)
+      if (opened) return {}
+      return { text: formatPrefsSummary(prefs) }
+    }
+    if (rawArgs === 'list' || rawArgs === 'help' || rawArgs === 'status') {
       return { text: formatPrefsSummary(prefs) }
     }
 
@@ -2119,6 +2418,352 @@ export const register: Register = (on) => {
     return {
       text: `已切换：进度条=${BAR_LABELS[prefs.bar]}(${prefs.bar}) · 徽章=${BADGE_LABELS[prefs.badge]}(${prefs.badge}/${prefs.badgePos}) · TPS仪=${TPS_METER_LABELS[prefs.tpsMeter]}(${prefs.tpsMeter}) · 残血告警=${prefs.lowRed ? '开' : '关'} · 满载轮换=${prefs.cycle ? '开' : '关'} · 多普勒=${prefs.doppler ? '开' : '关'} · 相变=${prefs.phaseShift ? '开' : '关'}`,
     }
+  })
+
+  on('ui.close', { id: BAR_PANE_ID }, ($, e, next) => {
+    if (picker.open) {
+      if (!picker.committed) {
+        Object.assign(prefs, picker.backup)
+      }
+      picker.open = false
+      $.ui.invalidate('ui.render')
+    }
+    return next(e)
+  }).catch((_, e, next) => next(e))
+
+  on('ui.scroll', { requestId: BAR_PANE_ID }, ($, e, next) => {
+    if (!picker.open) return next(e)
+    const dir = e.by > 0 ? 1 : e.by < 0 ? -1 : 0
+    if (dir !== 0) {
+      movePickerCursor(picker, prefs, dir)
+      $.ui.invalidate('ui.render')
+    }
+    return {}
+  }).catch((_, e, next) => next(e))
+
+  on('ui.key', { component: 'Pane', requestId: BAR_PANE_ID }, ($, e, next) => {
+    if (!picker.open) return next(e)
+    if (e.ctrl || e.meta) return next(e)
+    const outcome = stepPickerKey(picker, prefs, e.key, Boolean(e.shift))
+    if (outcome === 'redraw') {
+      $.ui.invalidate('ui.render')
+      return {}
+    }
+    if (outcome === 'confirm') {
+      confirmAndCloseBarStudio($, prefs, picker)
+      return {}
+    }
+    if (outcome === 'cancel') {
+      cancelAndCloseBarStudio($, prefs, picker)
+      return {}
+    }
+    return next(e)
+  })
+
+  on('ui.render', { component: 'Pane', requestId: BAR_PANE_ID }, ($, e, next) => {
+    if (e.surface !== 'terminal' || !picker.open) return next(e)
+    const { Box, Text } = $.ui.resolve(e)
+    const cols = Math.max(44, Math.min(104, e.props.bodyColumns || 80))
+    const rule = '─'.repeat(cols)
+    const dashed = '╌'.repeat(cols)
+    const phase = anim.phase
+    const stage = PICKER_PREVIEW_STAGES[picker.previewStage]!
+    const previewPct = stage.pct
+    const previewTps = stage.tps
+    const previewAvg = stage.avg
+
+    const renderPlainSpans = (spans: readonly Span[]) =>
+      spans.map((s) => (
+        <Text color={rgbHex(s.rgb)} weight={s.bold ? 'semibold' : undefined} wrap="clip">
+          {s.text}
+        </Text>
+      ))
+
+    // 1. Header + Tabs
+    const tabNodes = PICKER_TABS.map((t, idx) => {
+      const active = t === picker.tab
+      const label = active ? `[${PICKER_TAB_LABELS[t]}]` : ` ${PICKER_TAB_LABELS[t]} `
+      return (
+        <Text
+          color={active ? rgbHex(PALETTE.teal) : rgbHex(PALETTE.dim)}
+          weight={active ? 'semibold' : undefined}
+          wrap="clip"
+        >
+          {idx > 0 ? '  ' : ''}
+          {label}
+        </Text>
+      )
+    })
+
+    // 2. Visible 7-row viewport list with LIVE 10fps inline preview per row!
+    const total = pickerItemCount(picker.tab)
+    const end = Math.min(total, picker.scroll + PICKER_VIEW_ROWS)
+    const listRows = []
+    const miniBarW = Math.max(8, Math.min(18, cols - 35))
+
+    for (let idx = picker.scroll; idx < end; idx += 1) {
+      const focused = idx === picker.index
+      const pointer = focused ? '> ' : '  '
+      const nameColor = focused ? rgbHex(PALETTE.blue) : rgbHex(PALETTE.model)
+      const slugColor = focused ? rgbHex(PALETTE.teal) : rgbHex(PALETTE.dim)
+
+      if (picker.tab === 'bar') {
+        const b = BAR_ORDER[idx]!
+        const active = b === prefs.bar
+        const num = String(idx + 1).padStart(2, '0')
+        const mark = active ? '✓' : ' '
+        const label = padDisplay(`${num} ${BAR_LABELS[b]}`, 20)
+        const slug = padDisplay(b, 10)
+        const barSpans = buildBarSpans(previewPct, miniBarW, phase, b, prefs.lowRed, prefs.doppler, false)
+        listRows.push(
+          <Box flexDirection="row" width={cols}>
+            <Text color={focused ? rgbHex(PALETTE.teal) : rgbHex(PALETTE.dim)} weight={focused ? 'semibold' : undefined} wrap="clip">
+              {pointer}
+            </Text>
+            <Text color={active ? rgbHex(PALETTE.effortFg) : rgbHex(PALETTE.dim)} wrap="clip">
+              {mark}{' '}
+            </Text>
+            <Text color={nameColor} weight={focused ? 'semibold' : undefined} wrap="clip">
+              {label}
+            </Text>
+            <Text color={slugColor} wrap="clip">
+              {slug}
+            </Text>
+            {renderPlainSpans(barSpans)}
+          </Box>,
+        )
+      } else if (picker.tab === 'badge') {
+        const b = BADGE_ORDER[idx]!
+        const active = b === prefs.badge
+        const mark = active ? '✓' : ' '
+        const glyph = b === 'off' ? '• ' : padDisplay(buildBadgeGlyph(b, anim.atomPhase), 2)
+        const gCol = b === 'off' ? PALETTE.dim : badgeColor(b)
+        const label = padDisplay(BADGE_LABELS[b], 18)
+        const slug = padDisplay(b, 11)
+        const widthTag = b === 'off' ? '无' : displayWidth(buildBadgeGlyph(b, 0)) >= 2 ? '2 格无缝' : '1 格紧凑'
+        listRows.push(
+          <Box flexDirection="row" width={cols}>
+            <Text color={focused ? rgbHex(PALETTE.teal) : rgbHex(PALETTE.dim)} weight={focused ? 'semibold' : undefined} wrap="clip">
+              {pointer}
+            </Text>
+            <Text color={active ? rgbHex(PALETTE.effortFg) : rgbHex(PALETTE.dim)} wrap="clip">
+              {mark}{' '}
+            </Text>
+            <Text color={rgbHex(gCol)} wrap="clip">
+              {glyph}{'  '}
+            </Text>
+            <Text color={nameColor} weight={focused ? 'semibold' : undefined} wrap="clip">
+              {label}
+            </Text>
+            <Text color={slugColor} wrap="clip">
+              {slug}
+            </Text>
+            <Text color={rgbHex(PALETTE.dim)} wrap="clip">
+              {truncateDisplay(widthTag, Math.max(0, cols - 37))}
+            </Text>
+          </Box>,
+        )
+      } else if (picker.tab === 'tps') {
+        const m = TPS_METER_ORDER[idx]!
+        const active = m === prefs.tpsMeter
+        const mark = active ? '✓' : ' '
+        const meter = buildTpsMeterSpan(m, true, previewTps, anim.ecgPhase, tpsColor(String(previewTps)))
+        const meterPad = meter ? ' '.repeat(Math.max(0, 5 - meter.width)) : '     '
+        const label = padDisplay(TPS_METER_LABELS[m], 18)
+        const slug = padDisplay(m, 10)
+        listRows.push(
+          <Box flexDirection="row" width={cols}>
+            <Text color={focused ? rgbHex(PALETTE.teal) : rgbHex(PALETTE.dim)} weight={focused ? 'semibold' : undefined} wrap="clip">
+              {pointer}
+            </Text>
+            <Text color={active ? rgbHex(PALETTE.effortFg) : rgbHex(PALETTE.dim)} wrap="clip">
+              {mark}{' '}
+            </Text>
+            {meter ? (
+              <Text color={rgbHex(meter.span.rgb)} wrap="clip">
+                {meter.span.text}
+                {meterPad}
+              </Text>
+            ) : (
+              <Text color={rgbHex(PALETTE.dim)} wrap="clip">
+                {'--   '}
+              </Text>
+            )}
+            <Text color={nameColor} weight={focused ? 'semibold' : undefined} wrap="clip">
+              {label}
+            </Text>
+            <Text color={slugColor} wrap="clip">
+              {slug}
+            </Text>
+          </Box>,
+        )
+      } else {
+        const item = PICKER_OPTS_ITEMS[idx]!
+        const isPos = item.kind === 'pos'
+        const active = isPos
+          ? prefs.badgePos === item.key
+          : Boolean(prefs[item.key as 'lowRed' | 'doppler' | 'phaseShift' | 'cycle'])
+        const pill = isPos ? (active ? '  ●  ' : '  ○  ') : active ? '[开] ' : '[关] '
+        const pillCol = active ? rgbHex(PALETTE.green) : rgbHex(PALETTE.dim)
+        const label = padDisplay(item.label, 28)
+        listRows.push(
+          <Box flexDirection="row" width={cols}>
+            <Text color={focused ? rgbHex(PALETTE.teal) : rgbHex(PALETTE.dim)} weight={focused ? 'semibold' : undefined} wrap="clip">
+              {pointer}
+            </Text>
+            <Text color={pillCol} weight={active ? 'semibold' : undefined} wrap="clip">
+              {pill}
+            </Text>
+            <Text color={nameColor} weight={focused ? 'semibold' : undefined} wrap="clip">
+              {label}
+            </Text>
+            <Text color={rgbHex(PALETTE.dim)} wrap="clip">
+              {truncateDisplay(item.desc, Math.max(6, cols - 36))}
+            </Text>
+          </Box>,
+        )
+      }
+    }
+
+    const moreAbove = picker.scroll > 0 ? '↑' : ' '
+    const moreBelow = end < total ? '↓' : ' '
+    const scrollHint = `${moreAbove}${moreBelow} ${picker.index + 1}/${total}   预览态：${stage.label}`
+
+    // 3. Full Live 2-Line StatusLine Preview (exact real-time combo!)
+    const prevBadgeGlyph = prefs.badge !== 'off' ? buildBadgeGlyph(prefs.badge, anim.atomPhase) : ''
+    const prevBadgeCol = badgeColor(prefs.badge)
+    const prevL1: Span[] = []
+    if (prevBadgeGlyph && prefs.badgePos === 'left') {
+      prevL1.push({ text: prevBadgeGlyph, rgb: prevBadgeCol, sheen: 0 }, { text: ' ', rgb: PALETTE.dim, sheen: 0 })
+    }
+    prevL1.push({ text: 'gemini-4-neon', rgb: PALETTE.model, sheen: 0, bold: true })
+    if (cols >= 62) {
+      prevL1.push({ text: '-cc-format ', rgb: PALETTE.modelMuted, sheen: 0 })
+    } else {
+      prevL1.push({ text: ' ', rgb: PALETTE.dim, sheen: 0 })
+    }
+    prevL1.push({ text: 'xhigh', rgb: PALETTE.effortFg, sheen: 0, bold: true })
+    if (prevBadgeGlyph && prefs.badgePos === 'mid') {
+      prevL1.push(
+        { text: ' ', rgb: PALETTE.dim, sheen: 0 },
+        { text: prevBadgeGlyph, rgb: prevBadgeCol, sheen: 0 },
+        { text: ' ', rgb: PALETTE.dim, sheen: 0 },
+        { text: 'Google', rgb: PALETTE.modelSub, sheen: 0 },
+      )
+    } else {
+      prevL1.push({ text: SEP_TEXT, rgb: PALETTE.rule, sheen: 0 }, { text: 'Google', rgb: PALETTE.modelSub, sheen: 0 })
+    }
+
+    const prevR1: Span[] = []
+    if (prevBadgeGlyph && prefs.badgePos === 'right') {
+      prevR1.push({ text: prevBadgeGlyph, rgb: prevBadgeCol, sheen: 0 }, { text: ' · ', rgb: PALETTE.rule, sheen: 0 })
+    }
+    prevR1.push(
+      { text: '51.40M', rgb: PALETTE.blue, sheen: 0, bold: true },
+      { text: cols >= 54 ? ' tokens' : ' tok', rgb: PALETTE.dim, sheen: 0 },
+    )
+
+    const prevMeter = buildTpsMeterSpan(prefs.tpsMeter, true, previewTps, anim.ecgPhase, tpsColor(String(previewTps)))
+    const prevR2: Span[] = []
+    if (prevMeter) {
+      prevR2.push(prevMeter.span, { text: ' ', rgb: PALETTE.dim, sheen: 0 })
+    }
+    prevR2.push(
+      { text: String(previewTps), rgb: tpsColor(String(previewTps)), sheen: 0, bold: true },
+      { text: ' tps  ', rgb: PALETTE.dim, sheen: 0 },
+      { text: 'avg ', rgb: PALETTE.dim, sheen: 0 },
+      { text: String(previewAvg), rgb: PALETTE.yellow, sheen: 0 },
+    )
+
+    const showCache = cols >= 68
+    const prevR2W = prevR2.reduce((sum, s) => sum + displayWidth(s.text), 0)
+    const fixedL2W =
+      displayWidth('1M Context ') +
+      displayWidth(` ${previewPct}%`) +
+      (showCache ? displayWidth(' · cache 63%') : 0)
+    const prevBarW = Math.max(6, Math.min(20, cols - fixedL2W - prevR2W - 3))
+    const prevL2: Span[] = [
+      { text: '1M ', rgb: PALETTE.teal, sheen: 0, bold: true },
+      { text: 'Context ', rgb: PALETTE.dim, sheen: 0 },
+      ...buildBarSpans(previewPct, prevBarW, phase, prefs.bar, prefs.lowRed, prefs.doppler, prefs.phaseShift),
+      { text: ` ${previewPct}%`, rgb: previewPct >= 80 ? PALETTE.coral : PALETTE.orange, sheen: 0, bold: true },
+    ]
+    if (showCache) {
+      prevL2.push(
+        { text: ' · ', rgb: PALETTE.rule, sheen: 0 },
+        { text: 'cache ', rgb: PALETTE.dim, sheen: 0 },
+        { text: '63%', rgb: PALETTE.green, sheen: 0 },
+      )
+    }
+
+    const footerHelp = !e.props.isFocused
+      ? '展板未聚焦 · 点击展板或按 Ctrl+X Tab 切回聚焦操作 · Esc 关闭'
+      : picker.tab === 'opts'
+        ? '↑/↓ 移动 · Space 切换开关 · ←/→/Tab 换分类 · p 切负载预览 · r 重置 · Enter 保存 · Esc 取消'
+        : '↑/↓ 实时预览 · ←/→/Tab 换分类 · p 切负载预览(36/62/86%) · r 重置 · Enter 保存 · Esc 取消'
+
+    return (
+      <Box flexDirection="column" width={cols}>
+        <Box flexDirection="row" justifyContent="space-between" width={cols}>
+          <Text color={rgbHex(PALETTE.model)} weight="semibold" wrap="clip">
+            Aurora 科学贴纸展板
+          </Text>
+          <Text color={rgbHex(PALETTE.dim)} wrap="clip">
+            {truncateDisplay(`${BAR_LABELS[prefs.bar]} · ${BADGE_LABELS[prefs.badge]} · ${TPS_METER_LABELS[prefs.tpsMeter]}`, Math.max(12, cols - 22))}
+          </Text>
+        </Box>
+        <Box flexDirection="row" width={cols}>
+          {tabNodes}
+        </Box>
+        <Text color={rgbHex(PALETTE.rule)} wrap="clip">
+          {rule}
+        </Text>
+        {listRows}
+        <Box flexDirection="row" justifyContent="space-between" width={cols}>
+          <Text color={rgbHex(PALETTE.dim)} wrap="clip">
+            {truncateDisplay(scrollHint, prevBadgeGlyph && prefs.badgePos === 'footer' ? Math.max(20, cols - 22) : cols)}
+          </Text>
+          {prevBadgeGlyph && prefs.badgePos === 'footer' ? (
+            <Box flexDirection="row" flexShrink={0}>
+              <Text color={rgbHex(PALETTE.dim)} wrap="clip">
+                {'底部栏 '}
+              </Text>
+              <Text color={rgbHex(prevBadgeCol)} wrap="clip">
+                {prevBadgeGlyph}
+              </Text>
+              <Text color={rgbHex(PALETTE.dim)} wrap="clip">
+                {' · 3 agents'}
+              </Text>
+            </Box>
+          ) : null}
+        </Box>
+        <Text color={rgbHex(PALETTE.rule)} wrap="clip">
+          {dashed}
+        </Text>
+        <Box flexDirection="row" justifyContent="space-between" width={cols}>
+          <Box flexDirection="row" flexShrink={0}>
+            {renderPlainSpans(prevL1)}
+          </Box>
+          <Box flexDirection="row" flexShrink={0}>
+            {renderPlainSpans(prevR1)}
+          </Box>
+        </Box>
+        <Box flexDirection="row" justifyContent="space-between" width={cols}>
+          <Box flexDirection="row" flexShrink={0}>
+            {renderPlainSpans(prevL2)}
+          </Box>
+          <Box flexDirection="row" flexShrink={0}>
+            {renderPlainSpans(prevR2)}
+          </Box>
+        </Box>
+        <Text color={rgbHex(PALETTE.rule)} wrap="clip">
+          {dashed}
+        </Text>
+        <Text color={rgbHex(PALETTE.dim)} wrap="clip">
+          {truncateDisplay(footerHelp, cols)}
+        </Text>
+      </Box>
+    )
   })
 
   on('ui.render', { component: 'SessionMode' }, ($, e, next) => {
