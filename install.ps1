@@ -1,6 +1,19 @@
 ﻿[CmdletBinding()]
 param(
   [switch]$Pixel,
+  [ValidateSet('', 'pcb','dna','ecg','quantum','solenoid','vernier','eye','fiber','tape','polymer','axon','chirp','vortex','gears','feynman','warp')]
+  [string]$Bar = '',
+  [ValidateSet('', 'atom','planet','cradle','radar','benzene','isotope','helix','prism','pulsar','pendulum','magnet','crystal','off')]
+  [string]$Badge = '',
+  [ValidateSet('', 'mid','left','right','footer')]
+  [string]$BadgePos = '',
+  [ValidateSet('', 'ecg','fft','gyro','cradle','osc','gauge','binary','off')]
+  [string]$TpsMeter = '',
+  [switch]$NoLowRed,
+  [switch]$Doppler,
+  [switch]$PhaseShift,
+  [switch]$Cycle,
+  [switch]$PresetOnly,
   [switch]$Uninstall,
   [switch]$DryRun,
   [switch]$SkipWT,
@@ -122,6 +135,57 @@ Write-Host "=== Aurora Science CLI Statusline Installer ===" -ForegroundColor Cy
 Write-Host "字体风格: $modeLabel"
 Write-Host "仓库目录: $RepoRoot"
 if ($DryRun) { Write-Host "[DryRun] 仅预览，不写入文件" -ForegroundColor Yellow }
+
+$hasPreset = ($Bar -ne '') -or ($Badge -ne '') -or ($BadgePos -ne '') -or ($TpsMeter -ne '') -or $NoLowRed -or $Doppler -or $PhaseShift -or $Cycle
+
+function Write-AuroraPrefs {
+  $ccPluginDir = Join-Path $HOME '.claude\plugins\local\aurora-statusline'
+  $prefsPath = Join-Path $ccPluginDir 'prefs.json'
+  $prefs = [ordered]@{
+    bar        = 'pcb'
+    badge      = 'atom'
+    badgePos   = 'mid'
+    tpsMeter   = 'ecg'
+    lowRed     = $true
+    cycle      = $false
+    doppler    = $false
+    phaseShift = $false
+  }
+  if (Test-Path $prefsPath) {
+    try {
+      $old = Get-Content -Raw -Encoding UTF8 $prefsPath | ConvertFrom-Json
+      foreach ($k in @('bar','badge','badgePos','tpsMeter','lowRed','cycle','doppler','phaseShift')) {
+        if ($old.PSObject.Properties.Name -contains $k -and $null -ne $old.$k) {
+          $prefs[$k] = $old.$k
+        }
+      }
+    } catch {}
+  }
+  if ($Bar -ne '')      { $prefs['bar'] = $Bar }
+  if ($Badge -ne '')    { $prefs['badge'] = $Badge }
+  if ($BadgePos -ne '') { $prefs['badgePos'] = $BadgePos }
+  if ($TpsMeter -ne '') { $prefs['tpsMeter'] = $TpsMeter }
+  $prefs['lowRed']     = -not $NoLowRed
+  $prefs['doppler']    = [bool]$Doppler
+  $prefs['phaseShift'] = [bool]$PhaseShift
+  $prefs['cycle']      = [bool]$Cycle
+
+  Write-Host "`n[套装] 应用自定义贴纸组合 -> $prefsPath" -ForegroundColor Green
+  Write-Host "  bar=$($prefs['bar']) · badge=$($prefs['badge'])/$($prefs['badgePos']) · tps=$($prefs['tpsMeter']) · lowRed=$($prefs['lowRed']) · doppler=$($prefs['doppler']) · phase=$($prefs['phaseShift']) · cycle=$($prefs['cycle'])"
+  if (-not $DryRun) {
+    New-Item -ItemType Directory -Force -Path $ccPluginDir | Out-Null
+    $json = ($prefs | ConvertTo-Json -Depth 4)
+    [System.IO.File]::WriteAllText($prefsPath, $json, (New-Object System.Text.UTF8Encoding($false)))
+  }
+}
+
+if ($PresetOnly) {
+  Write-Host "=== Aurora Science CLI Statusline · 快速切换套装 ===" -ForegroundColor Cyan
+  if ($DryRun) { Write-Host "[DryRun] 仅预览，不写入文件" -ForegroundColor Yellow }
+  Write-AuroraPrefs
+  Write-Host "`n已写入 prefs.json：Claude Code 执行 /reload-plugins（或新开会话），Codex CLI / agy CLI 自动热生效！" -ForegroundColor Cyan
+  exit 0
+}
 
 # 1. Install selected font (ScienceLabBar.ttf or SciencePixelBar.ttf)
 $fontSrc = Join-Path $RepoRoot "font\$FontFile"
@@ -272,7 +336,11 @@ if (-not $SkipAgy) {
   }
 }
 
+if ($hasPreset) {
+  Write-AuroraPrefs
+}
+
 Write-Host "`n=== 安装完成 ===" -ForegroundColor Cyan
 Write-Host "第 1 步（必做）：关闭所有 Windows Terminal 窗口后重新打开一次（刷新字体缓存）。"
-Write-Host "第 2 步：打开 Claude Code（已打开的会话执行 /reload-plugins），输入 /bar next 或 /bar dna 实时切换皮肤。"
+Write-Host "第 2 步：打开 Claude Code（已打开的会话执行 /reload-plugins），直接输入 /bar 打开交互式实时预览展板。"
 Write-Host "提示：切完后 Codex CLI 和 agy CLI 会自动读取同一份 prefs.json 同步换肤！"

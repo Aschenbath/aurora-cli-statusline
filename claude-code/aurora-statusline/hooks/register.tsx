@@ -2133,8 +2133,8 @@ function registerBarCommandOnce($: EngineInterface, anim: AnimState): void {
   $.command
     .register({
       name: 'bar',
-      description: '打开交互式科学贴纸展板，或快捷切换 16 款进度条 / 12 款挂件 / 7 款 TPS 仪',
-      argumentHint: '[status | <1-16|风格名> | badge ... | tps ... | doppler | phase | cycle | reset]',
+      description: '打开交互式科学贴纸展板，或用单行组合命令一键套用整套皮肤（进度条 + 挂件 + TPS 仪 + 开关）',
+      argumentHint: '[status | <风格> badge <挂件> [位置] tps <仪表> doppler on|off | reset]',
       immediate: true,
       isTerminalOnly: true,
     })
@@ -2296,8 +2296,7 @@ export const register: Register = (on) => {
       return { text: formatPrefsSummary(prefs) }
     }
 
-    const tokens = rawArgs.split(/\s+/)
-    const rawCmd = tokens[0]!
+    const tokens = rawArgs.replace(/[\r\n;]+/g, ' ').trim().split(/\s+/).filter(Boolean)
     const TOP_LEVEL_CMDS: readonly string[] = [
       ...BAR_ORDER,
       'next',
@@ -2306,106 +2305,247 @@ export const register: Register = (on) => {
       'phase',
       'reset',
       'badge',
+      'pos',
       'tps',
       'red',
       'danger',
       ...BADGE_ORDER.filter((b) => b !== 'off'),
     ]
-    const cmd = /^([1-9]|1[0-6])$/.test(rawCmd) ? rawCmd : (resolveUniqueBarPrefix(rawCmd, TOP_LEVEL_CMDS) ?? rawCmd)
-    let changed = false
+    const parseBoolVal = (tok: string | undefined): boolean | 'toggle' | null => {
+      if (!tok) return null
+      const v = resolveUniqueBarPrefix(tok, ['on', 'off', 'true', 'false', 'toggle']) ?? tok
+      if (v === 'on' || v === 'true' || v === '1') return true
+      if (v === 'off' || v === 'false' || v === '0') return false
+      if (v === 'toggle') return 'toggle'
+      return null
+    }
 
-    if (cmd === 'next') {
-      advanceBarStyle(prefs)
-      changed = true
-    } else if (cmd === 'cycle') {
-      const rawVal = tokens[1]
-      const val = rawVal ? (resolveUniqueBarPrefix(rawVal, ['on', 'off', 'true', 'false', 'toggle']) ?? rawVal) : undefined
-      if (!val || val === 'toggle') {
-        prefs.cycle = !prefs.cycle
-        changed = true
-      } else if (val === 'on' || val === 'true' || val === '1') {
-        prefs.cycle = true
-        changed = true
-      } else if (val === 'off' || val === 'false' || val === '0') {
-        prefs.cycle = false
-        changed = true
+    let changed = false
+    let explicitPhase = false
+    const unknown: string[] = []
+    let i = 0
+
+    while (i < tokens.length) {
+      const rawTok = tokens[i]!
+      if (rawTok === '/bar' || rawTok === 'set' || rawTok === 'apply') {
+        i += 1
+        continue
       }
-      if (changed && prefs.cycle) {
-        anim.cycleArmed = anim.lastPercent === null || anim.lastPercent < CYCLE_TRIGGER_PCT
-      }
-    } else if (cmd === 'reset') {
-      Object.assign(prefs, createDefaultPrefs())
-      anim.cycleArmed = true
-      changed = true
-    } else if (/^([1-9]|1[0-6])$/.test(cmd)) {
-      prefs.bar = BAR_ORDER[Number(cmd) - 1]!
-      changed = true
-    } else if ((BAR_ORDER as readonly string[]).includes(cmd)) {
-      prefs.bar = cmd as BarStyle
-      changed = true
-    } else if (cmd === 'badge') {
-      const badgeTargets: readonly string[] = [...BADGE_ORDER, ...BADGE_POS_ORDER]
-      for (const rawArg of tokens.slice(1)) {
-        const arg = resolveUniqueBarPrefix(rawArg, badgeTargets) ?? rawArg
-        if ((BADGE_ORDER as readonly string[]).includes(arg)) {
-          prefs.badge = arg as BadgeStyle
-          changed = true
-        } else if ((BADGE_POS_ORDER as readonly string[]).includes(arg)) {
-          prefs.badgePos = arg as BadgePos
-          changed = true
+
+      const eqIdx = rawTok.indexOf('=')
+      if (eqIdx > 0 && eqIdx < rawTok.length - 1) {
+        const k = rawTok.slice(0, eqIdx)
+        const v = rawTok.slice(eqIdx + 1)
+        if (k === 'bar') {
+          const b = /^([1-9]|1[0-6])$/.test(v)
+            ? BAR_ORDER[Number(v) - 1]
+            : (resolveUniqueBarPrefix(v, BAR_ORDER) ?? v)
+          if (b && (BAR_ORDER as readonly string[]).includes(b)) {
+            prefs.bar = b as BarStyle
+            if (!explicitPhase) prefs.phaseShift = false
+            changed = true
+          } else {
+            unknown.push(rawTok)
+          }
+        } else if (k === 'badge') {
+          const b = resolveUniqueBarPrefix(v, BADGE_ORDER) ?? v
+          if ((BADGE_ORDER as readonly string[]).includes(b)) {
+            prefs.badge = b as BadgeStyle
+            changed = true
+          } else {
+            unknown.push(rawTok)
+          }
+        } else if (k === 'pos' || k === 'badgepos') {
+          const p = resolveUniqueBarPrefix(v, BADGE_POS_ORDER) ?? v
+          if ((BADGE_POS_ORDER as readonly string[]).includes(p)) {
+            prefs.badgePos = p as BadgePos
+            changed = true
+          } else {
+            unknown.push(rawTok)
+          }
+        } else if (k === 'tps' || k === 'tpsmeter') {
+          const m = resolveUniqueBarPrefix(v, TPS_METER_ORDER) ?? v
+          if ((TPS_METER_ORDER as readonly string[]).includes(m)) {
+            prefs.tpsMeter = m as TpsMeterStyle
+            changed = true
+          } else {
+            unknown.push(rawTok)
+          }
+        } else if (k === 'red' || k === 'danger' || k === 'lowred') {
+          const bv = parseBoolVal(v)
+          if (bv !== null) {
+            prefs.lowRed = bv === 'toggle' ? !prefs.lowRed : bv
+            changed = true
+          } else {
+            unknown.push(rawTok)
+          }
+        } else if (k === 'doppler') {
+          const bv = parseBoolVal(v)
+          if (bv !== null) {
+            prefs.doppler = bv === 'toggle' ? !prefs.doppler : bv
+            changed = true
+          } else {
+            unknown.push(rawTok)
+          }
+        } else if (k === 'phase' || k === 'phaseshift') {
+          const bv = parseBoolVal(v)
+          if (bv !== null) {
+            prefs.phaseShift = bv === 'toggle' ? !prefs.phaseShift : bv
+            explicitPhase = true
+            changed = true
+          } else {
+            unknown.push(rawTok)
+          }
+        } else if (k === 'cycle') {
+          const bv = parseBoolVal(v)
+          if (bv !== null) {
+            prefs.cycle = bv === 'toggle' ? !prefs.cycle : bv
+            if (prefs.cycle) {
+              anim.cycleArmed = anim.lastPercent === null || anim.lastPercent < CYCLE_TRIGGER_PCT
+            }
+            changed = true
+          } else {
+            unknown.push(rawTok)
+          }
+        } else {
+          unknown.push(rawTok)
         }
+        i += 1
+        continue
       }
-    } else if ((BADGE_ORDER as readonly string[]).includes(cmd)) {
-      prefs.badge = cmd as BadgeStyle
-      if (tokens[1]) {
-        const pos = resolveUniqueBarPrefix(tokens[1], BADGE_POS_ORDER) ?? tokens[1]
-        if ((BADGE_POS_ORDER as readonly string[]).includes(pos)) {
+
+      const cmd = /^([1-9]|1[0-6])$/.test(rawTok)
+        ? rawTok
+        : (resolveUniqueBarPrefix(rawTok, TOP_LEVEL_CMDS) ?? rawTok)
+
+      if (cmd === 'next') {
+        advanceBarStyle(prefs)
+        if (!explicitPhase) prefs.phaseShift = false
+        changed = true
+        i += 1
+      } else if (cmd === 'reset') {
+        Object.assign(prefs, createDefaultPrefs())
+        anim.cycleArmed = true
+        explicitPhase = false
+        changed = true
+        i += 1
+      } else if (/^([1-9]|1[0-6])$/.test(cmd)) {
+        prefs.bar = BAR_ORDER[Number(cmd) - 1]!
+        if (!explicitPhase) prefs.phaseShift = false
+        changed = true
+        i += 1
+      } else if ((BAR_ORDER as readonly string[]).includes(cmd)) {
+        prefs.bar = cmd as BarStyle
+        if (!explicitPhase) prefs.phaseShift = false
+        changed = true
+        i += 1
+      } else if (cmd === 'badge') {
+        i += 1
+        const badgeTargets: readonly string[] = [...BADGE_ORDER, ...BADGE_POS_ORDER]
+        let consumed = 0
+        while (i < tokens.length && consumed < 2) {
+          const nextRaw = tokens[i]!
+          if (nextRaw.includes('=') || nextRaw === '/bar') break
+          const arg = resolveUniqueBarPrefix(nextRaw, badgeTargets) ?? nextRaw
+          if ((BADGE_ORDER as readonly string[]).includes(arg)) {
+            prefs.badge = arg as BadgeStyle
+            changed = true
+            consumed += 1
+            i += 1
+          } else if ((BADGE_POS_ORDER as readonly string[]).includes(arg)) {
+            prefs.badgePos = arg as BadgePos
+            changed = true
+            consumed += 1
+            i += 1
+          } else {
+            break
+          }
+        }
+        if (consumed === 0) unknown.push(rawTok)
+      } else if (cmd === 'pos') {
+        i += 1
+        const nextRaw = tokens[i]
+        const pos = nextRaw ? (resolveUniqueBarPrefix(nextRaw, BADGE_POS_ORDER) ?? nextRaw) : undefined
+        if (pos && (BADGE_POS_ORDER as readonly string[]).includes(pos)) {
           prefs.badgePos = pos as BadgePos
+          changed = true
+          i += 1
+        } else {
+          unknown.push(rawTok)
         }
-      }
-      changed = true
-    } else if (cmd === 'tps') {
-      const rawVal = tokens[1]
-      const val = rawVal ? (resolveUniqueBarPrefix(rawVal, TPS_METER_ORDER) ?? rawVal) : undefined
-      if (val && (TPS_METER_ORDER as readonly string[]).includes(val)) {
-        prefs.tpsMeter = val as TpsMeterStyle
+      } else if ((BADGE_ORDER as readonly string[]).includes(cmd)) {
+        prefs.badge = cmd as BadgeStyle
         changed = true
-      }
-    } else if (cmd === 'red' || cmd === 'danger') {
-      const rawVal = tokens[1]
-      const val = rawVal ? (resolveUniqueBarPrefix(rawVal, ['on', 'off', 'true', 'false']) ?? rawVal) : undefined
-      if (val === 'on' || val === 'true' || val === '1') {
-        prefs.lowRed = true
+        i += 1
+        const nextRaw = tokens[i]
+        if (nextRaw && !nextRaw.includes('=')) {
+          const pos = resolveUniqueBarPrefix(nextRaw, BADGE_POS_ORDER) ?? nextRaw
+          if ((BADGE_POS_ORDER as readonly string[]).includes(pos)) {
+            prefs.badgePos = pos as BadgePos
+            i += 1
+          }
+        }
+      } else if (cmd === 'tps') {
+        i += 1
+        const nextRaw = tokens[i]
+        const val = nextRaw ? (resolveUniqueBarPrefix(nextRaw, TPS_METER_ORDER) ?? nextRaw) : undefined
+        if (val && (TPS_METER_ORDER as readonly string[]).includes(val)) {
+          prefs.tpsMeter = val as TpsMeterStyle
+          changed = true
+          i += 1
+        } else {
+          unknown.push(rawTok)
+        }
+      } else if (cmd === 'red' || cmd === 'danger') {
+        i += 1
+        const bv = parseBoolVal(tokens[i])
+        if (bv !== null) {
+          prefs.lowRed = bv === 'toggle' ? !prefs.lowRed : bv
+          changed = true
+          i += 1
+        } else if (i >= tokens.length) {
+          prefs.lowRed = !prefs.lowRed
+          changed = true
+        } else {
+          unknown.push(rawTok)
+        }
+      } else if (cmd === 'cycle') {
+        i += 1
+        const bv = parseBoolVal(tokens[i])
+        if (bv !== null) {
+          prefs.cycle = bv === 'toggle' ? !prefs.cycle : bv
+          i += 1
+        } else {
+          prefs.cycle = !prefs.cycle
+        }
+        if (prefs.cycle) {
+          anim.cycleArmed = anim.lastPercent === null || anim.lastPercent < CYCLE_TRIGGER_PCT
+        }
         changed = true
-      } else if (val === 'off' || val === 'false' || val === '0') {
-        prefs.lowRed = false
+      } else if (cmd === 'doppler') {
+        i += 1
+        const bv = parseBoolVal(tokens[i])
+        if (bv !== null) {
+          prefs.doppler = bv === 'toggle' ? !prefs.doppler : bv
+          i += 1
+        } else {
+          prefs.doppler = !prefs.doppler
+        }
         changed = true
-      }
-    } else if (cmd === 'doppler') {
-      const rawVal = tokens[1]
-      const val = rawVal ? (resolveUniqueBarPrefix(rawVal, ['on', 'off', 'true', 'false', 'toggle']) ?? rawVal) : undefined
-      if (!val || val === 'toggle') {
-        prefs.doppler = !prefs.doppler
+      } else if (cmd === 'phase') {
+        i += 1
+        const bv = parseBoolVal(tokens[i])
+        if (bv !== null) {
+          prefs.phaseShift = bv === 'toggle' ? !prefs.phaseShift : bv
+          i += 1
+        } else {
+          prefs.phaseShift = !prefs.phaseShift
+        }
+        explicitPhase = true
         changed = true
-      } else if (val === 'on' || val === 'true' || val === '1') {
-        prefs.doppler = true
-        changed = true
-      } else if (val === 'off' || val === 'false' || val === '0') {
-        prefs.doppler = false
-        changed = true
-      }
-    } else if (cmd === 'phase') {
-      const rawVal = tokens[1]
-      const val = rawVal ? (resolveUniqueBarPrefix(rawVal, ['on', 'off', 'true', 'false', 'toggle']) ?? rawVal) : undefined
-      if (!val || val === 'toggle') {
-        prefs.phaseShift = !prefs.phaseShift
-        changed = true
-      } else if (val === 'on' || val === 'true' || val === '1') {
-        prefs.phaseShift = true
-        changed = true
-      } else if (val === 'off' || val === 'false' || val === '0') {
-        prefs.phaseShift = false
-        changed = true
+      } else {
+        unknown.push(rawTok)
+        i += 1
       }
     }
 
@@ -2415,8 +2555,9 @@ export const register: Register = (on) => {
 
     await savePrefs($, prefs)
     $.ui.invalidate('ui.render')
+    const warnSuffix = unknown.length > 0 ? `（已忽略未识别项：${unknown.join(' ')}）` : ''
     return {
-      text: `已切换：进度条=${BAR_LABELS[prefs.bar]}(${prefs.bar}) · 徽章=${BADGE_LABELS[prefs.badge]}(${prefs.badge}/${prefs.badgePos}) · TPS仪=${TPS_METER_LABELS[prefs.tpsMeter]}(${prefs.tpsMeter}) · 残血告警=${prefs.lowRed ? '开' : '关'} · 满载轮换=${prefs.cycle ? '开' : '关'} · 多普勒=${prefs.doppler ? '开' : '关'} · 相变=${prefs.phaseShift ? '开' : '关'}`,
+      text: `已切换：进度条=${BAR_LABELS[prefs.bar]}(${prefs.bar}) · 徽章=${BADGE_LABELS[prefs.badge]}(${prefs.badge}/${prefs.badgePos}) · TPS仪=${TPS_METER_LABELS[prefs.tpsMeter]}(${prefs.tpsMeter}) · 残血告警=${prefs.lowRed ? '开' : '关'} · 满载轮换=${prefs.cycle ? '开' : '关'} · 多普勒=${prefs.doppler ? '开' : '关'} · 相变=${prefs.phaseShift ? '开' : '关'}${warnSuffix}`,
     }
   })
 

@@ -1500,3 +1500,57 @@ test('opens lightweight interactive /bar Pane studio with live previews, scroll/
 
   await pane.unmount()
 })
+
+test('applies full combo presets in a single /bar line (natural tokens, key=val, and multi-clause)', async ($, on) => {
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  let savedJson = ''
+  on('fs.write', (_, e) => {
+    if (typeof e.text === 'string') savedJson = e.text
+    return { value: undefined }
+  })
+
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+
+  const runBar = (args: string) =>
+    $.command.run({
+      command: 'bar',
+      args,
+      origin: { kind: 'composer' },
+      presentation: { isFullscreen: false, columns: 120 },
+    })
+
+  // 1. Natural single-line combo (exactly what web studio copies for Claude Code!)
+  const r1 = await runBar('vortex badge pendulum mid tps osc red off doppler on phase off cycle on')
+  expect(r1.text).toContain('(vortex)')
+  expect(r1.text).toContain('(pendulum/mid)')
+  expect(r1.text).toContain('(osc)')
+  expect(r1.text).toContain('残血告警=关')
+  expect(r1.text).toContain('多普勒=开')
+  expect(r1.text).toContain('满载轮换=开')
+  expect(savedJson).toContain('"bar": "vortex"')
+  expect(savedJson).toContain('"badge": "pendulum"')
+  expect(savedJson).toContain('"badgePos": "mid"')
+  expect(savedJson).toContain('"tpsMeter": "osc"')
+  expect(savedJson).toContain('"lowRed": false')
+  expect(savedJson).toContain('"doppler": true')
+  expect(savedJson).toContain('"phaseShift": false')
+  expect(savedJson).toContain('"cycle": true')
+
+  // 2. key=val shorthand combo
+  const r2 = await runBar('set bar=chirp badge=pulsar pos=right tps=gauge red=on doppler=off phase=on cycle=off')
+  expect(r2.text).toContain('(chirp)')
+  expect(r2.text).toContain('(pulsar/right)')
+  expect(r2.text).toContain('(gauge)')
+  expect(r2.text).toContain('相变=开')
+  expect(savedJson).toContain('"bar": "chirp"')
+  expect(savedJson).toContain('"badge": "pulsar"')
+  expect(savedJson).toContain('"badgePos": "right"')
+  expect(savedJson).toContain('"tpsMeter": "gauge"')
+  expect(savedJson).toContain('"phaseShift": true')
+
+  // 3. Explicit bar combo automatically clears previous phaseShift unless phase on is also passed
+  const r3 = await runBar('gears badge crystal left tps binary')
+  expect(r3.text).toContain('(gears)')
+  expect(r3.text).toContain('相变=关')
+  expect(savedJson).toContain('"phaseShift": false')
+})

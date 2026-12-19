@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/CLIs-Claude%20Code%20%7C%20Codex%20%7C%20agy-89b4fa.svg" alt="Supported CLIs" />
   <img src="https://img.shields.io/badge/Vol.1%2B2-16%20Bars%20%C2%B7%2012%20Badges%20%C2%B7%207%20TPS-e0a8f8.svg" alt="Vol.2 Complete Collection" />
   <img src="https://img.shields.io/badge/Glyphs-718%20Vector%20%2F%20716%20Pixel-fab387.svg" alt="Custom PUA Fonts" />
-  <img src="https://img.shields.io/badge/Tests-18%2F18%20Passing-a6e3a1.svg" alt="Plugin Tests Passing" />
+  <img src="https://img.shields.io/badge/Tests-19%2F19%20Passing-a6e3a1.svg" alt="Plugin Tests Passing" />
   <a href="https://usemagpie.ai/a/t5wqqdbsmc4l4pjn">
     <img src="https://img.shields.io/badge/Online%20Studio-v2.0%20Live-f38ba8.svg" alt="Online Interactive Studio" />
   </a>
@@ -48,15 +48,23 @@
 
 ---
 
-## 二、高清效果全览（全部 16 条进度条 + 12 款挂件 + 7 款 TPS 仪表）
+## 二、高清效果全览（原生 `/bar` 展板 + 全部 16 条进度条 · 12 款挂件 · 7 款 TPS 仪表）
 
-### 1. 矢量科学原版 vs 8-BIT 像素科学版（同一码点，零改代码秒切）
+### 1. 原生 `/bar` 交互式实时预览展板（透明 Pane 直通终端壁纸，极轻量零额外定时器）
+
+在 Claude Code 输入 `/bar` 直接呼出 `/theme` 同款原生交互面板：4 大分页、逐行 10fps 实时动画预览、底部 2 行真实状态栏同步试戴、按 `p` 一键切 36%/62%/86% 负载验收残血与红移效果：
+
+<p align="center">
+  <img src="./assets/bar-studio-tui.gif" alt="Native Claude Code /bar Interactive Live-Preview Studio Pane" width="860" />
+</p>
+
+### 2. 矢量科学原版 vs 8-BIT 像素科学版（同一码点，零改代码秒切）
 
 <p align="center">
   <img src="./assets/vector-vs-pixel.gif" alt="Vector Science vs 8-BIT Pixel Science" width="860" />
 </p>
 
-### 2. 三端统一联动（Claude Code / Codex CLI / `agy CLI`）
+### 3. 三端统一联动（Claude Code / Codex CLI / `agy CLI`）
 
 一份 `prefs.json` 驱动三个主力 AI CLI，`/bar` 一处换肤三端自动同步；`≥80%` 自动触发残血红橙呼吸告警：
 
@@ -64,7 +72,7 @@
   <img src="./assets/three-cli-sync.gif" alt="Three CLI Unified StatusLine Sync" width="860" />
 </p>
 
-### 3. Vol.1 经典 6 款 Context 进度条（矢量原版 & 8-BIT 像素版）
+### 4. Vol.1 经典 6 款 Context 进度条（矢量原版 & 8-BIT 像素版）
 
 `pcb` · `dna` · `ecg` · `quantum` · `solenoid` · `vernier`
 
@@ -74,7 +82,7 @@
   <img src="./assets/studio-bars-pixel.gif" alt="Vol.1 6 Science Context Bars - 8-BIT Pixel Edition" width="860" />
 </p>
 
-### 4. Vol.2 新增 10 款 Context 进度条全览（矢量原版 & 8-BIT 像素版）
+### 5. Vol.2 新增 10 款 Context 进度条全览（矢量原版 & 8-BIT 像素版）
 
 `eye` · `fiber` · `tape` · `polymer` · `axon` · `chirp` · `vortex` · `gears` · `feynman` · `warp`
 
@@ -84,7 +92,7 @@
   <img src="./assets/vol2-bars-pixel.gif" alt="Vol.2 10 New Science Context Bars - 8-BIT Pixel Edition" width="860" />
 </p>
 
-### 5. Vol.1 经典 6 款科学挂件 + 4 款 TPS 示波仪
+### 6. Vol.1 经典 6 款科学挂件 + 4 款 TPS 示波仪
 
 `atom` · `planet` · `cradle` · `radar` · `benzene` · `isotope` | `ecg` · `fft` · `gyro` · `cradle`
 
@@ -92,7 +100,7 @@
   <img src="./assets/badges-meters.gif" alt="Vol.1 6 Science Badges and 4 Live TPS Meters" width="860" />
 </p>
 
-### 6. Vol.2 新增 6 款科学挂件 + 3 款 TPS 仪表（矢量 / 像素同屏对比）
+### 7. Vol.2 新增 6 款科学挂件 + 3 款 TPS 仪表（矢量 / 像素同屏对比）
 
 `helix` · `prism` · `pulsar` · `pendulum` · `magnet` · `crystal` | `osc` · `gauge` · `binary`
 
@@ -191,10 +199,13 @@ cd aurora-cli-statusline
 # ② 想要 8-BIT 像素科学版（同一套码点，一行代码不改）：
 .\install.ps1 -Pixel
 
-# ③ 只装 Claude Code（不动 Codex 和 agy）：
+# ③ 在线展板选好整套皮肤后，直接粘贴带套装参数的一键安装命令：
+.\install.ps1 -Bar chirp -Badge pulsar -TpsMeter gauge -Doppler
+
+# ④ 只装 Claude Code（不动 Codex 和 agy）：
 .\install.ps1 -SkipCodex -SkipAgy
 
-# ④ 仅预览将修改的文件，不实际写入：
+# ⑤ 仅预览将修改的文件，不实际写入：
 .\install.ps1 -DryRun
 ```
 
@@ -220,21 +231,24 @@ cd aurora-cli-statusline
 
 命令行快捷参数同样全部保留（支持 **前缀 + Tab 自动补全**），**不发模型请求、不消耗 Token**，配置保存在 `~/.claude/plugins/local/aurora-statusline/prefs.json`，**Codex CLI** 与 **`agy CLI`** 自动读取联动。
 
-### 4 套推荐高颜值配方（直接复制）
+### 4 套推荐高颜值配方（单行命令直接复制粘贴进 Claude Code！）
+
+> **现已支持单行组合命令**：进度条 + 挂件 + 位置 + TPS 仪 + 全部开关可以**写在同一行 `/bar` 里一次性生效**，也可以在[在线贴纸工坊 v2.0](https://usemagpie.ai/a/t5wqqdbsmc4l4pjn) 选完直接一键复制 `PowerShell 一键装上` 或 `Claude Code 单行 /bar` 命令！
 
 - **星际高能风**（LIGO 引力波啁啾 + 灯塔脉冲星 + 模拟转速表 + 多普勒红移）：
-  `/bar chirp` → `/bar badge pulsar` → `/bar tps gauge` → `/bar doppler on`
+  `/bar chirp badge pulsar tps gauge doppler on`
 - **瑞士精密机械风**（透明咬合齿轮链 + 3D 旋转晶格 + 模拟转速表）：
-  `/bar gears` → `/bar badge crystal` → `/bar tps gauge`
+  `/bar gears badge crystal tps gauge`
 - **有机生化双绝**（共轭苯环碳链 + 竖版迷你 DNA + 心电示波器）：
-  `/bar polymer` → `/bar badge helix` → `/bar tps ecg`
+  `/bar polymer badge helix tps ecg`
 - **全自动形态相变**（0% 曲速星轨 → 40% 差分眼图 → 75%+ LIGO 残血红移啁啾）：
-  `/bar phase on` → `/bar doppler on` → `/bar badge prism`
+  `/bar badge prism tps gauge doppler on phase on`
 
 ### 全部 `/bar` 命令速查
 
 ```text
 /bar                                    打开原生交互式实时预览展板（/theme 同款透明 Pane）
+/bar <风格> badge <挂件> [位置] tps <仪表> [doppler on|off] [phase on|off]   单行组合一键套用整套皮肤
 /bar status                             输出整齐多列对齐的当前搭配与全部样式速查表
 /bar next                               顺切下一套进度条（1 ~ 16 循环）
 /bar <名称或 1~16>                      切换主进度条（如 /bar gears、/bar feynman、/bar 14）

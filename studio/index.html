@@ -295,30 +295,74 @@
     }
     .toggle-chip.on { border-color: var(--accent); background: #16282e; color: #e9fffb; }
 
-    .combo-bar {
-      background: #131826;
-      border: 1px solid #2b344d;
-      border-radius: 12px;
-      padding: 12px 16px;
+    .combo-dock {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid #21283c;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 10px;
       flex-wrap: wrap;
     }
-    .combo-text { font-size: 12.5px; color: #d6dff7; font-family: "Consolas", "Microsoft YaHei UI", monospace; }
-    .combo-text b { color: var(--accent); }
+    .combo-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1 1 420px;
+      min-width: 0;
+      flex-wrap: wrap;
+    }
+    .cmd-tabs {
+      display: inline-flex;
+      background: #0d1018;
+      border: 1px solid #252e45;
+      border-radius: 8px;
+      padding: 2px;
+      gap: 2px;
+      flex-shrink: 0;
+    }
+    .cmd-tab {
+      background: transparent;
+      color: var(--muted);
+      border: 0;
+      border-radius: 6px;
+      padding: 4px 9px;
+      font-size: 11.5px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .cmd-tab.active { background: #1a2d36; color: var(--accent); font-weight: 600; }
+    .cmd-tab.active-ps { background: #262040; color: #e0a8f8; font-weight: 600; }
+    .cmd-code {
+      flex: 1 1 260px;
+      min-width: 0;
+      background: #0b0e16;
+      border: 1px solid #222a40;
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-family: "Consolas", monospace;
+      font-size: 12px;
+      color: #c9f5ec;
+      white-space: nowrap;
+      overflow-x: auto;
+      user-select: all;
+    }
+    .cmd-code.ps { color: #e8c8ff; }
     .copy-btn {
       background: linear-gradient(135deg, #275856, #324a78);
       color: #eef9ff;
       border: 1px solid #4e8a8a;
       border-radius: 8px;
       padding: 6px 14px;
-      font-size: 12.5px;
+      font-size: 12px;
       font-weight: 600;
       cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
     .copy-btn:hover { filter: brightness(1.12); }
+    .cmd-hint { font-size: 11px; color: var(--muted); width: 100%; margin-top: -2px; }
   </style>
 </head>
 <body>
@@ -362,6 +406,18 @@
         <label class="knob">实时 TPS <input type="range" id="tpsRange" min="0" max="120" value="48" /><b id="tpsVal">48</b></label>
         <label class="knob">字号 <input type="range" id="sizeRange" min="13" max="21" step="0.5" value="15.5" /><b id="sizeVal">15.5px</b></label>
       </div>
+
+      <div class="combo-dock">
+        <div class="combo-left">
+          <div class="cmd-tabs">
+            <button class="cmd-tab active" id="tabCmdPs">PowerShell 一键装上</button>
+            <button class="cmd-tab" id="tabCmdCc">Claude Code 一条 /bar 秒切</button>
+          </div>
+          <code class="cmd-code ps" id="cmdCode"></code>
+        </div>
+        <button class="copy-btn" id="copyBtn">复制一键安装命令</button>
+        <div class="cmd-hint" id="cmdHint"></div>
+      </div>
     </div>
 
     <!-- Tray 1: 16 Context Bars -->
@@ -391,19 +447,14 @@
       <div class="grid-icons" id="tpsGrid"></div>
     </div>
 
-    <!-- Tray 4: Modifiers -->
+    <!-- Tray 4: Modifiers & Position -->
     <div class="tray">
       <div class="tray-head">
-        <div class="tray-title">四、动态物理机制（可自由叠加）<span class="tray-tag">多选</span></div>
-        <div class="tray-sub">对应 Claude Code /bar 命令实时开关，三端自动同步</div>
+        <div class="tray-title">四、挂件位置与动态物理机制<span class="tray-tag">自由叠加</span></div>
+        <div class="tray-sub">上方命令栏会同步更新为单行组合命令，一键复制即可全套生效并三端同步</div>
       </div>
+      <div class="toggles" id="posToggles" style="margin-bottom:10px;"></div>
       <div class="toggles" id="modToggles"></div>
-    </div>
-
-    <!-- Combo CLI Copy Bar -->
-    <div class="combo-bar">
-      <div class="combo-text" id="comboSummary"></div>
-      <button class="copy-btn" id="copyBtn">复制对应 /bar 命令</button>
     </div>
   </div>
 
@@ -462,18 +513,28 @@
       { id: "binary", name: "矩阵 LED 流水灯",  desc: "2 格 3×3 二进制点阵跳动", v2: true },
     ];
 
+    const POS_LIST = [
+      { id: "mid",    label: "挂件中置（xhigh 旁，默认）" },
+      { id: "left",   label: "挂件左置（模型名前）" },
+      { id: "right",  label: "挂件右置（Token 旁）" },
+      { id: "footer", label: "挂件底置（代理状态行）" },
+    ];
+
     const MODS = [
-      { id: "lowRed",     label: "≥80% 残血红橙呼吸告警 (/bar red on)" },
-      { id: "doppler",    label: "多普勒红移光谱配色 (/bar doppler on)" },
-      { id: "phaseShift", label: "物理相变：0%曲速→40%眼图→75%引力波 (/bar phase on)" },
+      { id: "lowRed",     label: "≥80% 残血红橙呼吸告警" },
+      { id: "doppler",    label: "多普勒红移光谱配色" },
+      { id: "phaseShift", label: "物理相变：0%曲速→40%眼图→75%引力波" },
+      { id: "cycle",      label: "上下文满载自动轮换" },
     ];
 
     const state = {
       fontMode: "vector",
+      cmdMode: "ps",
       bar: "dna",
       badge: "atom",
+      badgePos: "mid",
       tpsMeter: "gauge",
-      mods: { lowRed: true, doppler: false, phaseShift: false },
+      mods: { lowRed: true, doppler: false, phaseShift: false, cycle: false },
       pct: 36,
       tps: 48,
       phase: 0,
@@ -637,15 +698,54 @@
       document.documentElement.style.setProperty("--sci-font", isPix ? '"SciencePixelBar"' : '"ScienceLabBar"');
       document.getElementById("btnVec").className = "preset-btn" + (!isPix ? " active" : "");
       document.getElementById("btnPix").className = "preset-btn" + (isPix ? " active-purple" : "");
+      updateSummary();
+    }
+
+    function setCmdMode(mode) {
+      state.cmdMode = mode;
+      document.getElementById("tabCmdPs").className = "cmd-tab" + (mode === "ps" ? " active-ps" : "");
+      document.getElementById("tabCmdCc").className = "cmd-tab" + (mode === "cc" ? " active" : "");
+      updateSummary();
+    }
+
+    function buildInstallCmd() {
+      const args = [".\\install.ps1"];
+      if (state.fontMode === "pixel") args.push("-Pixel");
+      args.push("-Bar", state.bar);
+      args.push("-Badge", state.badge);
+      if (state.badge !== "off" && state.badgePos !== "mid") args.push("-BadgePos", state.badgePos);
+      args.push("-TpsMeter", state.tpsMeter);
+      if (!state.mods.lowRed) args.push("-NoLowRed");
+      if (state.mods.doppler) args.push("-Doppler");
+      if (state.mods.phaseShift) args.push("-PhaseShift");
+      if (state.mods.cycle) args.push("-Cycle");
+      return args.join(" ");
+    }
+
+    function buildClaudeCmd() {
+      const parts = ["/bar", state.bar, "badge", state.badge];
+      if (state.badge !== "off" && state.badgePos !== "mid") parts.push(state.badgePos);
+      parts.push("tps", state.tpsMeter);
+      parts.push("red", state.mods.lowRed ? "on" : "off");
+      parts.push("doppler", state.mods.doppler ? "on" : "off");
+      parts.push("phase", state.mods.phaseShift ? "on" : "off");
+      if (state.mods.cycle) parts.push("cycle", "on");
+      return parts.join(" ");
     }
 
     function updateSummary() {
-      const cmds = [`/bar ${state.bar}`, `/bar badge ${state.badge}`, `/bar tps ${state.tpsMeter}`];
-      if (!state.mods.lowRed) cmds.push(`/bar red off`);
-      if (state.mods.doppler) cmds.push(`/bar doppler on`);
-      if (state.mods.phaseShift) cmds.push(`/bar phase on`);
-      document.getElementById("comboSummary").innerHTML = `对应 Claude Code 命令：<b>${cmds.join("  |  ")}</b>`;
-      document.getElementById("copyBtn").dataset.cmd = cmds.join("\n");
+      const isPs = state.cmdMode === "ps";
+      const cmd = isPs ? buildInstallCmd() : buildClaudeCmd();
+      const codeEl = document.getElementById("cmdCode");
+      const btnEl = document.getElementById("copyBtn");
+      const hintEl = document.getElementById("cmdHint");
+      codeEl.textContent = cmd;
+      codeEl.className = "cmd-code" + (isPs ? " ps" : "");
+      btnEl.dataset.cmd = cmd;
+      btnEl.textContent = isPs ? "复制 PowerShell 一键安装命令" : "复制 Claude Code 单行 /bar 命令";
+      hintEl.textContent = isPs
+        ? `克隆仓库后在 PowerShell 运行：自动安装${state.fontMode === "pixel" ? " 8-BIT 像素" : "矢量原版"}字体 + 配置三端 + 写入当前整套搭配（已装好可加 -PresetOnly 秒切）`
+        : "直接粘贴到 Claude Code 输入框回车（单行不拆行、零 Token 消耗）：一次性切完进度条 + 挂件 + TPS 仪 + 全部开关，Codex / agy 自动同步";
     }
 
     function buildGrids() {
@@ -708,6 +808,26 @@
         tg.appendChild(card);
       }
 
+      const pt = document.getElementById("posToggles");
+      pt.innerHTML = "";
+      for (const p of POS_LIST) {
+        const chip = document.createElement("button");
+        chip.className = "toggle-chip" + (state.badgePos === p.id ? " on" : "");
+        chip.dataset.pos = p.id;
+        chip.textContent = (state.badgePos === p.id ? "● " : "○ ") + p.label;
+        chip.onclick = () => {
+          state.badgePos = p.id;
+          for (const el of pt.querySelectorAll("[data-pos]")) {
+            const on = el.dataset.pos === p.id;
+            const item = POS_LIST.find(x => x.id === el.dataset.pos);
+            el.className = "toggle-chip" + (on ? " on" : "");
+            el.textContent = (on ? "● " : "○ ") + item.label;
+          }
+          updateSummary();
+        };
+        pt.appendChild(chip);
+      }
+
       const mt = document.getElementById("modToggles");
       mt.innerHTML = "";
       for (const m of MODS) {
@@ -741,17 +861,29 @@
       const pctCol = isCrit ? "#f38ba8" : "#f9d295";
       const tpsCol = state.tps >= 45 ? "#94e2d5" : (state.tps >= 15 ? "#f9d295" : "#f38ba8");
 
-      const midSep = state.badge === "off"
-        ? `<span style="color:#6a728c"> • </span>`
-        : `<span class="sp"></span>${renderBadgeHtml(state.badge, state.badgePhase, badgeMeta.col || "#94e2d5")}<span class="sp"></span>`;
+      const badgeHtml = state.badge === "off"
+        ? ""
+        : renderBadgeHtml(state.badge, state.badgePhase, badgeMeta.col || "#94e2d5");
+      const leftBadge = badgeHtml && state.badgePos === "left" ? `${badgeHtml}<span class="sp"></span>` : "";
+      const midSep = badgeHtml && state.badgePos === "mid"
+        ? `<span class="sp"></span>${badgeHtml}<span class="sp"></span>`
+        : `<span style="color:#6a728c"> • </span>`;
+      const rightBadge = badgeHtml && state.badgePos === "right"
+        ? `${badgeHtml}<span style="color:#6a728c"> · </span>`
+        : "";
+      const footBadge = badgeHtml && state.badgePos === "footer"
+        ? `${badgeHtml}<span style="color:#6a728c"> · </span>`
+        : "";
 
       document.getElementById("line1Left").innerHTML =
+        leftBadge +
         `<span style="color:#f4f7ff;font-weight:700">gemini-4-neon</span>` +
         `<span style="color:#8d97b3">-cc-format</span><span class="sp"></span>` +
         `<span style="color:#f5acde;font-weight:700">xhigh</span>` +
         midSep + `<span style="color:#afbcda">Google</span>`;
 
       document.getElementById("line1Right").innerHTML =
+        rightBadge +
         `<span style="color:#89b4fa;font-weight:700">51.40M</span><span class="sp"></span><span style="color:#8691ad">tokens</span>`;
 
       document.getElementById("line2Left").innerHTML =
@@ -772,7 +904,7 @@
         ? `物理相变激活 (${state.pct < 40 ? "曲速星轨" : (state.pct < 75 ? "高速差分眼图" : "LIGO 高频啁啾")}) · ← 3 agents`
         : `bypass permissions on (shift+tab to cycle) · ← 3 agents · ↓ to manage`;
       document.getElementById("line3Left").innerHTML =
-        `<span style="color:${isCrit ? "#f38ba8" : "#9ea8c4"}">▸▸ ${footText}</span>`;
+        `<span style="color:${isCrit ? "#f38ba8" : "#9ea8c4"}">▸▸ </span>${footBadge}<span style="color:${isCrit ? "#f38ba8" : "#9ea8c4"}">${footText}</span>`;
 
       // Update cards
       for (const b of BARS) {
@@ -799,6 +931,8 @@
 
     document.getElementById("btnVec").onclick = () => setFontMode("vector");
     document.getElementById("btnPix").onclick = () => setFontMode("pixel");
+    document.getElementById("tabCmdPs").onclick = () => setCmdMode("ps");
+    document.getElementById("tabCmdCc").onclick = () => setCmdMode("cc");
 
     for (const btn of document.querySelectorAll("[data-pct]")) {
       btn.onclick = () => {
@@ -825,19 +959,21 @@
     };
 
     document.getElementById("copyBtn").onclick = async () => {
-      const cmd = document.getElementById("copyBtn").dataset.cmd || "";
+      const btn = document.getElementById("copyBtn");
+      const cmd = btn.dataset.cmd || "";
+      const isPs = state.cmdMode === "ps";
       try {
         await navigator.clipboard.writeText(cmd);
-        const btn = document.getElementById("copyBtn");
-        btn.textContent = "已复制！粘进 Claude Code 即可";
-        setTimeout(() => (btn.textContent = "复制对应 /bar 命令"), 2000);
+        btn.textContent = isPs ? "✓ 已复制！粘进 PowerShell 运行" : "✓ 已复制！粘进 Claude Code 回车";
+        setTimeout(() => updateSummary(), 2200);
       } catch {
-        prompt("请复制命令：", cmd);
+        prompt("请复制单行命令：", cmd);
       }
     };
 
     buildGrids();
     setFontMode("vector");
+    setCmdMode("ps");
     tick();
     setInterval(tick, 100);
   </script>
