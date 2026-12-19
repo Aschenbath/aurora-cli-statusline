@@ -49,6 +49,67 @@ function Resolve-RealNode {
   return 'node'
 }
 
+function Write-Utf8NoBom([string]$path, [string]$text) {
+  $dir = Split-Path -Parent $path
+  if ($dir -and -not (Test-Path $dir)) {
+    New-Item -ItemType Directory -Force -Path $dir | Out-Null
+  }
+  [System.IO.File]::WriteAllText($path, $text, (New-Object System.Text.UTF8Encoding($false)))
+}
+
+function Backup-Once([string]$path) {
+  if (Test-Path $path) {
+    $bak = "$path.aurora.bak"
+    if (-not (Test-Path $bak)) {
+      Copy-Item -LiteralPath $path -Destination $bak -Force
+    }
+  }
+}
+
+function ConvertFrom-JsonC([string]$raw) {
+  if ([string]::IsNullOrWhiteSpace($raw)) { return [pscustomobject]@{} }
+  # Strip UTF-8 BOM, // line comments, /* */ block comments (outside strings), and trailing commas
+  $s = $raw.TrimStart([char]0xFEFF)
+  $sb = New-Object System.Text.StringBuilder
+  $inStr = $false
+  $esc = $false
+  $i = 0
+  $n = $s.Length
+  while ($i -lt $n) {
+    $c = $s[$i]
+    if ($inStr) {
+      [void]$sb.Append($c)
+      if ($esc) { $esc = $false }
+      elseif ($c -eq '\') { $esc = $true }
+      elseif ($c -eq '"') { $inStr = $false }
+      $i++
+    } else {
+      if ($c -eq '"') {
+        $inStr = $true
+        [void]$sb.Append($c)
+        $i++
+      } elseif ($c -eq '/' -and ($i + 1) -lt $n -and $s[$i + 1] -eq '/') {
+        $i += 2
+        while ($i -lt $n -and $s[$i] -ne "`n") { $i++ }
+      } elseif ($c -eq '/' -and ($i + 1) -lt $n -and $s[$i + 1] -eq '*') {
+        $i += 2
+        while (($i + 1) -lt $n -and -not ($s[$i] -eq '*' -and $s[$i + 1] -eq '/')) { $i++ }
+        $i += 2
+      } else {
+        [void]$sb.Append($c)
+        $i++
+      }
+    }
+  }
+  $clean = [regex]::Replace($sb.ToString(), ',(\s*[\]}])', '$1')
+  return ($clean | ConvertFrom-Json)
+}
+
+function Quote-CmdArg([string]$p) {
+  if ($p -match '\s') { return "`"$p`"" }
+  return $p
+}
+
 function Ensure-JsonObject($obj, [string]$prop) {
   if (-not ($obj.PSObject.Properties.Name -contains $prop) -or $null -eq $obj.$prop) {
     $obj | Add-Member -NotePropertyName $prop -NotePropertyValue ([pscustomobject]@{}) -Force
@@ -98,43 +159,45 @@ if ($Uninstall) {
   if (-not $SkipWT) {
     $wtSettings = Find-WTSettings
     if ($wtSettings) {
-      $wtJson = Get-Content -Raw -Encoding UTF8 $wtSettings | ConvertFrom-Json
+      $wtJson = ConvertFrom-JsonC (Get-Content -Raw -Encoding UTF8 $wtSettings)
       $curFace = [string]$wtJson.profiles.defaults.font.face
       $cleanFace = (($curFace -split ',') | ForEach-Object { $_.Trim() } | Where-Object { $_ -and $_ -notin @('ScienceLabBar', 'SciencePixelBar', 'DNAHelixBar') }) -join ', '
       if (-not $cleanFace) { $cleanFace = 'Consolas' }
       Write-Host "[1/2] 还原 Windows Terminal font.face: `"$curFace`" -> `"$cleanFace`""
       if (-not $DryRun) {
+        Backup-Once $wtSettings
         $wtJson.profiles.defaults.font | Add-Member -NotePropertyName 'face' -NotePropertyValue $cleanFace -Force
-        $wtJson | ConvertTo-Json -Depth 32 | Set-Content -LiteralPath $wtSettings -Encoding UTF8
+        Write-Utf8NoBom $wtSettings ($wtJson | ConvertTo-Json -Depth 32)
       }
     }
   }
 
   Write-Host "[2/2] 移除用户目录补丁字体与注册表项"
+  $regKey = 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Fonts'
   foreach ($fn in @('ScienceLabBar', 'SciencePixelBar', 'DNAHelixBar')) {
-    $p = Join-Path $userFontsDir "$fn.ttf"
-    if (Test-Path $p) {
+    $targets = New-Object System.Collections.Generic.HashSet[string]([System.StringComparer]::OrdinalIgnoreCase)
+    $regVal = (Get-ItemProperty -Path $regKey -Name "$fn (TrueType)" -ErrorAction SilentlyContinue)."$fn (TrueType)"
+    if ($regVal -and (Test-Path $regVal)) { [void]$targets.Add($regVal) }
+    if (Test-Path $userFontsDir) {
+      Get-ChildItem -Path $userFontsDir -Filter "${fn}*.ttf" -File -ErrorAction SilentlyContinue | ForEach-Object {
+        [void]$targets.Add($_.FullName)
+      }
+    }
+    foreach ($p in $targets) {
       Write-Host "  删除 $p"
       if (-not $DryRun) {
         Broadcast-FontChange $p $true
-        Remove-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Fonts' -Name "$fn (TrueType)" -ErrorAction SilentlyContinue
         Remove-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue
       }
+    }
+    if (-not $DryRun) {
+      Remove-ItemProperty -Path $regKey -Name "$fn (TrueType)" -ErrorAction SilentlyContinue
     }
   }
 
   Write-Host "`n卸载完成：如需同时停用 Claude Code / agy 状态栏，可在各自 settings.json 中删除 statusLine 或 CLAUDE_CODE_PLUGIN_DIRS 对应条目。" -ForegroundColor Cyan
   exit 0
 }
-
-# ---------------------------------------------------------------------------
-# Install mode
-# ---------------------------------------------------------------------------
-$modeLabel = if ($Pixel) { '8-BIT 像素科学版 (SciencePixelBar)' } else { '矢量科学原版 (ScienceLabBar)' }
-Write-Host "=== Aurora Science CLI Statusline Installer ===" -ForegroundColor Cyan
-Write-Host "字体风格: $modeLabel"
-Write-Host "仓库目录: $RepoRoot"
-if ($DryRun) { Write-Host "[DryRun] 仅预览，不写入文件" -ForegroundColor Yellow }
 
 $hasPreset = ($Bar -ne '') -or ($Badge -ne '') -or ($BadgePos -ne '') -or ($TpsMeter -ne '') -or $NoLowRed -or $Doppler -or $PhaseShift -or $Cycle
 
@@ -153,7 +216,7 @@ function Write-AuroraPrefs {
   }
   if (Test-Path $prefsPath) {
     try {
-      $old = Get-Content -Raw -Encoding UTF8 $prefsPath | ConvertFrom-Json
+      $old = ConvertFrom-JsonC (Get-Content -Raw -Encoding UTF8 $prefsPath)
       foreach ($k in @('bar','badge','badgePos','tpsMeter','lowRed','cycle','doppler','phaseShift')) {
         if ($old.PSObject.Properties.Name -contains $k -and $null -ne $old.$k) {
           $prefs[$k] = $old.$k
@@ -173,9 +236,7 @@ function Write-AuroraPrefs {
   Write-Host "`n[套装] 应用自定义贴纸组合 -> $prefsPath" -ForegroundColor Green
   Write-Host "  bar=$($prefs['bar']) · badge=$($prefs['badge'])/$($prefs['badgePos']) · tps=$($prefs['tpsMeter']) · lowRed=$($prefs['lowRed']) · doppler=$($prefs['doppler']) · phase=$($prefs['phaseShift']) · cycle=$($prefs['cycle'])"
   if (-not $DryRun) {
-    New-Item -ItemType Directory -Force -Path $ccPluginDir | Out-Null
-    $json = ($prefs | ConvertTo-Json -Depth 4)
-    [System.IO.File]::WriteAllText($prefsPath, $json, (New-Object System.Text.UTF8Encoding($false)))
+    Write-Utf8NoBom $prefsPath ($prefs | ConvertTo-Json -Depth 4)
   }
 }
 
@@ -186,6 +247,15 @@ if ($PresetOnly) {
   Write-Host "`n已写入 prefs.json：Claude Code 执行 /reload-plugins（或新开会话），Codex CLI / agy CLI 自动热生效！" -ForegroundColor Cyan
   exit 0
 }
+
+# ---------------------------------------------------------------------------
+# Install mode
+# ---------------------------------------------------------------------------
+$modeLabel = if ($Pixel) { '8-BIT 像素科学版 (SciencePixelBar)' } else { '矢量科学原版 (ScienceLabBar)' }
+Write-Host "=== Aurora Science CLI Statusline Installer ===" -ForegroundColor Cyan
+Write-Host "字体风格: $modeLabel"
+Write-Host "仓库目录: $RepoRoot"
+if ($DryRun) { Write-Host "[DryRun] 仅预览，不写入文件" -ForegroundColor Yellow }
 
 # 1. Install selected font (ScienceLabBar.ttf or SciencePixelBar.ttf)
 $fontSrc = Join-Path $RepoRoot "font\$FontFile"
@@ -215,7 +285,7 @@ if (-not $SkipWT) {
   $wtSettings = Find-WTSettings
   if ($wtSettings) {
     Write-Host "`n[2/5] 配置 Windows Terminal 回退字体: $wtSettings" -ForegroundColor Green
-    $wtJson = Get-Content -Raw -Encoding UTF8 $wtSettings | ConvertFrom-Json
+    $wtJson = ConvertFrom-JsonC (Get-Content -Raw -Encoding UTF8 $wtSettings)
     Ensure-JsonObject $wtJson 'profiles'
     Ensure-JsonObject $wtJson.profiles 'defaults'
     Ensure-JsonObject $wtJson.profiles.defaults 'font'
@@ -226,8 +296,9 @@ if (-not $SkipWT) {
     if ($curFace -ne $newFace) {
       Write-Host "  font.face: `"$curFace`" -> `"$newFace`""
       if (-not $DryRun) {
+        Backup-Once $wtSettings
         $wtJson.profiles.defaults.font | Add-Member -NotePropertyName 'face' -NotePropertyValue $newFace -Force
-        $wtJson | ConvertTo-Json -Depth 32 | Set-Content -LiteralPath $wtSettings -Encoding UTF8
+        Write-Utf8NoBom $wtSettings ($wtJson | ConvertTo-Json -Depth 32)
       }
     } else {
       Write-Host "  已是 `"$newFace`"，跳过。"
@@ -254,10 +325,11 @@ if (-not $SkipClaude) {
     Copy-Item -Path (Join-Path $RepoRoot 'claude-code\aurora-statusline\*') -Destination $ccPluginDir -Recurse -Force
 
     $ccJson = if (Test-Path $ccSettingsPath) {
-      Get-Content -Raw -Encoding UTF8 $ccSettingsPath | ConvertFrom-Json
+      ConvertFrom-JsonC (Get-Content -Raw -Encoding UTF8 $ccSettingsPath)
     } else {
       [pscustomobject]@{}
     }
+    Backup-Once $ccSettingsPath
     Ensure-JsonObject $ccJson 'env'
     $pluginDirFwd = ($ccPluginDir -replace '\\', '/')
     $curDirs = [string]$ccJson.env.CLAUDE_CODE_PLUGIN_DIRS
@@ -266,13 +338,13 @@ if (-not $SkipClaude) {
     } elseif ($curDirs -notmatch [regex]::Escape($pluginDirFwd)) {
       $ccJson.env | Add-Member -NotePropertyName 'CLAUDE_CODE_PLUGIN_DIRS' -NotePropertyValue "$curDirs;$pluginDirFwd" -Force
     }
-    $pyFwd = ($pyExe -replace '\\', '/')
-    $scriptFwd = ($ccScriptDst -replace '\\', '/')
+    $pyFwd = Quote-CmdArg ($pyExe -replace '\\', '/')
+    $scriptFwd = Quote-CmdArg ($ccScriptDst -replace '\\', '/')
     $ccJson | Add-Member -NotePropertyName 'statusLine' -NotePropertyValue ([pscustomobject]@{
       type = 'command'
       command = "$pyFwd -B -X utf8 $scriptFwd"
     }) -Force
-    $ccJson | ConvertTo-Json -Depth 32 | Set-Content -LiteralPath $ccSettingsPath -Encoding UTF8
+    Write-Utf8NoBom $ccSettingsPath ($ccJson | ConvertTo-Json -Depth 32)
   }
 }
 
@@ -318,21 +390,23 @@ if (-not $SkipAgy) {
     Copy-Item -LiteralPath (Join-Path $RepoRoot 'agy-cli\title.cjs') -Destination $agyTitleDst -Force
 
     $agyJson = if (Test-Path $agySettingsPath) {
-      Get-Content -Raw -Encoding UTF8 $agySettingsPath | ConvertFrom-Json
+      ConvertFrom-JsonC (Get-Content -Raw -Encoding UTF8 $agySettingsPath)
     } else {
       [pscustomobject]@{}
     }
+    Backup-Once $agySettingsPath
+    $nodeArg = Quote-CmdArg $nodeExe
     $agyJson | Add-Member -NotePropertyName 'statusLine' -NotePropertyValue ([pscustomobject]@{
       type = 'command'
-      command = "$nodeExe $agyStatusDst"
+      command = "$nodeArg $(Quote-CmdArg $agyStatusDst)"
       enabled = $true
     }) -Force
     $agyJson | Add-Member -NotePropertyName 'title' -NotePropertyValue ([pscustomobject]@{
       type = 'command'
-      command = "$nodeExe $agyTitleDst"
+      command = "$nodeArg $(Quote-CmdArg $agyTitleDst)"
       enabled = $true
     }) -Force
-    $agyJson | ConvertTo-Json -Depth 32 | Set-Content -LiteralPath $agySettingsPath -Encoding UTF8
+    Write-Utf8NoBom $agySettingsPath ($agyJson | ConvertTo-Json -Depth 32)
   }
 }
 

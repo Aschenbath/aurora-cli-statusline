@@ -563,7 +563,7 @@ def load_science_prefs():
         mtime = st.st_mtime_ns
         if _PREFS_CACHE['mtime'] == mtime and _PREFS_CACHE['data'] is not None:
             return _PREFS_CACHE['data']
-        raw = json.loads(PREFS_PATH.read_text(encoding='utf-8'))
+        raw = json.loads(PREFS_PATH.read_text(encoding='utf-8-sig'))
         prefs = dict(_DEFAULT_PREFS)
         if isinstance(raw, dict):
             if raw.get('bar') in _BAR_ORDER:
@@ -840,10 +840,6 @@ def column(*items):
 
 
 def split_model(name):
-    # AstraDoor 的紧凑目录名将账号尾号附在模型后; 将它还原为供应商段。
-    astra = re.fullmatch(r'(GPT-6-Astra)\s*•\s*(Any-[^\s•]+)', name)
-    if astra:
-        return astra.group(1), astra.group(2)
     for marker in (' · ', '-·-', ' • '):
         if marker in name:
             head, tail = name.split(marker, 1)
@@ -928,10 +924,11 @@ def render(state):
 
     badge_glyph = build_badge_glyph(prefs['badge'], now_phase)
     b_col = badge_color(prefs['badge']) if is_busy else mix(badge_color(prefs['badge']), DIM, 0.30)
+    eff_badge_pos = 'mid' if prefs['badgePos'] == 'footer' else prefs['badgePos']
 
     hit = f'{min(100, round(cached * 100 / inputs))}%' if inputs and cached is not None else ''
     right1_items = [text(tokens, BLUE, True), text('tokens', DIM)]
-    if badge_glyph and prefs['badgePos'] == 'right':
+    if badge_glyph and eff_badge_pos == 'right':
         right1_items = [text(badge_glyph, b_col), text('·', RULE)] + right1_items
     right1 = row(*right1_items, justify='end')
 
@@ -957,24 +954,21 @@ def render(state):
     dot = text(' • ', RULE)
     capacity = fmt_tokens(window)
     head = model_nodes(fit(name, 32))
-    if badge_glyph and prefs['badgePos'] == 'left':
+    if badge_glyph and eff_badge_pos == 'left':
         head = [text(badge_glyph, b_col), text(' ', DIM)] + head
     if effort:
         head += [text(' ', DIM), text(effort, EFFORT, True)]
-    # 旧启动器的隐藏标记只隐藏无信息的 astradoor; Any-尾号仍按正常顺序展示。
-    astra_account = name == 'GPT-6-Astra' and embedded_source.startswith('Any-')
-    hide_source = (bool(os.environ.get('ASTRADOOR_HIDE_PROVIDER')) or source.casefold() == 'astradoor') and not astra_account
-    show_source = bool(source and not hide_source and source.casefold() != name.casefold())
+    show_source = bool(source and source.casefold() != name.casefold())
     if show_source:
         shown = fit(source, 24)
         base, _, tag = shown.partition(' [')
-        if badge_glyph and prefs['badgePos'] == 'mid':
+        if badge_glyph and eff_badge_pos == 'mid':
             head += [text(' ', DIM), text(badge_glyph, b_col), text(' ', DIM), text(base, SUB)]
         else:
             head += [dot, text(base, SUB)]
         if tag:
             head.append(text(' [' + tag, TAG))
-    elif badge_glyph and prefs['badgePos'] == 'mid':
+    elif badge_glyph and eff_badge_pos == 'mid':
         head += [text(' ', DIM), text(badge_glyph, b_col)]
 
     fixed = len(capacity) + len(' Context  ') + len(percent) + (len(' · cache ' + hit) if hit else 0)

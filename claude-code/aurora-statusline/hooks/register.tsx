@@ -1871,7 +1871,9 @@ async function openBarStudio(
   prefs: ThemePrefs,
   picker: PickerState,
 ): Promise<boolean> {
-  picker.backup = { ...prefs }
+  if (!picker.open) {
+    picker.backup = { ...prefs }
+  }
   picker.committed = false
   picker.tab = 'bar'
   picker.index = Math.max(0, BAR_ORDER.indexOf(prefs.bar))
@@ -2061,7 +2063,7 @@ function syncBaseline(
     })
     .then((res) => {
       if (!res || gen !== live.sessionGeneration || typeof res.raw !== 'string') return
-      const cache = JSON.parse(res.raw) as Record<string, unknown>
+      const cache = JSON.parse(res.raw.replace(/^\uFEFF/, '')) as Record<string, unknown>
       if (!cache || typeof cache !== 'object') return
       let entry = cache[res.transcriptPath]
       if (entry === undefined) {
@@ -2108,7 +2110,7 @@ function loadPrefsOnce($: EngineInterface, anim: AnimState, prefs: ThemePrefs): 
     .read(`${root}/prefs.json`)
     .then((raw) => {
       if (typeof raw === 'string') {
-        applyPartialPrefs(prefs, JSON.parse(raw))
+        applyPartialPrefs(prefs, JSON.parse(raw.replace(/^\uFEFF/, '')))
         $.ui.invalidate('ui.render')
       }
     })
@@ -2503,11 +2505,20 @@ export const register: Register = (on) => {
           prefs.lowRed = bv === 'toggle' ? !prefs.lowRed : bv
           changed = true
           i += 1
-        } else if (i >= tokens.length) {
-          prefs.lowRed = !prefs.lowRed
-          changed = true
         } else {
-          unknown.push(rawTok)
+          const nextRaw = tokens[i]
+          const nextKnown =
+            !nextRaw ||
+            nextRaw === '/bar' ||
+            nextRaw.includes('=') ||
+            /^([1-9]|1[0-6])$/.test(nextRaw) ||
+            resolveUniqueBarPrefix(nextRaw, TOP_LEVEL_CMDS) !== null
+          if (nextKnown) {
+            prefs.lowRed = !prefs.lowRed
+            changed = true
+          } else {
+            unknown.push(rawTok)
+          }
         }
       } else if (cmd === 'cycle') {
         i += 1
@@ -2553,6 +2564,11 @@ export const register: Register = (on) => {
       return { text: `未识别参数 "${e.args}"。\n${formatPrefsSummary(prefs)}` }
     }
 
+    if (picker.open) {
+      picker.backup = { ...prefs }
+      picker.index = pickerSelectedIndexForTab(picker.tab, prefs)
+      clampPickerScroll(picker)
+    }
     await savePrefs($, prefs)
     $.ui.invalidate('ui.render')
     const warnSuffix = unknown.length > 0 ? `（已忽略未识别项：${unknown.join(' ')}）` : ''
@@ -2850,7 +2866,10 @@ export const register: Register = (on) => {
             Aurora 科学贴纸展板
           </Text>
           <Text color={rgbHex(PALETTE.dim)} wrap="clip">
-            {truncateDisplay(`${BAR_LABELS[prefs.bar]} · ${BADGE_LABELS[prefs.badge]} · ${TPS_METER_LABELS[prefs.tpsMeter]}`, Math.max(12, cols - 22))}
+            {truncateDisplay(
+              `${BAR_LABELS[prefs.bar]}${prefs.phaseShift ? '[相变]' : ''} · ${BADGE_LABELS[prefs.badge]} · ${TPS_METER_LABELS[prefs.tpsMeter]}`,
+              Math.max(12, cols - 22),
+            )}
           </Text>
         </Box>
         <Box flexDirection="row" width={cols}>

@@ -1553,4 +1553,11 @@ test('applies full combo presets in a single /bar line (natural tokens, key=val,
   expect(r3.text).toContain('(gears)')
   expect(r3.text).toContain('相变=关')
   expect(savedJson).toContain('"phaseShift": false')
+
+  // 4. Bare red toggle works cleanly inside multi-clause combo
+  const r4 = await runBar('red tps fft')
+  expect(r4.text).toContain('残血告警=关')
+  expect(r4.text).toContain('(fft)')
+  expect(savedJson).toContain('"lowRed": false')
+  expect(savedJson).toContain('"tpsMeter": "fft"')
 })

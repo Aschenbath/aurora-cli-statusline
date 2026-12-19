@@ -744,8 +744,8 @@
       btnEl.dataset.cmd = cmd;
       btnEl.textContent = isPs ? "复制 PowerShell 一键安装命令" : "复制 Claude Code 单行 /bar 命令";
       hintEl.textContent = isPs
-        ? `克隆仓库后在 PowerShell 运行：自动安装${state.fontMode === "pixel" ? " 8-BIT 像素" : "矢量原版"}字体 + 配置三端 + 写入当前整套搭配（已装好可加 -PresetOnly 秒切）`
-        : "直接粘贴到 Claude Code 输入框回车（单行不拆行、零 Token 消耗）：一次性切完进度条 + 挂件 + TPS 仪 + 全部开关，Codex / agy 自动同步";
+        ? `克隆仓库后在 Windows PowerShell 运行：自动安装${state.fontMode === "pixel" ? " 8-BIT 像素" : "矢量原版"}字体 + 配置三端 + 写入当前整套搭配（已装好可加 -PresetOnly 秒切）`
+        : "直接粘贴到 Claude Code 输入框回车（Windows / macOS / Linux 通用、单行不拆行、零 Token 消耗）：全套生效且 Codex / agy 自动同步";
     }
 
     function buildGrids() {
@@ -958,15 +958,38 @@
       document.getElementById("sizeVal").textContent = `${e.target.value}px`;
     };
 
+    async function copyTextReliable(text) {
+      if (navigator.clipboard && window.isSecureContext) {
+        try {
+          await navigator.clipboard.writeText(text);
+          return true;
+        } catch {}
+      }
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        ta.style.pointerEvents = "none";
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        const ok = document.execCommand("copy");
+        document.body.removeChild(ta);
+        if (ok) return true;
+      } catch {}
+      return false;
+    }
+
     document.getElementById("copyBtn").onclick = async () => {
       const btn = document.getElementById("copyBtn");
       const cmd = btn.dataset.cmd || "";
       const isPs = state.cmdMode === "ps";
-      try {
-        await navigator.clipboard.writeText(cmd);
+      const ok = await copyTextReliable(cmd);
+      if (ok) {
         btn.textContent = isPs ? "✓ 已复制！粘进 PowerShell 运行" : "✓ 已复制！粘进 Claude Code 回车";
         setTimeout(() => updateSummary(), 2200);
-      } catch {
+      } else {
         prompt("请复制单行命令：", cmd);
       }
     };

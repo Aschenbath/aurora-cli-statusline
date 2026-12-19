@@ -71,7 +71,7 @@ const DEFAULT_PREFS = { bar: 'pcb', badge: 'atom', badgePos: 'mid', tpsMeter: 'e
 
 function loadSciencePrefs() {
   try {
-    const raw = JSON.parse(fs.readFileSync(PREFS_PATH, 'utf8'));
+    const raw = JSON.parse(fs.readFileSync(PREFS_PATH, 'utf8').replace(/^\uFEFF/, ''));
     const prefs = { ...DEFAULT_PREFS };
     if (raw && typeof raw === 'object') {
       if (BAR_ORDER.includes(raw.bar)) prefs.bar = raw.bar;
@@ -996,9 +996,10 @@ function render(state, options = {}) {
   const badgeGlyph = prefs.badge !== 'off' ? buildBadgeGlyph(prefs.badge, phase) : '';
   const badgeW = badgeGlyph ? displayWidth(badgeGlyph) : 0;
   const badgeRgb = isBusy ? badgeColor(prefs.badge) : lerpRgb(badgeColor(prefs.badge), PALETTE.dim, 0.28);
-  const useMidBadge = prefs.badgePos === 'mid' && badgeW > 0 && rowWidth >= 46;
-  const useLeftBadge = prefs.badgePos === 'left' && badgeW > 0 && rowWidth >= 46;
-  const useRightBadge = prefs.badgePos === 'right' && badgeW > 0 && rowWidth >= 50;
+  const effBadgePos = prefs.badgePos === 'footer' ? 'mid' : prefs.badgePos;
+  const useMidBadge = effBadgePos === 'mid' && badgeW > 0 && rowWidth >= 46;
+  const useLeftBadge = effBadgePos === 'left' && badgeW > 0 && rowWidth >= 46;
+  const useRightBadge = effBadgePos === 'right' && badgeW > 0 && rowWidth >= 50;
   const leftBadgeReserve = useLeftBadge ? badgeW + 1 : 0;
   const rightBadgeReserve = useRightBadge ? badgeW + 3 : 0;
 
