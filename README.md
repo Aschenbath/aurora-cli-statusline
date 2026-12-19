@@ -16,7 +16,7 @@
   <img src="https://img.shields.io/badge/Glyphs-718%20Vector%20%2F%20716%20Pixel-fab387.svg" alt="Custom PUA Fonts" />
   <img src="https://img.shields.io/badge/Tests-20%2F20%20Passing-a6e3a1.svg" alt="Plugin Tests Passing" />
   <a href="https://aschenbath.github.io/aurora-cli-statusline/studio/">
-    <img src="https://img.shields.io/badge/Online%20Studio-v2.0%20Live-e9b97e.svg" alt="Online Interactive Studio" />
+    <img src="https://img.shields.io/badge/Online%20Studio-v2.0%20Live-94e2d5.svg" alt="Online Interactive Studio" />
   </a>
 </p>
 
