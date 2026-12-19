@@ -185,13 +185,13 @@
 
 ```powershell
 # ① 默认安装（双字库同时内置矢量 + 8-BIT 像素，配置 Claude Code / Codex / agy）：
-& ([scriptblock]::Create([Text.Encoding]::UTF8.GetString((New-Object Net.WebClient).DownloadData('https://aschenbath.github.io/aurora-cli-statusline/install.ps1'))))
+& ([scriptblock]::Create([Text.Encoding]::UTF8.GetString((New-Object Net.WebClient).DownloadData('https://aschenbath.github.io/aurora-cli-statusline/install.ps1')).TrimStart([char]0xFEFF)))
 
 # ② 想要 8-BIT 像素版或直接套用精选套装（如 retro / cyber / morph）：
-& ([scriptblock]::Create([Text.Encoding]::UTF8.GetString((New-Object Net.WebClient).DownloadData('https://aschenbath.github.io/aurora-cli-statusline/install.ps1')))) -Preset retro
+& ([scriptblock]::Create([Text.Encoding]::UTF8.GetString((New-Object Net.WebClient).DownloadData('https://aschenbath.github.io/aurora-cli-statusline/install.ps1')).TrimStart([char]0xFEFF))) -Preset retro
 
 # ③ 一键环境自检（排查字体、多 profile 覆盖与双字库字形验真）：
-& ([scriptblock]::Create([Text.Encoding]::UTF8.GetString((New-Object Net.WebClient).DownloadData('https://aschenbath.github.io/aurora-cli-statusline/install.ps1')))) -Doctor
+& ([scriptblock]::Create([Text.Encoding]::UTF8.GetString((New-Object Net.WebClient).DownloadData('https://aschenbath.github.io/aurora-cli-statusline/install.ps1')).TrimStart([char]0xFEFF))) -Doctor
 ```
 
 > **升级免报错 & 防方块**：无需修改 `ExecutionPolicy`；如果升级时 Windows Terminal 占用旧 `.ttf`，`install.ps1` 会自动写入新版带时间戳文件并切换注册表，自动修补 `profiles.defaults` 与单个 profile 的 `font.face`，所有 JSON 均无 BOM 写入并自动留 `.aurora.bak` 备份。
