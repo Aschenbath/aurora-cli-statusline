@@ -1,6 +1,8 @@
 ﻿[CmdletBinding()]
 param(
   [switch]$Pixel,
+  [ValidateSet('', 'lab','cyber','swiss','bio','retro','morph','zen')]
+  [string]$Preset = '',
   [ValidateSet('', 'pcb','dna','ecg','quantum','solenoid','vernier','eye','fiber','tape','polymer','axon','chirp','vortex','gears','feynman','warp')]
   [string]$Bar = '',
   [ValidateSet('', 'atom','planet','cradle','radar','benzene','isotope','helix','prism','pulsar','pendulum','magnet','crystal','off')]
@@ -14,6 +16,7 @@ param(
   [switch]$PhaseShift,
   [switch]$Cycle,
   [switch]$PresetOnly,
+  [switch]$Doctor,
   [switch]$Uninstall,
   [switch]$DryRun,
   [switch]$SkipWT,
@@ -149,6 +152,100 @@ public static class AuroraFontNotify {
 
 $userFontsDir = Join-Path $env:LOCALAPPDATA 'Microsoft\Windows\Fonts'
 
+# Apply curated preset defaults when -Preset is specified
+if ($Preset -ne '') {
+  $presetMap = @{
+    lab   = @{ bar = 'pcb';     badge = 'atom';    badgePos = 'mid'; tps = 'ecg';    doppler = $false; phase = $false }
+    cyber = @{ bar = 'chirp';   badge = 'pulsar';  badgePos = 'mid'; tps = 'gauge';  doppler = $true;  phase = $false }
+    swiss = @{ bar = 'gears';   badge = 'crystal'; badgePos = 'mid'; tps = 'gauge';  doppler = $false; phase = $false }
+    bio   = @{ bar = 'polymer'; badge = 'helix';   badgePos = 'mid'; tps = 'ecg';    doppler = $false; phase = $false }
+    retro = @{ bar = 'tape';    badge = 'radar';   badgePos = 'mid'; tps = 'binary'; doppler = $false; phase = $false }
+    morph = @{ bar = 'warp';    badge = 'prism';   badgePos = 'mid'; tps = 'gauge';  doppler = $true;  phase = $true  }
+    zen   = @{ bar = 'vernier'; badge = 'off';     badgePos = 'mid'; tps = 'off';    doppler = $false; phase = $false }
+  }
+  $pk = $presetMap[$Preset]
+  if ($Bar -eq '')      { $Bar = $pk.bar }
+  if ($Badge -eq '')    { $Badge = $pk.badge }
+  if ($BadgePos -eq '') { $BadgePos = $pk.badgePos }
+  if ($TpsMeter -eq '') { $TpsMeter = $pk.tps }
+  if (-not $Doppler -and $pk.doppler) { $Doppler = [switch]$true }
+  if (-not $PhaseShift -and $pk.phase) { $PhaseShift = [switch]$true }
+}
+
+# ---------------------------------------------------------------------------
+# Doctor mode: 1-second health check & live glyph test
+# ---------------------------------------------------------------------------
+if ($Doctor) {
+  Write-Host "=== Aurora Science CLI Statusline · 环境自检 (-Doctor) ===" -ForegroundColor Cyan
+  $regKey = 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Fonts'
+  $anyFont = $false
+  foreach ($fn in @('ScienceLabBar', 'SciencePixelBar')) {
+    $regVal = (Get-ItemProperty -Path $regKey -Name "$fn (TrueType)" -ErrorAction SilentlyContinue)."$fn (TrueType)"
+    if ($regVal -and (Test-Path $regVal)) {
+      Write-Host "  [OK] 注册表字体 $fn -> $regVal" -ForegroundColor Green
+      $anyFont = $true
+    }
+  }
+  if (-not $anyFont) {
+    Write-Host "  [!!] 未检测到 ScienceLabBar / SciencePixelBar 注册表项，请先运行 .\install.ps1" -ForegroundColor Red
+  }
+
+  $wtSettings = Find-WTSettings
+  if ($wtSettings) {
+    $wtJson = ConvertFrom-JsonC (Get-Content -Raw -Encoding UTF8 $wtSettings)
+    $defFace = [string]$wtJson.profiles.defaults.font.face
+    if ($defFace -match 'Science(Lab|Pixel)Bar') {
+      Write-Host "  [OK] Windows Terminal defaults.font.face = `"$defFace`"" -ForegroundColor Green
+    } else {
+      Write-Host "  [!!] Windows Terminal defaults.font.face 未包含科学字体 (`"$defFace`")，请运行 .\install.ps1" -ForegroundColor Yellow
+    }
+    if ($wtJson.profiles.list) {
+      foreach ($prof in $wtJson.profiles.list) {
+        if ($prof.font -and $prof.font.face -and ([string]$prof.font.face -notmatch 'Science(Lab|Pixel)Bar')) {
+          Write-Host "  [!!] 配置文件 `"$($prof.name)`" 单独覆盖了 font.face = `"$($prof.font.face)`"（缺少科学回退字体，运行 .\install.ps1 会自动补齐）" -ForegroundColor Yellow
+        }
+      }
+    }
+  } else {
+    Write-Host "  [--] 未检测到 Windows Terminal settings.json（若使用 WezTerm/Kitty/Alacritty 请确认回退字体）" -ForegroundColor DarkGray
+  }
+
+  $ccSettingsPath = Join-Path $HOME '.claude\settings.json'
+  $prefsPath = Join-Path $HOME '.claude\plugins\local\aurora-statusline\prefs.json'
+  if (Test-Path $ccSettingsPath) {
+    $ccRaw = Get-Content -Raw -Encoding UTF8 $ccSettingsPath
+    if ($ccRaw -match 'aurora-statusline') {
+      Write-Host "  [OK] Claude Code 插件与状态栏已配置 ($ccSettingsPath)" -ForegroundColor Green
+    } else {
+      Write-Host "  [!!] $ccSettingsPath 未包含 aurora-statusline，请运行 .\install.ps1" -ForegroundColor Yellow
+    }
+  }
+  if (Test-Path $prefsPath) {
+    try {
+      $pf = ConvertFrom-JsonC (Get-Content -Raw -Encoding UTF8 $prefsPath)
+      Write-Host "  [OK] 共享皮肤 prefs.json: bar=$($pf.bar) · badge=$($pf.badge)/$($pf.badgePos) · tps=$($pf.tpsMeter) · doppler=$($pf.doppler) · phase=$($pf.phaseShift)" -ForegroundColor Green
+    } catch {
+      Write-Host "  [!!] prefs.json 解析失败：$_" -ForegroundColor Red
+    }
+  } else {
+    Write-Host "  [--] prefs.json 尚未生成（将使用默认 PCB + 原子核 + 心电示波）" -ForegroundColor DarkGray
+  }
+
+  $codexScript = Join-Path $HOME '.codex\aurora-statusline.py'
+  if (Test-Path $codexScript) { Write-Host "  [OK] Codex CLI 脚本就绪: $codexScript" -ForegroundColor Green }
+  $agyScript = Join-Path $HOME '.gemini\antigravity-cli\statusline.cjs'
+  if (Test-Path $agyScript) { Write-Host "  [OK] agy CLI 脚本就绪: $agyScript" -ForegroundColor Green }
+
+  $dna = [char]0xE900 + [char]0xE904 + [char]0xE908 + [char]0xE90C
+  $gear = [char]0xEB60 + [char]0xEB68 + [char]0xEB60 + [char]0xEB68
+  $atom = [char]0xE9B0 + [char]0xE9C0
+  $prism = [char]0xEBD0 + [char]0xEBE0
+  $gauge = [char]0xEC6A + [char]0xEC7A
+  Write-Host "`n  字形实测：DNA $dna   齿轮 $gear   原子 $atom   三棱镜 $prism   转速表 $gauge" -ForegroundColor Cyan
+  Write-Host "  如果上面 5 组都是清晰图标（不是 □），说明字体链已 100% 生效；若为 □，请完全关闭所有 Windows Terminal 窗口后重开一次。"
+  exit 0
+}
+
 # ---------------------------------------------------------------------------
 # Uninstall / Revert mode
 # ---------------------------------------------------------------------------
@@ -160,13 +257,30 @@ if ($Uninstall) {
     $wtSettings = Find-WTSettings
     if ($wtSettings) {
       $wtJson = ConvertFrom-JsonC (Get-Content -Raw -Encoding UTF8 $wtSettings)
+      $wtChanged = $false
       $curFace = [string]$wtJson.profiles.defaults.font.face
       $cleanFace = (($curFace -split ',') | ForEach-Object { $_.Trim() } | Where-Object { $_ -and $_ -notin @('ScienceLabBar', 'SciencePixelBar', 'DNAHelixBar') }) -join ', '
       if (-not $cleanFace) { $cleanFace = 'Consolas' }
-      Write-Host "[1/2] 还原 Windows Terminal font.face: `"$curFace`" -> `"$cleanFace`""
-      if (-not $DryRun) {
-        Backup-Once $wtSettings
+      if ($curFace -ne $cleanFace) {
+        Write-Host "[1/2] 还原 Windows Terminal defaults.font.face: `"$curFace`" -> `"$cleanFace`""
         $wtJson.profiles.defaults.font | Add-Member -NotePropertyName 'face' -NotePropertyValue $cleanFace -Force
+        $wtChanged = $true
+      }
+      if ($wtJson.profiles.list) {
+        foreach ($prof in $wtJson.profiles.list) {
+          if ($prof.font -and $prof.font.face -and ([string]$prof.font.face -match 'Science(Lab|Pixel)Bar|DNAHelixBar')) {
+            $pfCur = [string]$prof.font.face
+            $pfClean = (($pfCur -split ',') | ForEach-Object { $_.Trim() } | Where-Object { $_ -and $_ -notin @('ScienceLabBar', 'SciencePixelBar', 'DNAHelixBar') }) -join ', '
+            if ($pfClean) {
+              Write-Host "  还原配置 `"$($prof.name)`" font.face: `"$pfCur`" -> `"$pfClean`""
+              $prof.font | Add-Member -NotePropertyName 'face' -NotePropertyValue $pfClean -Force
+              $wtChanged = $true
+            }
+          }
+        }
+      }
+      if ($wtChanged -and -not $DryRun) {
+        Backup-Once $wtSettings
         Write-Utf8NoBom $wtSettings ($wtJson | ConvertTo-Json -Depth 32)
       }
     }
@@ -289,19 +403,41 @@ if (-not $SkipWT) {
     Ensure-JsonObject $wtJson 'profiles'
     Ensure-JsonObject $wtJson.profiles 'defaults'
     Ensure-JsonObject $wtJson.profiles.defaults 'font'
+    $wtChanged = $false
+
     $curFace = [string]$wtJson.profiles.defaults.font.face
     $baseParts = @(($curFace -split ',') | ForEach-Object { $_.Trim() } | Where-Object { $_ -and $_ -notin @('ScienceLabBar', 'SciencePixelBar', 'DNAHelixBar') })
     if ($baseParts.Count -eq 0) { $baseParts = @('Consolas') }
     $newFace = (@($baseParts) + @($FontName)) -join ', '
     if ($curFace -ne $newFace) {
-      Write-Host "  font.face: `"$curFace`" -> `"$newFace`""
-      if (-not $DryRun) {
-        Backup-Once $wtSettings
-        $wtJson.profiles.defaults.font | Add-Member -NotePropertyName 'face' -NotePropertyValue $newFace -Force
-        Write-Utf8NoBom $wtSettings ($wtJson | ConvertTo-Json -Depth 32)
-      }
+      Write-Host "  defaults.font.face: `"$curFace`" -> `"$newFace`""
+      $wtJson.profiles.defaults.font | Add-Member -NotePropertyName 'face' -NotePropertyValue $newFace -Force
+      $wtChanged = $true
     } else {
-      Write-Host "  已是 `"$newFace`"，跳过。"
+      Write-Host "  defaults.font.face 已是 `"$newFace`"，跳过。"
+    }
+
+    # Also patch any individual profile that overrides font.face so fallback glyphs never render as boxes
+    if ($wtJson.profiles.list) {
+      foreach ($prof in $wtJson.profiles.list) {
+        if ($prof.font -and $prof.font.face) {
+          $pfCur = [string]$prof.font.face
+          $pfBase = @(($pfCur -split ',') | ForEach-Object { $_.Trim() } | Where-Object { $_ -and $_ -notin @('ScienceLabBar', 'SciencePixelBar', 'DNAHelixBar') })
+          if ($pfBase.Count -gt 0) {
+            $pfNew = (@($pfBase) + @($FontName)) -join ', '
+            if ($pfCur -ne $pfNew) {
+              Write-Host "  profile `"$($prof.name)`" font.face: `"$pfCur`" -> `"$pfNew`""
+              $prof.font | Add-Member -NotePropertyName 'face' -NotePropertyValue $pfNew -Force
+              $wtChanged = $true
+            }
+          }
+        }
+      }
+    }
+
+    if ($wtChanged -and -not $DryRun) {
+      Backup-Once $wtSettings
+      Write-Utf8NoBom $wtSettings ($wtJson | ConvertTo-Json -Depth 32)
     }
   } else {
     Write-Host "`n[2/5] 未检测到 Windows Terminal settings.json，跳过（非 WT 终端请手动将 $FontName 设为回退字体）。" -ForegroundColor Yellow

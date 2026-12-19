@@ -434,6 +434,76 @@ const BADGE_POS_LABELS: Record<BadgePos, string> = {
 const CYCLE_TRIGGER_PCT = 95
 const CYCLE_RESET_PCT = 80
 
+type PresetKit = {
+  readonly id: string
+  readonly name: string
+  readonly desc: string
+  readonly prefs: ThemePrefs
+}
+
+const PRESET_KITS: readonly PresetKit[] = [
+  {
+    id: 'lab',
+    name: '经典极光实验室',
+    desc: 'PCB 示波电路板 + 卢瑟福原子核 + 心电示波',
+    prefs: { bar: 'pcb', badge: 'atom', badgePos: 'mid', tpsMeter: 'ecg', lowRed: true, cycle: false, doppler: false, phaseShift: false },
+  },
+  {
+    id: 'cyber',
+    name: '星际高能红移',
+    desc: 'LIGO 引力波啁啾 + 灯塔脉冲星 + 模拟转速表 + 多普勒红移',
+    prefs: { bar: 'chirp', badge: 'pulsar', badgePos: 'mid', tpsMeter: 'gauge', lowRed: true, cycle: false, doppler: true, phaseShift: false },
+  },
+  {
+    id: 'swiss',
+    name: '瑞士精密机械',
+    desc: '透明咬合齿轮链 + 3D 旋转晶格 + 模拟转速表',
+    prefs: { bar: 'gears', badge: 'crystal', badgePos: 'mid', tpsMeter: 'gauge', lowRed: true, cycle: false, doppler: false, phaseShift: false },
+  },
+  {
+    id: 'bio',
+    name: '分子生化双绝',
+    desc: '共轭苯环碳链 + 竖版迷你 DNA + 心电示波',
+    prefs: { bar: 'polymer', badge: 'helix', badgePos: 'mid', tpsMeter: 'ecg', lowRed: true, cycle: false, doppler: false, phaseShift: false },
+  },
+  {
+    id: 'retro',
+    name: '阿波罗复古像素',
+    desc: '图灵穿孔纸带 + 圆盘雷达 + 矩阵 LED（8-BIT 像素绝配）',
+    prefs: { bar: 'tape', badge: 'radar', badgePos: 'mid', tpsMeter: 'binary', lowRed: true, cycle: false, doppler: false, phaseShift: false },
+  },
+  {
+    id: 'morph',
+    name: '全自动物理相变',
+    desc: '0% 曲速 → 40% 眼图 → 75%+ 引力波 + 牛顿三棱镜 + 红移',
+    prefs: { bar: 'warp', badge: 'prism', badgePos: 'mid', tpsMeter: 'gauge', lowRed: true, cycle: false, doppler: true, phaseShift: true },
+  },
+  {
+    id: 'zen',
+    name: '极简游标专注',
+    desc: '实验室游标刻度尺 + 纯净数字，低干扰长文编码',
+    prefs: { bar: 'vernier', badge: 'off', badgePos: 'mid', tpsMeter: 'off', lowRed: true, cycle: false, doppler: false, phaseShift: false },
+  },
+]
+
+const PRESET_IDS: readonly string[] = PRESET_KITS.map((k) => k.id)
+
+function findPresetKit(raw: string): PresetKit | null {
+  const key = resolveUniqueBarPrefix(raw, PRESET_IDS) ?? raw
+  return PRESET_KITS.find((k) => k.id === key) ?? null
+}
+
+function randomizePrefs(prefs: ThemePrefs, seed: number): void {
+  const s = Math.abs(Math.floor(seed)) + 1
+  const otherBars = BAR_ORDER.filter((b) => b !== prefs.bar)
+  const visBadges = BADGE_ORDER.filter((b) => b !== 'off')
+  const visMeters = TPS_METER_ORDER.filter((m) => m !== 'off')
+  prefs.bar = otherBars[(s * 2654435761) % otherBars.length] ?? BAR_ORDER[0]!
+  prefs.badge = visBadges[((s >>> 3) * 2246822519 + 7) % visBadges.length] ?? 'atom'
+  prefs.tpsMeter = visMeters[((s >>> 5) * 3266489917 + 13) % visMeters.length] ?? 'ecg'
+  prefs.phaseShift = false
+}
+
 export function createDefaultPrefs(): ThemePrefs {
   return {
     bar: 'pcb',
@@ -499,6 +569,8 @@ export function completeBarSuggestions(
     for (const style of BAR_ORDER) {
       pushOpt(style, `进度条 · ${BAR_LABELS[style]}${prefs.bar === style ? ' ✓' : ''}`)
     }
+    pushOpt('preset', '一键套用设计师精选套装（lab / cyber / swiss / bio / retro / morph / zen）')
+    pushOpt('random', '盲盒摇号：随机组合一套科学皮肤')
     pushOpt('next', '进度条 · 顺切下一个样式')
     pushOpt('cycle', `满载自动换肤（当前：${prefs.cycle ? '开' : '关'}）`)
     pushOpt('badge', `切换科学徽章 / 位置（当前：${prefs.badge}/${prefs.badgePos}）`)
@@ -506,6 +578,7 @@ export function completeBarSuggestions(
     pushOpt('red', `≥80% 残血告警开关（当前：${prefs.lowRed ? '开' : '关'}）`)
     pushOpt('doppler', `多普勒红移光谱（当前：${prefs.doppler ? '开' : '关'}）`)
     pushOpt('phase', `物理相变模式（当前：${prefs.phaseShift ? '开' : '关'}）`)
+    pushOpt('doctor', '字形与配置健康自检（排查方块 □ 问题）')
     pushOpt('status', '查看当前贴纸配置')
     pushOpt('reset', '恢复默认贴纸配置')
     for (const b of BADGE_ORDER) {
@@ -544,6 +617,10 @@ export function completeBarSuggestions(
     } else if (sub === 'doppler' && priorArgs.length === 1) {
       pushOpt('on', `开启多普勒红移光谱配色${prefs.doppler ? ' ✓' : ''}`)
       pushOpt('off', `恢复极光渐变配色${!prefs.doppler ? ' ✓' : ''}`)
+    } else if ((sub === 'preset' || sub === 'theme') && priorArgs.length === 1) {
+      for (const kit of PRESET_KITS) {
+        pushOpt(kit.id, `${kit.name} · ${kit.desc}`)
+      }
     } else if (sub === 'phase' && priorArgs.length === 1) {
       pushOpt('on', `开启物理相变（0-39%曲速→40-74%眼图→75%+引力波）${prefs.phaseShift ? ' ✓' : ''}`)
       pushOpt('off', `关闭物理相变${!prefs.phaseShift ? ' ✓' : ''}`)
@@ -1718,6 +1795,28 @@ function formatPrefsSummary(prefs: ThemePrefs): string {
     `  挂件    atom | planet | cradle | radar | benzene | isotope | helix | prism | pulsar | pendulum | magnet | crystal | off`,
     `  TPS 仪  ecg | fft | gyro | cradle | osc | gauge | binary | off    位置  mid | left | right | footer`,
     `  动态    /bar red [on|off] · /bar doppler [on|off] · /bar phase [on|off] · /bar cycle [on|off] · /bar reset`,
+    `  快捷    /bar preset [lab|cyber|swiss|bio|retro|morph|zen] · /bar random · /bar doctor`,
+  ].join('\n')
+}
+
+function formatPresetList(): string {
+  const rows = PRESET_KITS.map((k, idx) => `  ${idx + 1}. ${padDisplay(k.id, 8)} ${padDisplay(k.name, 18)} ${k.desc}`)
+  return [`Aurora 精选套装（输入 /bar preset <名称> 一键套用）：`, ...rows].join('\n')
+}
+
+function formatDoctorReport(prefs: ThemePrefs, pluginRoot: string): string {
+  const dnaSample = String.fromCodePoint(DNA_CLASSIC_BASE, DNA_CLASSIC_BASE + 4, DNA_CLASSIC_BASE + 8, DNA_CLASSIC_BASE + 12)
+  const gearSample = String.fromCodePoint(GEAR_BASE, GEAR_BASE + 8, GEAR_BASE, GEAR_BASE + 8)
+  const atomSample = buildBadgeGlyph('atom', 0)
+  const prismSample = buildBadgeGlyph('prism', 0)
+  const gaugeSample = String.fromCodePoint(GAUGE_L_BASE + 10, GAUGE_R_BASE + 10)
+  const prefsPath = pluginRoot ? `${pluginRoot}/prefs.json` : '~/.claude/plugins/local/aurora-statusline/prefs.json'
+  return [
+    `Aurora 科学状态栏 · 自检报告 (v2.0)`,
+    `  字形验真：DNA ${dnaSample}  齿轮 ${gearSample}  原子 ${atomSample}  三棱镜 ${prismSample}  转速表 ${gaugeSample}`,
+    `  判断标准：上面 5 组都能看到清晰图形 = 字体生效；若看到 □ / ◆?，请先完全关闭再重开 Windows Terminal，或运行 .\\install.ps1 -Doctor`,
+    `  当前配置：bar=${prefs.bar} · badge=${prefs.badge}/${prefs.badgePos} · tps=${prefs.tpsMeter} · red=${prefs.lowRed ? 'on' : 'off'} · doppler=${prefs.doppler ? 'on' : 'off'} · phase=${prefs.phaseShift ? 'on' : 'off'} · cycle=${prefs.cycle ? 'on' : 'off'}`,
+    `  同步文件：${prefsPath}（Codex CLI 与 agy CLI 共用）`,
   ].join('\n')
 }
 
@@ -1854,6 +1953,21 @@ export function stepPickerKey(
     picker.index = pickerSelectedIndexForTab(picker.tab, prefs)
     clampPickerScroll(picker)
     return 'redraw'
+  }
+  if (key === 's' || key === 'S') {
+    randomizePrefs(prefs, Date.now() + picker.index * 97 + picker.scroll * 31)
+    picker.index = pickerSelectedIndexForTab(picker.tab, prefs)
+    clampPickerScroll(picker)
+    return 'redraw'
+  }
+  if (/^[1-7]$/.test(key)) {
+    const kit = PRESET_KITS[Number(key) - 1]
+    if (kit) {
+      Object.assign(prefs, kit.prefs)
+      picker.index = pickerSelectedIndexForTab(picker.tab, prefs)
+      clampPickerScroll(picker)
+      return 'redraw'
+    }
   }
   if (key === 'return' || key === 'enter') {
     return 'confirm'
@@ -2276,7 +2390,8 @@ export const register: Register = (on) => {
         picked.text === 'red' ||
         picked.text === 'cycle' ||
         picked.text === 'doppler' ||
-        picked.text === 'phase') &&
+        picked.text === 'phase' ||
+        picked.text === 'preset') &&
       !/^\s/.test(afterCursor)
     const replacement = needsSpace ? `${picked.text} ` : picked.text
     const newText = `${box.text.slice(0, prefixStart)}${replacement}${afterCursor}`
@@ -2297,10 +2412,20 @@ export const register: Register = (on) => {
     if (rawArgs === 'list' || rawArgs === 'help' || rawArgs === 'status') {
       return { text: formatPrefsSummary(prefs) }
     }
+    if (rawArgs === 'doctor' || rawArgs === 'check') {
+      return { text: formatDoctorReport(prefs, $.plugin.root ?? '') }
+    }
+    if (rawArgs === 'preset' || rawArgs === 'presets' || rawArgs === 'theme' || rawArgs === 'themes') {
+      return { text: formatPresetList() }
+    }
 
     const tokens = rawArgs.replace(/[\r\n;]+/g, ' ').trim().split(/\s+/).filter(Boolean)
     const TOP_LEVEL_CMDS: readonly string[] = [
       ...BAR_ORDER,
+      'preset',
+      'theme',
+      'random',
+      'shuffle',
       'next',
       'cycle',
       'doppler',
@@ -2409,6 +2534,15 @@ export const register: Register = (on) => {
           } else {
             unknown.push(rawTok)
           }
+        } else if (k === 'preset' || k === 'theme') {
+          const kit = findPresetKit(v)
+          if (kit) {
+            Object.assign(prefs, kit.prefs)
+            explicitPhase = kit.prefs.phaseShift
+            changed = true
+          } else {
+            unknown.push(rawTok)
+          }
         } else {
           unknown.push(rawTok)
         }
@@ -2420,7 +2554,25 @@ export const register: Register = (on) => {
         ? rawTok
         : (resolveUniqueBarPrefix(rawTok, TOP_LEVEL_CMDS) ?? rawTok)
 
-      if (cmd === 'next') {
+      if (cmd === 'preset' || cmd === 'theme') {
+        i += 1
+        const kitName = tokens[i]
+        const kit = kitName ? findPresetKit(kitName) : null
+        if (kit) {
+          Object.assign(prefs, kit.prefs)
+          explicitPhase = kit.prefs.phaseShift
+          changed = true
+          i += 1
+        } else {
+          unknown.push(kitName ?? rawTok)
+          if (kitName) i += 1
+        }
+      } else if (cmd === 'random' || cmd === 'shuffle') {
+        randomizePrefs(prefs, Date.now() + Math.floor(anim.phase * 1000))
+        explicitPhase = false
+        changed = true
+        i += 1
+      } else if (cmd === 'next') {
         advanceBarStyle(prefs)
         if (!explicitPhase) prefs.phaseShift = false
         changed = true
@@ -2856,8 +3008,8 @@ export const register: Register = (on) => {
     const footerHelp = !e.props.isFocused
       ? '展板未聚焦 · 点击展板或按 Ctrl+X Tab 切回聚焦操作 · Esc 关闭'
       : picker.tab === 'opts'
-        ? '↑/↓ 移动 · Space 切换开关 · ←/→/Tab 换分类 · p 切负载预览 · r 重置 · Enter 保存 · Esc 取消'
-        : '↑/↓ 实时预览 · ←/→/Tab 换分类 · p 切负载预览(36/62/86%) · r 重置 · Enter 保存 · Esc 取消'
+        ? '↑/↓ 移动 · Space 切换 · ←/→/Tab 换页 · 1-7 套装 · s 盲盒 · p 负载 · Enter 保存 · Esc 取消'
+        : '↑/↓ 预览 · ←/→/Tab 换页 · 1-7 精选套装 · s 盲盒 · p 负载(36/62/86%) · Enter 保存 · Esc 取消'
 
     return (
       <Box flexDirection="column" width={cols}>

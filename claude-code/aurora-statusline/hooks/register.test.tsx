@@ -1561,3 +1561,64 @@ test('applies full combo presets in a single /bar line (natural tokens, key=val,
   expect(savedJson).toContain('"lowRed": false')
   expect(savedJson).toContain('"tpsMeter": "fft"')
 })
+
+test('supports curated /bar preset kits, /bar random blind-box, /bar doctor, and Pane 1-7/s shortcuts', async ($, on) => {
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  let savedJson = ''
+  on('fs.write', (_, e) => {
+    if (typeof e.text === 'string') savedJson = e.text
+    return { value: undefined }
+  })
+
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+
+  const runBar = (args: string) =>
+    $.command.run({
+      command: 'bar',
+      args,
+      origin: { kind: 'composer' },
+      presentation: { isFullscreen: false, columns: 120 },
+    })
+
+  // 1. /bar doctor prints live PUA glyph check & current config
+  const doc = await runBar('doctor')
+  expect(doc.text).toContain('自检报告')
+  expect(doc.text).toMatch(/[\uE900-\uE90F]/)
+  expect(doc.text).toMatch(/[\uEBD0-\uEBEF]/)
+  expect(doc.text).toMatch(/[\uEC60-\uEC7F]/)
+
+  // 2. /bar preset lists curated kits; /bar preset cyber applies full kit
+  const listRes = await runBar('preset')
+  expect(listRes.text).toContain('cyber')
+  expect(listRes.text).toContain('morph')
+
+  const cyberRes = await runBar('preset cyber')
+  expect(cyberRes.text).toContain('(chirp)')
+  expect(cyberRes.text).toContain('(pulsar/mid)')
+  expect(cyberRes.text).toContain('(gauge)')
+  expect(cyberRes.text).toContain('多普勒=开')
+  expect(savedJson).toContain('"bar": "chirp"')
+  expect(savedJson).toContain('"doppler": true')
+
+  // 3. /bar random picks a different bar & valid visible badge/meter
+  const randRes = await runBar('random')
+  expect(randRes.text).toContain('已切换：')
+  expect(savedJson).not.toContain('"bar": "chirp"')
+
+  // 4. Autocomplete lists preset kits under /bar preset
+  const basePrefs = createDefaultPrefs()
+  const kitSugs = completeBarSuggestions('/bar preset m', 13, 'm', 12, basePrefs)
+  expect(kitSugs[0]?.text).toBe('morph')
+
+  // 5. Pane shortcuts: '1'..'7' select curated kits, 's' shuffles blind-box
+  const prefs = createDefaultPrefs()
+  const picker = createPickerState(prefs)
+  picker.open = true
+  expect(stepPickerKey(picker, prefs, '6')).toBe('redraw')
+  expect(prefs.bar).toBe('warp')
+  expect(prefs.phaseShift).toBe(true)
+  expect(prefs.badge).toBe('prism')
+  expect(stepPickerKey(picker, prefs, 's')).toBe('redraw')
+  expect(prefs.bar).not.toBe('warp')
+  expect(prefs.phaseShift).toBe(false)
+})

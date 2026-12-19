@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/CLIs-Claude%20Code%20%7C%20Codex%20%7C%20agy-89b4fa.svg" alt="Supported CLIs" />
   <img src="https://img.shields.io/badge/Vol.1%2B2-16%20Bars%20%C2%B7%2012%20Badges%20%C2%B7%207%20TPS-e0a8f8.svg" alt="Vol.2 Complete Collection" />
   <img src="https://img.shields.io/badge/Glyphs-718%20Vector%20%2F%20716%20Pixel-fab387.svg" alt="Custom PUA Fonts" />
-  <img src="https://img.shields.io/badge/Tests-19%2F19%20Passing-a6e3a1.svg" alt="Plugin Tests Passing" />
+  <img src="https://img.shields.io/badge/Tests-20%2F20%20Passing-a6e3a1.svg" alt="Plugin Tests Passing" />
   <a href="https://usemagpie.ai/a/t5wqqdbsmc4l4pjn">
     <img src="https://img.shields.io/badge/Online%20Studio-v2.0%20Live-f38ba8.svg" alt="Online Interactive Studio" />
   </a>
@@ -199,17 +199,21 @@ cd aurora-cli-statusline
 # ② 想要 8-BIT 像素科学版（同一套码点，一行代码不改）：
 .\install.ps1 -Pixel
 
-# ③ 在线展板选好整套皮肤后，直接粘贴带套装参数的一键安装命令：
-.\install.ps1 -Bar chirp -Badge pulsar -TpsMeter gauge -Doppler
+# ③ 一键安装精选套装（lab / cyber / swiss / bio / retro / morph / zen）：
+.\install.ps1 -Preset cyber
 
-# ④ 只装 Claude Code（不动 Codex 和 agy）：
+# ④ 在线展板选好整套皮肤后，直接粘贴带套装参数的一键安装命令：
+.\install.ps1 -Bar chirp -Badge pulsar -BadgePos mid -TpsMeter gauge -Doppler
+
+# ⑤ 一键环境自检（排查字体、多 profile 覆盖与三端配置 + 实时字形验真）：
+.\install.ps1 -Doctor
+
+# ⑥ 只装 Claude Code / 仅预览不写文件：
 .\install.ps1 -SkipCodex -SkipAgy
-
-# ⑤ 仅预览将修改的文件，不实际写入：
 .\install.ps1 -DryRun
 ```
 
-> **升级免报错**：如果升级时 Windows Terminal 正在打开占用旧 `.ttf` 文件，`install.ps1` 会自动写入新版带时间戳的字体文件并切换 HKCU 字体注册表，不再报占用错误。
+> **升级免报错 & 防方块**：如果升级时 Windows Terminal 占用旧 `.ttf`，`install.ps1` 会自动写入新版带时间戳文件并切换注册表；同时自动修补 `profiles.defaults` 与单个 profile 的 `font.face` 覆盖，所有 JSON 均无 BOM 写入并自动留 `.aurora.bak` 备份。
 
 ### 第 3 步：重启终端生效（关键！）
 
@@ -226,6 +230,7 @@ cd aurora-cli-statusline
 - **`↑` / `↓`（或滚轮 / `j` / `k`）**：上下浏览，**每一行直接 10fps 实时动画预览**，同时底部 2 行状态栏与真实状态栏同步试戴
 - **`←` / `→`（或 `Tab`）**：切换 4 大分类页签（`进度条 16` · `小挂件 12` · `TPS 仪 7` · `位置与开关`）
 - **`Space`**：在「位置与开关」页开关残血告警 / 多普勒红移 / 物理相变 / 满载轮换
+- **`1`–`7` / `s`**：一键试穿 7 套精选主题，或按 **`s`** 开盲盒随机摇皮肤！
 - **`p`**：循环切换 3 档负载预览态（`日常 36%` → `中载 62%` → `残血 86%`），一眼验收红移、相变与告警效果
 - **`r`**：恢复默认搭配 · **`Enter`**：保存至 `prefs.json`（三端秒同步）并关闭 · **`Esc`**：取消并原样还原
 
@@ -248,6 +253,9 @@ cd aurora-cli-statusline
 
 ```text
 /bar                                    打开原生交互式实时预览展板（/theme 同款透明 Pane）
+/bar preset <lab|cyber|swiss|bio|retro|morph|zen>   一键套用 7 套设计师精选主题（不带参数查看清单）
+/bar random                             🎲 随机盲盒：摇出一套全新科学搭配
+/bar doctor                             一键字形验真与三端配置健康自检（排查 □ 问题）
 /bar <风格> badge <挂件> [位置] tps <仪表> [doppler on|off] [phase on|off]   单行组合一键套用整套皮肤
 /bar status                             输出整齐多列对齐的当前搭配与全部样式速查表
 /bar next                               顺切下一套进度条（1 ~ 16 循环）
@@ -321,10 +329,21 @@ flowchart LR
 
 ## 七、macOS / Linux / 其他终端手动配置
 
-安装 [`font/ScienceLabBar.ttf`](./font/ScienceLabBar.ttf)（或 [`font/SciencePixelBar.ttf`](./font/SciencePixelBar.ttf)）后设为回退字体：
+仓库已提供 **macOS / Linux 一键安装脚本 [`install.sh`](./install.sh)**（支持与 Windows 完全对等的参数）：
+
+```bash
+chmod +x install.sh
+./install.sh                              # 矢量科学原版 + 自动配置 Claude Code / Codex / agy
+./install.sh --pixel --preset retro       # 8-BIT 像素版 + 阿波罗复古像素套装
+./install.sh --doctor                     # 一键自检与终端字形验真
+./install.sh --uninstall                  # 一键卸载还原
+```
+
+随后在你的终端里把 `ScienceLabBar`（或 `SciencePixelBar`）加为回退字体即可：
 - **WezTerm**：`config.font = wezterm.font_with_fallback({ 'JetBrains Mono', 'ScienceLabBar' })`
 - **Kitty**：`symbol_map U+E900-U+EC8F ScienceLabBar`
-- **Alacritty / Ghostty / iTerm2**：添加为第二回退字体即可。
+- **Ghostty**：`font-codepoint-map = U+E900-U+EC8F=ScienceLabBar`
+- **iTerm2 / Alacritty**：添加为 Non-ASCII / 第二回退字体即可。
 
 ---
 
@@ -332,7 +351,7 @@ flowchart LR
 
 | 现象 / 问题 | 原因与解决方法 |
 | --- | --- |
-| 新增的 Vol.2 样式显示成 **`◆?`** 或 **`□`** | Windows Terminal 启动时会缓存 DirectWrite 字体表。**关闭所有 WT 窗口并重开一次**即可刷新 v2.0 全部 718 个字形。 |
+| 新增的 Vol.2 样式显示成 **`◆?`** 或 **`□`** | 先运行 `.\install.ps1 -Doctor`（或在 CC 内输入 `/bar doctor`）定位原因；绝大多数情况只需**关闭所有 Windows Terminal 窗口并重开一次**刷新 DirectWrite 字体表即可。 |
 | 在 Claude Code 里敲 `/bar` 提示未知命令 | 在会话内执行 `/reload-plugins`，确认 `~/.claude/settings.json` 的 `env.CLAUDE_CODE_PLUGIN_DIRS` 指向了 `~/.claude/plugins/local/aurora-statusline`。 |
 | Codex CLI 状态栏没有变化 | 确认 `~/.codex/config.toml` 已合并 [`codex-cli/config.snippet.toml`](./codex-cli/config.snippet.toml)，重开一次 `codex` 会话重载 MCP 子进程。 |
 | 如何一键卸载还原？ | 执行 `.\install.ps1 -Uninstall` 并重开 Windows Terminal 即可。 |
