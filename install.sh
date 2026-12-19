@@ -34,7 +34,7 @@ usage() {
 Aurora Science CLI Statusline v2.0 (macOS / Linux)
 
 Options:
-  --pixel                     Install 8-BIT Pixel font (SciencePixelBar.ttf) instead of Vector
+  --pixel                     Enable 8-BIT Pixel style by default (unified dual-bank ScienceLabBar.ttf supports live /bar pixel <-> vector)
   --preset <name>             Curated kit: lab | cyber | swiss | bio | retro | morph | zen
   --bar <style>               Context bar (pcb|dna|ecg|quantum|solenoid|vernier|eye|fiber|tape|polymer|axon|chirp|vortex|gears|feynman|warp)
   --badge <style>             Science badge (atom|planet|cradle|radar|benzene|isotope|helix|prism|pulsar|pendulum|magnet|crystal|off)
@@ -79,11 +79,9 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
+# Unified dual-bank font contains BOTH Vector (U+E900..U+EC8F) and 8-BIT Pixel (U+EC90..U+EF59)
 FONT_NAME="ScienceLabBar"
-if [[ "$PIXEL" -eq 1 ]]; then
-  FONT_NAME="SciencePixelBar"
-fi
-FONT_FILE="${FONT_NAME}.ttf"
+FONT_FILE="ScienceLabBar.ttf"
 
 OS_TYPE="$(uname -s)"
 if [[ "$OS_TYPE" == "Darwin" ]]; then
@@ -103,7 +101,7 @@ apply_preset_defaults() {
     cyber) : "${BAR:=chirp}";   : "${BADGE:=pulsar}";  : "${BADGE_POS:=mid}"; : "${TPS_METER:=gauge}"; DOPPLER=1 ;;
     swiss) : "${BAR:=gears}";   : "${BADGE:=crystal}"; : "${BADGE_POS:=mid}"; : "${TPS_METER:=gauge}" ;;
     bio)   : "${BAR:=polymer}"; : "${BADGE:=helix}";   : "${BADGE_POS:=mid}"; : "${TPS_METER:=ecg}" ;;
-    retro) : "${BAR:=tape}";    : "${BADGE:=radar}";   : "${BADGE_POS:=mid}"; : "${TPS_METER:=binary}" ;;
+    retro) : "${BAR:=tape}";    : "${BADGE:=radar}";   : "${BADGE_POS:=mid}"; : "${TPS_METER:=binary}"; PIXEL=1 ;;
     morph) : "${BAR:=warp}";    : "${BADGE:=prism}";   : "${BADGE_POS:=mid}"; : "${TPS_METER:=gauge}"; DOPPLER=1; PHASE_SHIFT=1 ;;
     zen)   : "${BAR:=vernier}"; : "${BADGE:=off}";     : "${BADGE_POS:=mid}"; : "${TPS_METER:=off}" ;;
     *) echo "Unknown preset: $PRESET (valid: lab|cyber|swiss|bio|retro|morph|zen)" >&2; exit 1 ;;
@@ -113,7 +111,7 @@ apply_preset_defaults() {
 apply_preset_defaults
 
 HAS_PRESET=0
-if [[ -n "$PRESET" || -n "$BAR" || -n "$BADGE" || -n "$BADGE_POS" || -n "$TPS_METER" || "$NO_LOW_RED" -eq 1 || "$DOPPLER" -eq 1 || "$PHASE_SHIFT" -eq 1 || "$CYCLE" -eq 1 ]]; then
+if [[ "$PIXEL" -eq 1 || -n "$PRESET" || -n "$BAR" || -n "$BADGE" || -n "$BADGE_POS" || -n "$TPS_METER" || "$NO_LOW_RED" -eq 1 || "$DOPPLER" -eq 1 || "$PHASE_SHIFT" -eq 1 || "$CYCLE" -eq 1 ]]; then
   HAS_PRESET=1
 fi
 
@@ -124,15 +122,15 @@ write_prefs() {
   fi
   echo ""
   echo "[Preset] Applying science kit -> $PREFS_PATH"
-  "$PY_EXE" - "$PREFS_PATH" "$BAR" "$BADGE" "$BADGE_POS" "$TPS_METER" "$NO_LOW_RED" "$DOPPLER" "$PHASE_SHIFT" "$CYCLE" "$DRY_RUN" <<'PY'
+  "$PY_EXE" - "$PREFS_PATH" "$BAR" "$BADGE" "$BADGE_POS" "$TPS_METER" "$PIXEL" "$NO_LOW_RED" "$DOPPLER" "$PHASE_SHIFT" "$CYCLE" "$DRY_RUN" <<'PY'
 import json, pathlib, sys
 prefs_path = pathlib.Path(sys.argv[1])
 bar, badge, bpos, tps = sys.argv[2:6]
-no_low_red, doppler, phase_shift, cycle, dry_run = [x == "1" for x in sys.argv[6:11]]
+pixel, no_low_red, doppler, phase_shift, cycle, dry_run = [x == "1" for x in sys.argv[6:12]]
 
 prefs = {
     "bar": "pcb", "badge": "atom", "badgePos": "mid", "tpsMeter": "ecg",
-    "lowRed": True, "cycle": False, "doppler": False, "phaseShift": False,
+    "pixel": False, "lowRed": True, "cycle": False, "doppler": False, "phaseShift": False,
 }
 if prefs_path.is_file():
     try:
@@ -147,12 +145,14 @@ if bar: prefs["bar"] = bar
 if badge: prefs["badge"] = badge
 if bpos: prefs["badgePos"] = bpos
 if tps: prefs["tpsMeter"] = tps
+prefs["pixel"] = pixel
 prefs["lowRed"] = not no_low_red
 prefs["doppler"] = doppler
 prefs["phaseShift"] = phase_shift
 prefs["cycle"] = cycle
 
-print(f"  bar={prefs['bar']} · badge={prefs['badge']}/{prefs['badgePos']} · tps={prefs['tpsMeter']} · lowRed={prefs['lowRed']} · doppler={prefs['doppler']} · phase={prefs['phaseShift']} · cycle={prefs['cycle']}")
+style = "pixel" if prefs["pixel"] else "vector"
+print(f"  style={style} · bar={prefs['bar']} · badge={prefs['badge']}/{prefs['badgePos']} · tps={prefs['tpsMeter']} · lowRed={prefs['lowRed']} · doppler={prefs['doppler']} · phase={prefs['phaseShift']} · cycle={prefs['cycle']}")
 if not dry_run:
     prefs_path.parent.mkdir(parents=True, exist_ok=True)
     prefs_path.write_text(json.dumps(prefs, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -196,8 +196,14 @@ gear = "".join(chr(0xEB60 + i) for i in (0, 8, 0, 8))
 atom = chr(0xE9B0) + chr(0xE9C0)
 prism = chr(0xEBD0) + chr(0xEBE0)
 gauge = chr(0xEC6A) + chr(0xEC7A)
-print(f"\n  Live glyph check: DNA {dna}  Gears {gear}  Atom {atom}  Prism {prism}  Gauge {gauge}")
-print("  If you see crisp icons above (not boxes), your terminal font fallback is working!")
+pdna = "".join(chr(0xEC90 + i) for i in (0, 4, 8, 12))
+pgear = "".join(chr(0xEE53 + i) for i in (0, 8, 0, 8))
+patom = chr(0xECFE) + chr(0xED0E)
+pprism = chr(0xEE9A) + chr(0xEEAA)
+pgauge = chr(0xEF34) + chr(0xEF44)
+print(f"\n  Vector glyph check: DNA {dna}  Gears {gear}  Atom {atom}  Prism {prism}  Gauge {gauge}")
+print(f"  8-BIT  glyph check: DNA {pdna}  Gears {pgear}  Atom {patom}  Prism {pprism}  Gauge {pgauge}")
+print("  If both rows show crisp icons (not boxes), dual-bank /bar pixel <-> vector hot-switching is ready!")
 PY
   fi
   exit 0
@@ -336,10 +342,10 @@ cat <<EOF
 
 === Installation Complete ===
 Next steps:
-1. Add "$FONT_NAME" as your terminal's fallback font (for U+E900-U+EC8F):
-   - Kitty:   symbol_map U+E900-U+EC8F $FONT_NAME
+1. Add "$FONT_NAME" as your terminal's fallback font (for U+E900-U+EF59, covering both Vector & 8-BIT Pixel):
+   - Kitty:   symbol_map U+E900-U+EF59 $FONT_NAME
    - WezTerm: config.font = wezterm.font_with_fallback({ "JetBrains Mono", "$FONT_NAME" })
-   - Ghostty: font-codepoint-map = U+E900-U+EC8F=$FONT_NAME
+   - Ghostty: font-codepoint-map = U+E900-U+EF59=$FONT_NAME
    - iTerm2:  Settings -> Profiles -> Text -> Use a different font for non-ASCII text -> $FONT_NAME
-2. Restart your terminal, run ./install.sh --doctor to verify glyphs, then type /bar in Claude Code!
+2. Restart your terminal once, run ./install.sh --doctor to verify both banks, then type /bar in Claude Code (press v to hot-switch Vector <-> 8-BIT Pixel)!
 EOF

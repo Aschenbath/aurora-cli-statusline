@@ -13,8 +13,8 @@
   </a>
   <img src="https://img.shields.io/badge/CLIs-Claude%20Code%20%7C%20Codex%20%7C%20agy-89b4fa.svg" alt="Supported CLIs" />
   <img src="https://img.shields.io/badge/Vol.1%2B2-16%20Bars%20%C2%B7%2012%20Badges%20%C2%B7%207%20TPS-e0a8f8.svg" alt="Vol.2 Complete Collection" />
-  <img src="https://img.shields.io/badge/Glyphs-718%20Vector%20%2F%20716%20Pixel-fab387.svg" alt="Custom PUA Fonts" />
-  <img src="https://img.shields.io/badge/Tests-20%2F20%20Passing-a6e3a1.svg" alt="Plugin Tests Passing" />
+  <img src="https://img.shields.io/badge/Glyphs-1%2C430%20Dual--Bank%20(Vector%20%2B%208--BIT)-fab387.svg" alt="Custom Dual-Bank PUA Font" />
+  <img src="https://img.shields.io/badge/Tests-21%2F21%20Passing-a6e3a1.svg" alt="Plugin Tests Passing" />
   <a href="https://aschenbath.github.io/aurora-cli-statusline/studio/">
     <img src="https://img.shields.io/badge/Online%20Studio-v2.0%20Live-94e2d5.svg" alt="Online Interactive Studio" />
   </a>
@@ -22,7 +22,7 @@
 
 **Claude Code · Codex CLI · Antigravity CLI (`agy`) 统一极光状态栏 +「走近科学」Vol.1 & Vol.2 全套矢量 & 8-BIT 像素贴纸套件**
 
-*不改你原本的英文字体（Consolas / JetBrains Mono）和中文字体（微软雅黑），只挂载一个私有区回退字体（718 矢量字形 / 716 像素字形），把 DNA 双螺旋、透明咬合齿轮、LIGO 引力波啁啾、费曼图、牛顿三棱镜、模拟指针转速表搬进终端状态栏。*
+*不改你原本的英文字体（Consolas / JetBrains Mono）和中文字体（微软雅黑），只挂载一个双字库私有区回退字体（内置 716 矢量 + 714 8-BIT 像素共 1,430 字形），把 DNA 双螺旋、透明咬合齿轮、LIGO 引力波啁啾、费曼图、牛顿三棱镜、模拟指针转速表搬进终端状态栏，`/bar` 内按 `v` 即可零重启热切像素/矢量。*
 
 [效果全览](#二高清效果全览原生-bar-展板--全部-16-条进度条--12-款挂件--7-款-tps-仪表) · [核心亮点](#一核心亮点) · [贴纸图鉴](#三走近科学全套贴纸图鉴) · [3 步安装](#四3-步安装指南windows-照抄即可) · [`/bar` 换肤](#五命令行实时换肤指南bar-交互式展板--零重启秒切) · [技术原理](#六技术原理与架构设计) · [排障指南](#八常见问题-faq--排障)
 
@@ -40,10 +40,10 @@
 
 | 维度 | 传统 CLI 状态栏 | Aurora Science CLI Statusline v2.0 |
 | --- | --- | --- |
-| **字体侵入性** | 往往要求整套换 Nerd Font，影响原有英文/中文排版 | **零侵入回退字体**：只占用私有区 `U+E900–U+EC8F`（`190 KB` 矢量 / `124 KB` 像素），原有 Consolas + 微软雅黑纹丝不动 |
+| **字体侵入性** | 往往要求整套换 Nerd Font，影响原有英文/中文排版 | **零侵入双字库回退字体**：只占用私有区 `U+E900–U+EF59`（`315 KB` 同时内置矢量 + 8-BIT 像素双字库，零 Nerd Font 冲突），原有 Consolas + 微软雅黑纹丝不动 |
 | **上下文进度条** | 单调的 `███░░░` 静态方块 | **16 套 10fps 满血消耗型科学仪表**（Vol.1 6 款 + Vol.2 10 款），支持 `≥80%` 残血红橙呼吸告警、**多普勒红移光谱**与**物理相变模式** |
 | **小挂件 & TPS 仪** | 静态符号或纯数字 | **12 款旋转科学挂件**（原子核 / 黑洞 / 三棱镜 / 脉冲星 / 3D 晶格等）+ **7 款实时 TPS 仪表**（含随吐字真实甩针的模拟转速表 `gauge`） |
-| **双画风秒切** | 换风格要重写代码 | **矢量原版 & 8-BIT 像素版共用完全相同的码点**，一行代码不改，`-Pixel` 参数一键切换画风 |
+| **双画风秒切** | 换风格要重装字体并重启终端 | **单字体双区映射（Vector `U+E900–U+EC8F` + 8-BIT Pixel `U+EC90–U+EF59`）**：`/bar pixel` ↔ `/bar vector` 或展板按 **`v`** 零重启实时互切，三端同步生效 |
 | **皮肤热切换与联动** | 改完脚本要重启 CLI | Claude Code 内敲 **`/bar`** 直接弹出原生 `/theme` 同款**交互式实时预览展板**（4 大分页 + 10fps 逐行动态预览 + 极轻量关闭零开销），也支持前缀 Tab 快捷命令与 `/bar cycle` 自动轮换，**Codex CLI / `agy CLI` 自动读取 `prefs.json` 同步换肤** |
 | **TPS & 子代理统计** | 刷新慢、子代理需等结算才入账 | Claude Code 进程内直接读内存 `$.agent.list()`（**零磁盘轮询**），并行子代理区间并集精准算 `avg` / `last tps` |
 | **四分之一窄屏适配** | 窗格拉窄直接换行错位 | **多级自适应退化**：窄屏依次省略装饰图形与次要字段，死守 `tps` / `avg` / Context 百分比，30 列零换行 |
@@ -231,7 +231,8 @@ cd aurora-cli-statusline
 
 - **`↑` / `↓`（或滚轮 / `j` / `k`）**：上下浏览，**每一行直接 10fps 实时动画预览**，同时底部 2 行状态栏与真实状态栏同步试戴
 - **`←` / `→`（或 `Tab`）**：切换 4 大分类页签（`进度条 16` · `小挂件 12` · `TPS 仪 7` · `位置与开关`）
-- **`Space`**：在「位置与开关」页开关残血告警 / 多普勒红移 / 物理相变 / 满载轮换
+- **`v`**：**零重启实时热切 `矢量原版 ↔ 8-BIT 像素版`**（整个展板 7 行列表 + 底部预览瞬间切换，无需重开终端！）
+- **`Space`**：在「位置与开关」页开关 8-BIT 像素 / 残血告警 / 多普勒红移 / 物理相变 / 满载轮换
 - **`1`–`7` / `s`**：一键试穿 7 套精选主题，或按 **`s`** 开盲盒随机摇皮肤！
 - **`p`**：循环切换 3 档负载预览态（`日常 36%` → `中载 62%` → `残血 86%`），一眼验收红移、相变与告警效果
 - **`r`**：恢复默认搭配 · **`Enter`**：保存至 `prefs.json`（三端秒同步）并关闭 · **`Esc`**：取消并原样还原
@@ -254,8 +255,9 @@ cd aurora-cli-statusline
 ### 全部 `/bar` 命令速查
 
 ```text
-/bar                                    打开原生交互式实时预览展板（/theme 同款透明 Pane）
-/bar preset <lab|cyber|swiss|bio|retro|morph|zen>   一键套用 7 套设计师精选主题（不带参数查看清单）
+/bar                                    打开原生交互式实时预览展板（/theme 同款透明 Pane，按 v 秒切像素/矢量）
+/bar pixel | /bar vector                零重启秒切 8-BIT 像素画风 ↔ 矢量科学原版（三端同步）
+/bar preset <lab|cyber|swiss|bio|retro|morph|zen>   一键套用 7 套设计师精选主题（retro 自带 8-BIT 像素）
 /bar random                             🎲 随机盲盒：摇出一套全新科学搭配
 /bar doctor                             一键字形验真与三端配置健康自检（排查 □ 问题）
 /bar <风格> badge <挂件> [位置] tps <仪表> [doppler on|off] [phase on|off]   单行组合一键套用整套皮肤
@@ -271,12 +273,16 @@ cd aurora-cli-statusline
 /bar reset                              一键恢复默认搭配
 ```
 
-### 随时在「矢量原版 ↔ 8-BIT 像素版」之间无痛互切
+### 随时在「矢量原版 ↔ 8-BIT 像素版」之间零重启互切
 
-```powershell
-.\install.ps1 -SkipClaude -SkipCodex -SkipAgy          # 切回 矢量科学原版
-.\install.ps1 -Pixel -SkipClaude -SkipCodex -SkipAgy   # 切到 8-BIT 像素科学版
+安装一次双字库 `ScienceLabBar.ttf` 后，**不需要重开终端、不需要重跑安装脚本**，在 Claude Code 里直接秒切（Codex / agy 自动同步）：
+
+```text
+/bar pixel      # 秒切 8-BIT 像素科学版（也可以在 /bar 展板内直接按 v 预览切换）
+/bar vector     # 秒切回矢量科学原版
 ```
+
+如果刚从 v2.0 升级，先执行一次 `.\install.ps1`（或 `./install.sh`）更新双字库字体并重开终端一次，之后永久零重启热切！
 
 ---
 
@@ -290,11 +296,11 @@ flowchart LR
   Prefs -->|实时内存生效| CC["Claude Code 插件 (10fps + $.agent.list() 子代理汇总)"]
   Prefs -->|mtime_ns 缓存热读| Codex["Codex CLI MCP Footer (statusline.py)"]
   Prefs -->|mtime_ns 缓存热读| Agy["Antigravity CLI (statusline.cjs)"]
-  CC & Codex & Agy -->|输出 U+E900~U+EC8F Truecolor ANSI| WT["Windows Terminal / WezTerm / Kitty"]
-  Font["ScienceLabBar.ttf (718字形) 或 SciencePixelBar.ttf (716字形)"] -.->|回退字体链渲染| WT
+  CC & Codex & Agy -->|输出 U+E900~U+EF59 Truecolor ANSI| WT["Windows Terminal / WezTerm / Kitty"]
+  Font["ScienceLabBar.ttf (双字库 1430 字形：矢量 U+E900~EC8F + 8-BIT 像素 U+EC90~EF59)"] -.->|回退字体链渲染| WT
 ```
 
-### 2. 私有区码点分区表（`U+E900–U+EC8F`）
+### 2. 私有区码点分区表（矢量 `U+E900–U+EC8F` · 8-BIT 像素镜像 `U+EC90–U+EF59`）
 
 <details>
 <summary><b>展开查看全部 718 个字形的 PUA 码点映射（方便二次开发新皮肤）</b></summary>
@@ -341,10 +347,10 @@ chmod +x install.sh
 ./install.sh --uninstall                  # 一键卸载还原
 ```
 
-随后在你的终端里把 `ScienceLabBar`（或 `SciencePixelBar`）加为回退字体即可：
+随后在你的终端里把双字库 `ScienceLabBar` 加为回退字体即可：
 - **WezTerm**：`config.font = wezterm.font_with_fallback({ 'JetBrains Mono', 'ScienceLabBar' })`
-- **Kitty**：`symbol_map U+E900-U+EC8F ScienceLabBar`
-- **Ghostty**：`font-codepoint-map = U+E900-U+EC8F=ScienceLabBar`
+- **Kitty**：`symbol_map U+E900-U+EF59 ScienceLabBar`
+- **Ghostty**：`font-codepoint-map = U+E900-U+EF59=ScienceLabBar`
 - **iTerm2 / Alacritty**：添加为 Non-ASCII / 第二回退字体即可。
 
 ---
@@ -364,16 +370,17 @@ chmod +x install.sh
 
 - **在线免安装试戴 v2.0**：https://aschenbath.github.io/aurora-cli-statusline/studio/
 - **本地启动贴纸工坊**：`python -m http.server 8765` → 访问 `http://127.0.0.1:8765/studio/`
-- **重新编译矢量 / 像素字体**（`pip install fonttools`）：
+- **重新编译矢量 / 像素双字库字体**（`pip install fonttools`）：
   ```powershell
-  python font/build_science_font.py          # 生成 font/ScienceLabBar.ttf (718 字形)
-  python font/build_pixel_science_font.py    # 生成 font/SciencePixelBar.ttf (716 字形)
+  python font/build_science_font.py          # 生成矢量原版 font/ScienceLabBar.ttf
+  python font/build_pixel_science_font.py    # 生成 8-BIT 像素版 font/SciencePixelBar.ttf
+  python font/merge_dual_font.py             # 合并像素字库至 U+EC90-U+EF59（1,430 双字库，支持 /bar 零重启热切）
   ```
-- **运行 Claude Code 插件校验与 17 项单元测试**：
+- **运行 Claude Code 插件校验与 21 项单元测试**：
   ```powershell
   claude plugin validate "$HOME\.claude\plugins\local\aurora-statusline"
   claude plugin test "$HOME\.claude\plugins\local\aurora-statusline"
-  # 预期：17 pass / 0 fail，0 warnings
+  # 预期：21 pass / 0 fail，0 warnings
   ```
 
 ---

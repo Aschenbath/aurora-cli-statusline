@@ -67,7 +67,42 @@ const BADGE_SET = ['atom', 'planet', 'cradle', 'radar', 'benzene', 'isotope', 'h
 const TPS_SET = ['ecg', 'fft', 'gyro', 'cradle', 'osc', 'gauge', 'binary', 'off'];
 const CYCLE_TRIGGER_PCT = 95;
 const CYCLE_RESET_PCT = 80;
-const DEFAULT_PREFS = { bar: 'pcb', badge: 'atom', badgePos: 'mid', tpsMeter: 'ecg', lowRed: true, cycle: false, doppler: false, phaseShift: false };
+const DEFAULT_PREFS = { bar: 'pcb', badge: 'atom', badgePos: 'mid', tpsMeter: 'ecg', pixel: false, lowRed: true, cycle: false, doppler: false, phaseShift: false };
+
+const PIXEL_RANGES = [
+  [0xe900, 0xe90f, 0xec90], [0xe920, 0xe92f, 0xeca0], [0xe940, 0xe950, 0xecb0],
+  [0xe960, 0xe970, 0xecc1], [0xe980, 0xe99f, 0xecd2], [0xe9a0, 0xe9a3, 0xecf2],
+  [0xe9a8, 0xe9af, 0xecf6], [0xe9b0, 0xe9cf, 0xecfe], [0xe9d0, 0xe9ef, 0xed1e],
+  [0xe9f0, 0xe9f7, 0xed3e], [0xea00, 0xea0f, 0xed46], [0xea10, 0xea1f, 0xed56],
+  [0xea20, 0xea3f, 0xed66], [0xea50, 0xea6f, 0xed86], [0xea70, 0xea7f, 0xeda6],
+  [0xea80, 0xea90, 0xedb6], [0xeaa0, 0xeab0, 0xedc7], [0xeac0, 0xead0, 0xedd8],
+  [0xeae0, 0xeaff, 0xede9], [0xeb00, 0xeb1f, 0xee09], [0xeb20, 0xeb38, 0xee29],
+  [0xeb40, 0xeb50, 0xee42], [0xeb60, 0xeb70, 0xee53], [0xeb80, 0xeb91, 0xee64],
+  [0xeba0, 0xebb3, 0xee76], [0xebc0, 0xebcf, 0xee8a], [0xebd0, 0xebef, 0xee9a],
+  [0xebf0, 0xec0f, 0xeeba], [0xec10, 0xec2f, 0xeeda], [0xec30, 0xec3f, 0xeefa],
+  [0xec40, 0xec4f, 0xef0a], [0xec50, 0xec5f, 0xef1a], [0xec60, 0xec7f, 0xef2a],
+  [0xec80, 0xec8f, 0xef4a],
+];
+
+function mapGlyphCp(cp, pixel) {
+  if (!pixel) return cp;
+  let lo = 0;
+  let hi = PIXEL_RANGES.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >>> 1;
+    const r = PIXEL_RANGES[mid];
+    if (cp < r[0]) hi = mid - 1;
+    else if (cp > r[1]) lo = mid + 1;
+    else return r[2] + (cp - r[0]);
+  }
+  return cp;
+}
+
+function pxStr(pixel, ...cps) {
+  return pixel
+    ? String.fromCodePoint(...cps.map((c) => mapGlyphCp(c, true)))
+    : String.fromCodePoint(...cps);
+}
 
 function loadSciencePrefs() {
   try {
@@ -78,6 +113,7 @@ function loadSciencePrefs() {
       if (BADGE_SET.includes(raw.badge)) prefs.badge = raw.badge;
       if (['mid', 'left', 'right', 'footer'].includes(raw.badgePos)) prefs.badgePos = raw.badgePos;
       if (TPS_SET.includes(raw.tpsMeter)) prefs.tpsMeter = raw.tpsMeter;
+      if (typeof raw.pixel === 'boolean') prefs.pixel = raw.pixel;
       if (typeof raw.lowRed === 'boolean') prefs.lowRed = raw.lowRed;
       if (typeof raw.cycle === 'boolean') prefs.cycle = raw.cycle;
       if (typeof raw.doppler === 'boolean') prefs.doppler = raw.doppler;
@@ -132,35 +168,35 @@ function badgeColor(style) {
   return PALETTE.teal;
 }
 
-function buildBadgeGlyph(style, phase) {
+function buildBadgeGlyph(style, phase, pixel = false) {
   if (style === 'off') return '';
   const f16 = ((Math.floor(phase * 5.2) % 16) + 16) % 16;
   const f8 = ((Math.floor(phase * 3.1) % 8) + 8) % 8;
-  if (style === 'atom') return String.fromCodePoint(0xe9b0 + f16, 0xe9c0 + f16);
-  if (style === 'planet') return String.fromCodePoint(0xe9d0 + f16, 0xe9e0 + f16);
-  if (style === 'cradle') return String.fromCodePoint(0xea50 + f16, 0xea60 + f16);
-  if (style === 'radar') return String.fromCodePoint(0xea20 + f16, 0xea30 + f16);
-  if (style === 'benzene') return String.fromCodePoint(0xe9f0 + f8);
-  if (style === 'helix') return String.fromCodePoint(0xebc0 + f16);
-  if (style === 'prism') return String.fromCodePoint(0xebd0 + f16, 0xebe0 + f16);
-  if (style === 'pulsar') return String.fromCodePoint(0xebf0 + f16, 0xec00 + f16);
-  if (style === 'pendulum') return String.fromCodePoint(0xec10 + f16, 0xec20 + f16);
-  if (style === 'magnet') return String.fromCodePoint(0xec30 + f16);
-  if (style === 'crystal') return String.fromCodePoint(0xec40 + f16);
-  return String.fromCodePoint(0xea70 + f16);
+  if (style === 'atom') return pxStr(pixel, 0xe9b0 + f16, 0xe9c0 + f16);
+  if (style === 'planet') return pxStr(pixel, 0xe9d0 + f16, 0xe9e0 + f16);
+  if (style === 'cradle') return pxStr(pixel, 0xea50 + f16, 0xea60 + f16);
+  if (style === 'radar') return pxStr(pixel, 0xea20 + f16, 0xea30 + f16);
+  if (style === 'benzene') return pxStr(pixel, 0xe9f0 + f8);
+  if (style === 'helix') return pxStr(pixel, 0xebc0 + f16);
+  if (style === 'prism') return pxStr(pixel, 0xebd0 + f16, 0xebe0 + f16);
+  if (style === 'pulsar') return pxStr(pixel, 0xebf0 + f16, 0xec00 + f16);
+  if (style === 'pendulum') return pxStr(pixel, 0xec10 + f16, 0xec20 + f16);
+  if (style === 'magnet') return pxStr(pixel, 0xec30 + f16);
+  if (style === 'crystal') return pxStr(pixel, 0xec40 + f16);
+  return pxStr(pixel, 0xea70 + f16);
 }
 
-function buildTpsMeterSpan(style, isActive, tpsVal, phase, activeRgb) {
+function buildTpsMeterSpan(style, isActive, tpsVal, phase, activeRgb, pixel = false) {
   if (style === 'off') return null;
   const speed = isActive ? 0.35 + Math.min(1.45, ((tpsVal || 20) / 120) * 1.45) : 0;
   const f16 = ((Math.floor(phase * (4.0 + speed * 4.5)) % 16) + 16) % 16;
   if (style === 'ecg') {
     if (!isActive) {
-      return { span: { text: String.fromCodePoint(0xe950).repeat(4), rgb: PALETTE.ecgIdle, sheen: 0.22 }, width: 4 };
+      return { span: { text: pxStr(pixel, 0xe950).repeat(4), rgb: PALETTE.ecgIdle, sheen: 0.22 }, width: 4 };
     }
     let text = '';
     for (let i = 0; i < 4; i += 1) {
-      text += String.fromCodePoint(0xe940 + (((i * 4 + f16) % 16) + 16) % 16);
+      text += pxStr(pixel, 0xe940 + (((i * 4 + f16) % 16) + 16) % 16);
     }
     return { span: { text, rgb: activeRgb, sheen: 0.78 }, width: 4 };
   }
@@ -170,7 +206,7 @@ function buildTpsMeterSpan(style, isActive, tpsVal, phase, activeRgb) {
     for (let i = 0; i < 4; i += 1) {
       const osc = isActive ? 0.5 + 0.5 * Math.sin(phase * 5.2 + i * 1.45) : 0;
       const lvl = isActive ? Math.min(15, Math.max(1, Math.round((0.18 + 0.82 * norm * osc) * 15))) : 0;
-      text += String.fromCodePoint(0xea10 + lvl);
+      text += pxStr(pixel, 0xea10 + lvl);
     }
     return {
       span: { text, rgb: isActive ? activeRgb : PALETTE.ecgIdle, sheen: isActive ? 0.78 : 0.22 },
@@ -180,7 +216,7 @@ function buildTpsMeterSpan(style, isActive, tpsVal, phase, activeRgb) {
   if (style === 'gyro') {
     return {
       span: {
-        text: String.fromCodePoint(0xea00 + (isActive ? f16 : 0)),
+        text: pxStr(pixel, 0xea00 + (isActive ? f16 : 0)),
         rgb: isActive ? activeRgb : PALETTE.ecgIdle,
         sheen: isActive ? 0.78 : 0.22,
       },
@@ -189,11 +225,11 @@ function buildTpsMeterSpan(style, isActive, tpsVal, phase, activeRgb) {
   }
   if (style === 'osc') {
     if (!isActive) {
-      return { span: { text: String.fromCodePoint(0xe950).repeat(4), rgb: PALETTE.ecgIdle, sheen: 0.22 }, width: 4 };
+      return { span: { text: pxStr(pixel, 0xe950).repeat(4), rgb: PALETTE.ecgIdle, sheen: 0.22 }, width: 4 };
     }
     let text = '';
     for (let i = 0; i < 4; i += 1) {
-      text += String.fromCodePoint(0xec50 + (((i * 4 + f16) % 16) + 16) % 16);
+      text += pxStr(pixel, 0xec50 + (((i * 4 + f16) % 16) + 16) % 16);
     }
     return { span: { text, rgb: activeRgb, sheen: 0.78 }, width: 4 };
   }
@@ -201,7 +237,7 @@ function buildTpsMeterSpan(style, isActive, tpsVal, phase, activeRgb) {
     const lvl = isActive ? Math.min(15, Math.max(1, Math.round((Math.min(120, tpsVal || 20) / 120) * 15))) : 0;
     return {
       span: {
-        text: String.fromCodePoint(0xec60 + lvl, 0xec70 + lvl),
+        text: pxStr(pixel, 0xec60 + lvl, 0xec70 + lvl),
         rgb: isActive ? activeRgb : PALETTE.ecgIdle,
         sheen: isActive ? 0.78 : 0.22,
       },
@@ -212,7 +248,7 @@ function buildTpsMeterSpan(style, isActive, tpsVal, phase, activeRgb) {
     const f2 = ((f16 + 7) % 16 + 16) % 16;
     return {
       span: {
-        text: String.fromCodePoint(0xec80 + (isActive ? f16 : 0), 0xec80 + (isActive ? f2 : 0)),
+        text: pxStr(pixel, 0xec80 + (isActive ? f16 : 0), 0xec80 + (isActive ? f2 : 0)),
         rgb: isActive ? activeRgb : PALETTE.ecgIdle,
         sheen: isActive ? 0.78 : 0.22,
       },
@@ -222,7 +258,7 @@ function buildTpsMeterSpan(style, isActive, tpsVal, phase, activeRgb) {
   const cf = isActive ? f16 : 0;
   return {
     span: {
-      text: String.fromCodePoint(0xea50 + cf, 0xea60 + cf),
+      text: pxStr(pixel, 0xea50 + cf, 0xea60 + cf),
       rgb: isActive ? activeRgb : PALETTE.ecgIdle,
       sheen: isActive ? 0.78 : 0.22,
     },
@@ -768,7 +804,7 @@ function dopplerBarStops(percent) {
   return PALETTE.dangerStops;
 }
 
-function buildBarSpans(percent, width, phase, style = 'pcb', lowRed = true, doppler = false, phaseShift = false) {
+function buildBarSpans(percent, width, phase, style = 'pcb', lowRed = true, doppler = false, phaseShift = false, pixel = false) {
   const numPct = percent !== null && percent !== undefined ? Number(percent) : 0;
   const effStyle = phaseShift ? (numPct < 40 ? 'warp' : (numPct < 75 ? 'eye' : 'chirp')) : style;
   let filled = width;
@@ -831,7 +867,7 @@ function buildBarSpans(percent, width, phase, style = 'pcb', lowRed = true, dopp
   for (let i = 0; i < filled; i += 1) {
     const pos = i / denom;
     const isTip = i === filled - 1 && filled < width;
-    const glyph = String.fromCodePoint(pickCp(i, true, isTip));
+    const glyph = String.fromCodePoint(mapGlyphCp(pickCp(i, true, isTip), pixel));
     let col = gradientRgb(stops, pos * 0.85 - colorPhase);
     if (effStyle === 'pcb' || effStyle === 'axon' || effStyle === 'fiber' || effStyle === 'feynman') {
       const wave = Math.pow(0.5 + 0.5 * Math.sin(i * 0.65 - phase * 2.1), 5);
@@ -847,7 +883,7 @@ function buildBarSpans(percent, width, phase, style = 'pcb', lowRed = true, dopp
   if (filled < width) {
     let emptyChars = '';
     for (let i = filled; i < width; i += 1) {
-      emptyChars += String.fromCodePoint(pickCp(i, false, false));
+      emptyChars += String.fromCodePoint(mapGlyphCp(pickCp(i, false, false), pixel));
     }
     spans.push({ text: emptyChars, rgb: PALETTE.barEmpty, sheen: 0.34 });
   }
@@ -964,7 +1000,7 @@ function render(state, options = {}) {
 
   const buildRight2 = (mode) => {
     if (mode === 'none') return { spans: [], width: 0 };
-    const meter = mode === 'full-ecg' ? buildTpsMeterSpan(prefs.tpsMeter, isBusy || hasTps, tpsNum, phase, meterRgb) : null;
+    const meter = mode === 'full-ecg' ? buildTpsMeterSpan(prefs.tpsMeter, isBusy || hasTps, tpsNum, phase, meterRgb, prefs.pixel) : null;
     const meterPrefix = meter ? [meter.span, { text: ' ', rgb: PALETTE.dim, sheen: 0 }] : [];
     const meterW = meter ? meter.width + 1 : 0;
     if (hasTps) {
@@ -993,7 +1029,7 @@ function render(state, options = {}) {
     };
   };
 
-  const badgeGlyph = prefs.badge !== 'off' ? buildBadgeGlyph(prefs.badge, phase) : '';
+  const badgeGlyph = prefs.badge !== 'off' ? buildBadgeGlyph(prefs.badge, phase, prefs.pixel) : '';
   const badgeW = badgeGlyph ? displayWidth(badgeGlyph) : 0;
   const badgeRgb = isBusy ? badgeColor(prefs.badge) : lerpRgb(badgeColor(prefs.badge), PALETTE.dim, 0.28);
   const effBadgePos = prefs.badgePos === 'footer' ? 'mid' : prefs.badgePos;
@@ -1089,7 +1125,7 @@ function render(state, options = {}) {
     left2Spans.push({ text: ' ', rgb: PALETTE.dim, sheen: 0 });
   }
   if (chosen.hasBar && barWidth > 0) {
-    left2Spans.push(...buildBarSpans(ctxPct, barWidth, phase, prefs.bar, prefs.lowRed, prefs.doppler, prefs.phaseShift));
+    left2Spans.push(...buildBarSpans(ctxPct, barWidth, phase, prefs.bar, prefs.lowRed, prefs.doppler, prefs.phaseShift, prefs.pixel));
     left2Spans.push({ text: ' ', rgb: PALETTE.dim, sheen: 0 });
   }
   left2Spans.push({ text: pctText, rgb: pctRgb, sheen: 0.74, bold: true });

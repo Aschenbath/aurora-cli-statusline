@@ -548,10 +548,40 @@ DANGER_STOPS = (CORAL, ORANGE, CORAL, '#dc5a7e')
 
 PREFS_PATH = Path.home() / '.claude' / 'plugins' / 'local' / 'aurora-statusline' / 'prefs.json'
 _PREFS_CACHE = {'mtime': None, 'data': None}
-_DEFAULT_PREFS = {'bar': 'pcb', 'badge': 'atom', 'badgePos': 'mid', 'tpsMeter': 'ecg', 'lowRed': True, 'cycle': False, 'doppler': False, 'phaseShift': False}
+_DEFAULT_PREFS = {'bar': 'pcb', 'badge': 'atom', 'badgePos': 'mid', 'tpsMeter': 'ecg', 'pixel': False, 'lowRed': True, 'cycle': False, 'doppler': False, 'phaseShift': False}
 _BAR_ORDER = ('pcb', 'dna', 'ecg', 'quantum', 'solenoid', 'vernier', 'eye', 'fiber', 'tape', 'polymer', 'axon', 'chirp', 'vortex', 'gears', 'feynman', 'warp')
 _BADGE_SET = ('atom', 'planet', 'cradle', 'radar', 'benzene', 'isotope', 'helix', 'prism', 'pulsar', 'pendulum', 'magnet', 'crystal', 'off')
 _TPS_SET = ('ecg', 'fft', 'gyro', 'cradle', 'osc', 'gauge', 'binary', 'off')
+_PIXEL_RANGES = (
+    (0xE900, 0xE90F, 0xEC90), (0xE920, 0xE92F, 0xECA0), (0xE940, 0xE950, 0xECB0),
+    (0xE960, 0xE970, 0xECC1), (0xE980, 0xE99F, 0xECD2), (0xE9A0, 0xE9A3, 0xECF2),
+    (0xE9A8, 0xE9AF, 0xECF6), (0xE9B0, 0xE9CF, 0xECFE), (0xE9D0, 0xE9EF, 0xED1E),
+    (0xE9F0, 0xE9F7, 0xED3E), (0xEA00, 0xEA0F, 0xED46), (0xEA10, 0xEA1F, 0xED56),
+    (0xEA20, 0xEA3F, 0xED66), (0xEA50, 0xEA6F, 0xED86), (0xEA70, 0xEA7F, 0xEDA6),
+    (0xEA80, 0xEA90, 0xEDB6), (0xEAA0, 0xEAB0, 0xEDC7), (0xEAC0, 0xEAD0, 0xEDD8),
+    (0xEAE0, 0xEAFF, 0xEDE9), (0xEB00, 0xEB1F, 0xEE09), (0xEB20, 0xEB38, 0xEE29),
+    (0xEB40, 0xEB50, 0xEE42), (0xEB60, 0xEB70, 0xEE53), (0xEB80, 0xEB91, 0xEE64),
+    (0xEBA0, 0xEBB3, 0xEE76), (0xEBC0, 0xEBCF, 0xEE8A), (0xEBD0, 0xEBEF, 0xEE9A),
+    (0xEBF0, 0xEC0F, 0xEEBA), (0xEC10, 0xEC2F, 0xEEDA), (0xEC30, 0xEC3F, 0xEEFA),
+    (0xEC40, 0xEC4F, 0xEF0A), (0xEC50, 0xEC5F, 0xEF1A), (0xEC60, 0xEC7F, 0xEF2A),
+    (0xEC80, 0xEC8F, 0xEF4A),
+)
+
+
+def px_chr(cp, pixel=False):
+    if not pixel:
+        return chr(cp)
+    lo, hi = 0, len(_PIXEL_RANGES) - 1
+    while lo <= hi:
+        mid = (lo + hi) >> 1
+        a, b, dst = _PIXEL_RANGES[mid]
+        if cp < a:
+            hi = mid - 1
+        elif cp > b:
+            lo = mid + 1
+        else:
+            return chr(dst + (cp - a))
+    return chr(cp)
 _CYCLE_TRIGGER_PCT = 95
 _CYCLE_RESET_PCT = 80
 _CYCLE_STATE = {}
@@ -574,6 +604,8 @@ def load_science_prefs():
                 prefs['badgePos'] = raw['badgePos']
             if raw.get('tpsMeter') in _TPS_SET:
                 prefs['tpsMeter'] = raw['tpsMeter']
+            if isinstance(raw.get('pixel'), bool):
+                prefs['pixel'] = raw['pixel']
             if isinstance(raw.get('lowRed'), bool):
                 prefs['lowRed'] = raw['lowRed']
             if isinstance(raw.get('cycle'), bool):
@@ -641,70 +673,70 @@ def badge_color(style):
     }.get(style, TEAL)
 
 
-def build_badge_glyph(style, phase):
+def build_badge_glyph(style, phase, pixel=False):
     if style == 'off':
         return ''
     f16 = int(phase * 5.2) % 16
     f8 = int(phase * 3.1) % 8
     if style == 'atom':
-        return chr(0xE9B0 + f16) + chr(0xE9C0 + f16)
+        return px_chr(0xE9B0 + f16, pixel) + px_chr(0xE9C0 + f16, pixel)
     if style == 'planet':
-        return chr(0xE9D0 + f16) + chr(0xE9E0 + f16)
+        return px_chr(0xE9D0 + f16, pixel) + px_chr(0xE9E0 + f16, pixel)
     if style == 'cradle':
-        return chr(0xEA50 + f16) + chr(0xEA60 + f16)
+        return px_chr(0xEA50 + f16, pixel) + px_chr(0xEA60 + f16, pixel)
     if style == 'radar':
-        return chr(0xEA20 + f16) + chr(0xEA30 + f16)
+        return px_chr(0xEA20 + f16, pixel) + px_chr(0xEA30 + f16, pixel)
     if style == 'benzene':
-        return chr(0xE9F0 + f8)
+        return px_chr(0xE9F0 + f8, pixel)
     if style == 'helix':
-        return chr(0xEBC0 + f16)
+        return px_chr(0xEBC0 + f16, pixel)
     if style == 'prism':
-        return chr(0xEBD0 + f16) + chr(0xEBE0 + f16)
+        return px_chr(0xEBD0 + f16, pixel) + px_chr(0xEBE0 + f16, pixel)
     if style == 'pulsar':
-        return chr(0xEBF0 + f16) + chr(0xEC00 + f16)
+        return px_chr(0xEBF0 + f16, pixel) + px_chr(0xEC00 + f16, pixel)
     if style == 'pendulum':
-        return chr(0xEC10 + f16) + chr(0xEC20 + f16)
+        return px_chr(0xEC10 + f16, pixel) + px_chr(0xEC20 + f16, pixel)
     if style == 'magnet':
-        return chr(0xEC30 + f16)
+        return px_chr(0xEC30 + f16, pixel)
     if style == 'crystal':
-        return chr(0xEC40 + f16)
-    return chr(0xEA70 + f16)
+        return px_chr(0xEC40 + f16, pixel)
+    return px_chr(0xEA70 + f16, pixel)
 
 
-def build_tps_meter_node(style, active, tps_val, phase, active_color):
+def build_tps_meter_node(style, active, tps_val, phase, active_color, pixel=False):
     if style == 'off':
         return None
     speed = 0.35 + min(1.45, ((tps_val or 20) / 120.0) * 1.45) if active else 0.0
     f16 = int(phase * (4.0 + speed * 4.5)) % 16
     if style == 'ecg':
         if not active:
-            return text(chr(0xE950) * 4, ECG_IDLE)
-        s = ''.join(chr(0xE940 + ((i * 4 + f16) % 16)) for i in range(4))
+            return text(px_chr(0xE950, pixel) * 4, ECG_IDLE)
+        s = ''.join(px_chr(0xE940 + ((i * 4 + f16) % 16), pixel) for i in range(4))
         return text(s, active_color)
     if style == 'fft':
         if not active:
-            return text(chr(0xEA10) * 4, ECG_IDLE)
+            return text(px_chr(0xEA10, pixel) * 4, ECG_IDLE)
         norm = min(1.0, max(0.15, (tps_val or 20) / 90.0))
         s = ''.join(
-            chr(0xEA10 + min(15, max(1, round((0.18 + 0.82 * norm * (0.5 + 0.5 * math.sin(phase * 5.2 + i * 1.45))) * 15))))
+            px_chr(0xEA10 + min(15, max(1, round((0.18 + 0.82 * norm * (0.5 + 0.5 * math.sin(phase * 5.2 + i * 1.45))) * 15))), pixel)
             for i in range(4)
         )
         return text(s, active_color)
     if style == 'gyro':
-        return text(chr(0xEA00 + (f16 if active else 0)), active_color if active else ECG_IDLE)
+        return text(px_chr(0xEA00 + (f16 if active else 0), pixel), active_color if active else ECG_IDLE)
     if style == 'osc':
         if not active:
-            return text(chr(0xE950) * 4, ECG_IDLE)
-        s = ''.join(chr(0xEC50 + ((i * 4 + f16) % 16)) for i in range(4))
+            return text(px_chr(0xE950, pixel) * 4, ECG_IDLE)
+        s = ''.join(px_chr(0xEC50 + ((i * 4 + f16) % 16), pixel) for i in range(4))
         return text(s, active_color)
     if style == 'gauge':
         lvl = min(15, max(1, round((min(120, tps_val or 20) / 120.0) * 15))) if active else 0
-        return text(chr(0xEC60 + lvl) + chr(0xEC70 + lvl), active_color if active else ECG_IDLE)
+        return text(px_chr(0xEC60 + lvl, pixel) + px_chr(0xEC70 + lvl, pixel), active_color if active else ECG_IDLE)
     if style == 'binary':
         f2 = (f16 + 7) % 16
-        return text(chr(0xEC80 + (f16 if active else 0)) + chr(0xEC80 + (f2 if active else 0)), active_color if active else ECG_IDLE)
+        return text(px_chr(0xEC80 + (f16 if active else 0), pixel) + px_chr(0xEC80 + (f2 if active else 0), pixel), active_color if active else ECG_IDLE)
     cf = f16 if active else 0
-    return text(chr(0xEA50 + cf) + chr(0xEA60 + cf), active_color if active else ECG_IDLE)
+    return text(px_chr(0xEA50 + cf, pixel) + px_chr(0xEA60 + cf, pixel), active_color if active else ECG_IDLE)
 
 
 def tps_color(value):
@@ -738,7 +770,7 @@ def doppler_stops(pct):
     return DANGER_STOPS
 
 
-def bar(pct, length, phase, style='pcb', low_red=True, doppler=False, phase_shift=False):
+def bar(pct, length, phase, style='pcb', low_red=True, doppler=False, phase_shift=False, pixel=False):
     clamped = min(100, max(0, pct or 0))
     eff = ('warp' if clamped < 40 else ('eye' if clamped < 75 else 'chirp')) if phase_shift else style
     remaining = 100 - clamped
@@ -816,10 +848,10 @@ def bar(pct, length, phase, style='pcb', low_red=True, doppler=False, phase_shif
             color = scale_hex(color, breath)
         if is_tip:
             color = mix(color, BAR_TIP, 0.78 if eff in ('vernier', 'feynman') else pulse)
-        yield text(chr(pick_cp(i, True, is_tip)), color)
+        yield text(px_chr(pick_cp(i, True, is_tip), pixel), color)
 
     if length > filled:
-        empty_chars = ''.join(chr(pick_cp(i, False, False)) for i in range(filled, length))
+        empty_chars = ''.join(px_chr(pick_cp(i, False, False), pixel) for i in range(filled, length))
         yield text(empty_chars, BAR_EMPTY)
 
 
@@ -922,7 +954,8 @@ def render(state):
     agent_state = (thread.get('agent') or {}).get('state')
     is_busy = bool(streaming_est > 0 or (isinstance(agent_state, str) and agent_state.lower() in ('running', 'working', 'streaming', 'thinking')))
 
-    badge_glyph = build_badge_glyph(prefs['badge'], now_phase)
+    is_pixel = bool(prefs.get('pixel', False))
+    badge_glyph = build_badge_glyph(prefs['badge'], now_phase, is_pixel)
     b_col = badge_color(prefs['badge']) if is_busy else mix(badge_color(prefs['badge']), DIM, 0.30)
     eff_badge_pos = 'mid' if prefs['badgePos'] == 'footer' else prefs['badgePos']
 
@@ -934,7 +967,7 @@ def render(state):
 
     last_text = fmt_tps(display_last)
     meter_color = tps_color(display_last) if last_text is not None else TEAL
-    meter_node = build_tps_meter_node(prefs['tpsMeter'], is_busy, display_last or 0, now_phase, meter_color)
+    meter_node = build_tps_meter_node(prefs['tpsMeter'], is_busy, display_last or 0, now_phase, meter_color, is_pixel)
     if last_text is not None:
         avg_text = fmt_tps(display_avg) or '--'
         last_group = [text(last_text, tps_color(display_last), True), text('tps', DIM)]
@@ -978,7 +1011,7 @@ def render(state):
     meter = [
         text(capacity, TEAL, True),
         clamp(text('Context', DIM)),
-        clamp(*bar(pct or 0, length, now_phase, prefs['bar'], prefs['lowRed'], prefs.get('doppler', False), prefs.get('phaseShift', False))),
+        clamp(*bar(pct or 0, length, now_phase, prefs['bar'], prefs['lowRed'], prefs.get('doppler', False), prefs.get('phaseShift', False), is_pixel)),
         text(percent, CORAL if (pct or 0) >= 80 else ORANGE, True),
     ]
     if hit:

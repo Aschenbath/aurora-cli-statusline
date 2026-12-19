@@ -657,9 +657,9 @@
         <div>
           <div class="brand-title">
             Aurora Science Studio
-            <span class="brand-ver">v2.0 · 718 Glyphs</span>
+            <span class="brand-ver">v2.1 · 1430 Glyphs</span>
           </div>
-          <div class="brand-sub">极光科学贴纸工坊 · 16 款进度条、12 款旋转挂件、7 款 TPS 仪自由搭配，选完一键复制装上</div>
+          <div class="brand-sub">极光科学贴纸工坊 · 16 款进度条、12 款旋转挂件、7 款 TPS 仪，矢量 ↔ 8-BIT 像素零重启热切</div>
         </div>
       </div>
       <div class="brand-links">
@@ -672,8 +672,8 @@
       <div class="wt-top">
         <div class="preset-bar">
           <span class="preset-label">画风</span>
-          <button class="preset-btn active" id="btnVec">矢量科学原版 (718)</button>
-          <button class="preset-btn" id="btnPix">8-BIT 像素版 (716)</button>
+          <button class="preset-btn active" id="btnVec">矢量科学原版 (716)</button>
+          <button class="preset-btn" id="btnPix">8-BIT 像素版 (714)</button>
         </div>
         <div class="preset-bar">
           <button class="preset-btn" data-pct="0" data-tps="42">满血 0%</button>
@@ -768,7 +768,7 @@
     </section>
 
     <footer class="cozy-footer">
-      <span>Aurora Science CLI Statusline v2.0</span>
+      <span>Aurora Science CLI Statusline v2.1 · Dual-Bank Vector + 8-BIT</span>
       <span>·</span>
       <a href="https://github.com/Aschenbath/aurora-cli-statusline" target="_blank" rel="noopener">GitHub (MIT License)</a>
       <span>·</span>
@@ -1066,7 +1066,7 @@
     }
 
     function buildClaudeCmd() {
-      const parts = ["/bar", state.bar, "badge", state.badge];
+      const parts = ["/bar", state.fontMode === "pixel" ? "pixel" : "vector", state.bar, "badge", state.badge];
       if (state.badge !== "off") parts.push(state.badgePos);
       parts.push("tps", state.tpsMeter);
       parts.push("red", state.mods.lowRed ? "on" : "off");
@@ -1129,6 +1129,7 @@
         const k = CURATED_KITS.find(x => x.id === btn.dataset.kit);
         if (!k) continue;
         const match =
+          state.fontMode === k.font &&
           state.bar === k.bar &&
           state.badge === k.badge &&
           state.badgePos === k.badgePos &&
@@ -1150,10 +1151,10 @@
       btnEl.dataset.cmd = cmd;
       btnEl.textContent = m === "ps" ? "复制 PowerShell 一键安装" : (m === "sh" ? "复制 macOS/Linux 一键安装" : "复制单行 /bar 秒切命令");
       hintEl.textContent = m === "ps"
-        ? `克隆仓库后在 Windows PowerShell 运行：装${state.fontMode === "pixel" ? " 8-BIT 像素" : "矢量原版"}字体 + 配三端 + 套用当前搭配（已装好可加 -PresetOnly；异常查 -Doctor）`
+        ? `克隆仓库后在 Windows PowerShell 运行：装双字库字体（同时含矢量 + 8-BIT 像素）+ 配三端 + 默认套用${state.fontMode === "pixel" ? " 8-BIT 像素" : "矢量原版"}当前搭配（已装好可加 -PresetOnly）`
         : m === "sh"
-          ? `克隆仓库后在 macOS / Linux 终端运行：装${state.fontMode === "pixel" ? " 8-BIT 像素" : "矢量原版"}字体 + 配三端 + 套用当前搭配（已装好可加 --preset-only；异常查 --doctor）`
-          : "直接粘贴到 Claude Code 输入框回车（Windows / macOS / Linux 通用、单行不拆行、零 Token 消耗）：全套生效且 Codex / agy 自动同步";
+          ? `克隆仓库后在 macOS / Linux 终端运行：装双字库字体（同时含矢量 + 8-BIT 像素）+ 配三端 + 默认套用${state.fontMode === "pixel" ? " 8-BIT 像素" : "矢量原版"}当前搭配（已装好可加 --preset-only）`
+          : "直接粘贴到 Claude Code 输入框回车（单行不拆行、含 pixel/vector 零重启热切、零 Token 消耗）：全套生效且 Codex / agy 自动同步（/bar 展板内也可按 v 秒切像素/矢量）";
       refreshKitPills();
       syncUrlHash();
     }

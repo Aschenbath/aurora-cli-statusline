@@ -148,6 +148,7 @@ type ThemePrefs = {
   badge: BadgeStyle
   badgePos: BadgePos
   tpsMeter: TpsMeterStyle
+  pixel: boolean
   lowRed: boolean
   cycle: boolean
   doppler: boolean
@@ -202,10 +203,11 @@ const PICKER_PREVIEW_STAGES: readonly {
 const PICKER_VIEW_ROWS = 7
 const PICKER_OPTS_ITEMS: readonly {
   readonly kind: 'pos' | 'toggle'
-  readonly key: BadgePos | 'lowRed' | 'doppler' | 'phaseShift' | 'cycle'
+  readonly key: BadgePos | 'pixel' | 'lowRed' | 'doppler' | 'phaseShift' | 'cycle'
   readonly label: string
   readonly desc: string
 }[] = [
+  { kind: 'toggle', key: 'pixel', label: '8-BIT 像素画风', desc: '零重启热切 8-BIT 像素 ↔ 矢量原版（快捷键 v）' },
   { kind: 'pos', key: 'mid', label: '挂件位置 · 强度与供应商之间', desc: 'mid（默认：xhigh · 挂件 · Google）' },
   { kind: 'pos', key: 'left', label: '挂件位置 · 模型名最左侧', desc: 'left（挂件 · gemini-4-neon）' },
   { kind: 'pos', key: 'right', label: '挂件位置 · Token 计数左侧', desc: 'right（挂件 · 51.40M tokens）' },
@@ -328,6 +330,64 @@ const GAUGE_L_BASE = 0xec60
 const GAUGE_R_BASE = 0xec70
 const BINARY_BASE = 0xec80
 
+// Dual-bank 8-BIT Pixel PUA bank (U+EC90..U+EF59, 714 glyphs, zero Nerd Font overlap)
+const PIXEL_RANGE_TABLE: readonly (readonly [number, number, number])[] = [
+  [0xe900, 0xe90f, 0xec90],
+  [0xe920, 0xe92f, 0xeca0],
+  [0xe940, 0xe950, 0xecb0],
+  [0xe960, 0xe970, 0xecc1],
+  [0xe980, 0xe99f, 0xecd2],
+  [0xe9a0, 0xe9a3, 0xecf2],
+  [0xe9a8, 0xe9af, 0xecf6],
+  [0xe9b0, 0xe9cf, 0xecfe],
+  [0xe9d0, 0xe9ef, 0xed1e],
+  [0xe9f0, 0xe9f7, 0xed3e],
+  [0xea00, 0xea0f, 0xed46],
+  [0xea10, 0xea1f, 0xed56],
+  [0xea20, 0xea3f, 0xed66],
+  [0xea50, 0xea6f, 0xed86],
+  [0xea70, 0xea7f, 0xeda6],
+  [0xea80, 0xea90, 0xedb6],
+  [0xeaa0, 0xeab0, 0xedc7],
+  [0xeac0, 0xead0, 0xedd8],
+  [0xeae0, 0xeaff, 0xede9],
+  [0xeb00, 0xeb1f, 0xee09],
+  [0xeb20, 0xeb38, 0xee29],
+  [0xeb40, 0xeb50, 0xee42],
+  [0xeb60, 0xeb70, 0xee53],
+  [0xeb80, 0xeb91, 0xee64],
+  [0xeba0, 0xebb3, 0xee76],
+  [0xebc0, 0xebcf, 0xee8a],
+  [0xebd0, 0xebef, 0xee9a],
+  [0xebf0, 0xec0f, 0xeeba],
+  [0xec10, 0xec2f, 0xeeda],
+  [0xec30, 0xec3f, 0xeefa],
+  [0xec40, 0xec4f, 0xef0a],
+  [0xec50, 0xec5f, 0xef1a],
+  [0xec60, 0xec7f, 0xef2a],
+  [0xec80, 0xec8f, 0xef4a],
+]
+
+export function mapGlyphCp(cp: number, pixel: boolean): number {
+  if (!pixel) return cp
+  let lo = 0
+  let hi = PIXEL_RANGE_TABLE.length - 1
+  while (lo <= hi) {
+    const mid = (lo + hi) >>> 1
+    const r = PIXEL_RANGE_TABLE[mid]!
+    if (cp < r[0]) hi = mid - 1
+    else if (cp > r[1]) lo = mid + 1
+    else return r[2] + (cp - r[0])
+  }
+  return cp
+}
+
+function glyphFromCp(pixel: boolean, ...cps: number[]): string {
+  return pixel
+    ? String.fromCodePoint(...cps.map((c) => mapGlyphCp(c, true)))
+    : String.fromCodePoint(...cps)
+}
+
 const ANIM_PHASES_16 = 16
 const ANIM_PHASES_8 = 8
 const ECG_WIDTH = 4
@@ -446,43 +506,43 @@ const PRESET_KITS: readonly PresetKit[] = [
     id: 'lab',
     name: '经典极光实验室',
     desc: 'PCB 示波电路板 + 卢瑟福原子核 + 心电示波',
-    prefs: { bar: 'pcb', badge: 'atom', badgePos: 'mid', tpsMeter: 'ecg', lowRed: true, cycle: false, doppler: false, phaseShift: false },
+    prefs: { bar: 'pcb', badge: 'atom', badgePos: 'mid', tpsMeter: 'ecg', pixel: false, lowRed: true, cycle: false, doppler: false, phaseShift: false },
   },
   {
     id: 'cyber',
     name: '星际高能红移',
     desc: 'LIGO 引力波啁啾 + 灯塔脉冲星 + 模拟转速表 + 多普勒红移',
-    prefs: { bar: 'chirp', badge: 'pulsar', badgePos: 'mid', tpsMeter: 'gauge', lowRed: true, cycle: false, doppler: true, phaseShift: false },
+    prefs: { bar: 'chirp', badge: 'pulsar', badgePos: 'mid', tpsMeter: 'gauge', pixel: false, lowRed: true, cycle: false, doppler: true, phaseShift: false },
   },
   {
     id: 'swiss',
     name: '瑞士精密机械',
     desc: '透明咬合齿轮链 + 3D 旋转晶格 + 模拟转速表',
-    prefs: { bar: 'gears', badge: 'crystal', badgePos: 'mid', tpsMeter: 'gauge', lowRed: true, cycle: false, doppler: false, phaseShift: false },
+    prefs: { bar: 'gears', badge: 'crystal', badgePos: 'mid', tpsMeter: 'gauge', pixel: false, lowRed: true, cycle: false, doppler: false, phaseShift: false },
   },
   {
     id: 'bio',
     name: '分子生化双绝',
     desc: '共轭苯环碳链 + 竖版迷你 DNA + 心电示波',
-    prefs: { bar: 'polymer', badge: 'helix', badgePos: 'mid', tpsMeter: 'ecg', lowRed: true, cycle: false, doppler: false, phaseShift: false },
+    prefs: { bar: 'polymer', badge: 'helix', badgePos: 'mid', tpsMeter: 'ecg', pixel: false, lowRed: true, cycle: false, doppler: false, phaseShift: false },
   },
   {
     id: 'retro',
     name: '阿波罗复古像素',
-    desc: '图灵穿孔纸带 + 圆盘雷达 + 矩阵 LED（8-BIT 像素绝配）',
-    prefs: { bar: 'tape', badge: 'radar', badgePos: 'mid', tpsMeter: 'binary', lowRed: true, cycle: false, doppler: false, phaseShift: false },
+    desc: '图灵穿孔纸带 + 圆盘雷达 + 矩阵 LED（自带 8-BIT 像素画风）',
+    prefs: { bar: 'tape', badge: 'radar', badgePos: 'mid', tpsMeter: 'binary', pixel: true, lowRed: true, cycle: false, doppler: false, phaseShift: false },
   },
   {
     id: 'morph',
     name: '全自动物理相变',
     desc: '0% 曲速 → 40% 眼图 → 75%+ 引力波 + 牛顿三棱镜 + 红移',
-    prefs: { bar: 'warp', badge: 'prism', badgePos: 'mid', tpsMeter: 'gauge', lowRed: true, cycle: false, doppler: true, phaseShift: true },
+    prefs: { bar: 'warp', badge: 'prism', badgePos: 'mid', tpsMeter: 'gauge', pixel: false, lowRed: true, cycle: false, doppler: true, phaseShift: true },
   },
   {
     id: 'zen',
     name: '极简游标专注',
     desc: '实验室游标刻度尺 + 纯净数字，低干扰长文编码',
-    prefs: { bar: 'vernier', badge: 'off', badgePos: 'mid', tpsMeter: 'off', lowRed: true, cycle: false, doppler: false, phaseShift: false },
+    prefs: { bar: 'vernier', badge: 'off', badgePos: 'mid', tpsMeter: 'off', pixel: false, lowRed: true, cycle: false, doppler: false, phaseShift: false },
   },
 ]
 
@@ -510,6 +570,7 @@ export function createDefaultPrefs(): ThemePrefs {
     badge: 'atom',
     badgePos: 'mid',
     tpsMeter: 'ecg',
+    pixel: false,
     lowRed: true,
     cycle: false,
     doppler: false,
@@ -531,6 +592,9 @@ function applyPartialPrefs(target: ThemePrefs, raw: unknown): void {
   }
   if (typeof obj.tpsMeter === 'string' && (TPS_METER_ORDER as readonly string[]).includes(obj.tpsMeter)) {
     target.tpsMeter = obj.tpsMeter as TpsMeterStyle
+  }
+  if (typeof obj.pixel === 'boolean') {
+    target.pixel = obj.pixel
   }
   if (typeof obj.lowRed === 'boolean') {
     target.lowRed = obj.lowRed
@@ -569,6 +633,8 @@ export function completeBarSuggestions(
     for (const style of BAR_ORDER) {
       pushOpt(style, `进度条 · ${BAR_LABELS[style]}${prefs.bar === style ? ' ✓' : ''}`)
     }
+    pushOpt('pixel', `8-BIT 像素画风（当前：${prefs.pixel ? '像素 ✓' : '矢量'}，零重启热切）`)
+    pushOpt('vector', `矢量科学原版（当前：${!prefs.pixel ? '矢量 ✓' : '像素'}，零重启热切）`)
     pushOpt('preset', '一键套用设计师精选套装（lab / cyber / swiss / bio / retro / morph / zen）')
     pushOpt('random', '盲盒摇号：随机组合一套科学皮肤')
     pushOpt('next', '进度条 · 顺切下一个样式')
@@ -621,6 +687,9 @@ export function completeBarSuggestions(
       for (const kit of PRESET_KITS) {
         pushOpt(kit.id, `${kit.name} · ${kit.desc}`)
       }
+    } else if ((sub === 'pixel' || sub === '8bit') && priorArgs.length === 1) {
+      pushOpt('on', `开启 8-BIT 像素画风${prefs.pixel ? ' ✓' : ''}`)
+      pushOpt('off', `切回矢量科学原版${!prefs.pixel ? ' ✓' : ''}`)
     } else if (sub === 'phase' && priorArgs.length === 1) {
       pushOpt('on', `开启物理相变（0-39%曲速→40-74%眼图→75%+引力波）${prefs.phaseShift ? ' ✓' : ''}`)
       pushOpt('off', `关闭物理相变${!prefs.phaseShift ? ' ✓' : ''}`)
@@ -1512,6 +1581,7 @@ function buildBarSpans(
   lowRed: boolean,
   doppler = false,
   phaseShift = false,
+  pixel = false,
 ): Span[] {
   const effStyle: BarStyle = phaseShift
     ? ((percent ?? 0) < 40 ? 'warp' : (percent ?? 0) < 75 ? 'eye' : 'chirp')
@@ -1611,7 +1681,7 @@ function buildBarSpans(
   for (let i = 0; i < filled; i += 1) {
     const pos = i / denom
     const isTip = i === filled - 1 && filled < width
-    const glyph = String.fromCodePoint(pickCp(i, true, isTip))
+    const glyph = String.fromCodePoint(mapGlyphCp(pickCp(i, true, isTip), pixel))
     let col = gradientRgb(stops, pos * 0.85 - colorPhase)
     if (effStyle === 'pcb' || effStyle === 'axon' || effStyle === 'fiber' || effStyle === 'feynman') {
       const wave = Math.pow(0.5 + 0.5 * Math.sin(i * 0.65 - phase * 2.1), 5)
@@ -1633,7 +1703,7 @@ function buildBarSpans(
   if (filled < width) {
     let emptyChars = ''
     for (let i = filled; i < width; i += 1) {
-      emptyChars += String.fromCodePoint(pickCp(i, false, false))
+      emptyChars += String.fromCodePoint(mapGlyphCp(pickCp(i, false, false), pixel))
     }
     spans.push({
       text: emptyChars,
@@ -1654,22 +1724,22 @@ function badgeColor(style: BadgeStyle): Rgb {
   return PALETTE.teal
 }
 
-function buildBadgeGlyph(style: BadgeStyle, atomPhase: number): string {
+function buildBadgeGlyph(style: BadgeStyle, atomPhase: number, pixel = false): string {
   if (style === 'off') return ''
   const f16 = ((Math.floor(atomPhase) % ANIM_PHASES_16) + ANIM_PHASES_16) % ANIM_PHASES_16
   const f8 = ((Math.floor(atomPhase * 0.6) % ANIM_PHASES_8) + ANIM_PHASES_8) % ANIM_PHASES_8
-  if (style === 'atom') return String.fromCodePoint(ATOM_L_BASE + f16, ATOM_R_BASE + f16)
-  if (style === 'planet') return String.fromCodePoint(PLANET_L_BASE + f16, PLANET_R_BASE + f16)
-  if (style === 'cradle') return String.fromCodePoint(CRADLE_L_BASE + f16, CRADLE_R_BASE + f16)
-  if (style === 'radar') return String.fromCodePoint(RADAR_L_BASE + f16, RADAR_R_BASE + f16)
-  if (style === 'benzene') return String.fromCodePoint(BENZENE_BASE + f8)
-  if (style === 'helix') return String.fromCodePoint(HELIX_BASE + f16)
-  if (style === 'prism') return String.fromCodePoint(PRISM_L_BASE + f16, PRISM_R_BASE + f16)
-  if (style === 'pulsar') return String.fromCodePoint(PULSAR_L_BASE + f16, PULSAR_R_BASE + f16)
-  if (style === 'pendulum') return String.fromCodePoint(PENDULUM_L_BASE + f16, PENDULUM_R_BASE + f16)
-  if (style === 'magnet') return String.fromCodePoint(MAGNET_BASE + f16)
-  if (style === 'crystal') return String.fromCodePoint(CRYSTAL_BASE + f16)
-  return String.fromCodePoint(ISOTOPE_BASE + f16)
+  if (style === 'atom') return glyphFromCp(pixel, ATOM_L_BASE + f16, ATOM_R_BASE + f16)
+  if (style === 'planet') return glyphFromCp(pixel, PLANET_L_BASE + f16, PLANET_R_BASE + f16)
+  if (style === 'cradle') return glyphFromCp(pixel, CRADLE_L_BASE + f16, CRADLE_R_BASE + f16)
+  if (style === 'radar') return glyphFromCp(pixel, RADAR_L_BASE + f16, RADAR_R_BASE + f16)
+  if (style === 'benzene') return glyphFromCp(pixel, BENZENE_BASE + f8)
+  if (style === 'helix') return glyphFromCp(pixel, HELIX_BASE + f16)
+  if (style === 'prism') return glyphFromCp(pixel, PRISM_L_BASE + f16, PRISM_R_BASE + f16)
+  if (style === 'pulsar') return glyphFromCp(pixel, PULSAR_L_BASE + f16, PULSAR_R_BASE + f16)
+  if (style === 'pendulum') return glyphFromCp(pixel, PENDULUM_L_BASE + f16, PENDULUM_R_BASE + f16)
+  if (style === 'magnet') return glyphFromCp(pixel, MAGNET_BASE + f16)
+  if (style === 'crystal') return glyphFromCp(pixel, CRYSTAL_BASE + f16)
+  return glyphFromCp(pixel, ISOTOPE_BASE + f16)
 }
 
 function buildTpsMeterSpan(
@@ -1678,20 +1748,21 @@ function buildTpsMeterSpan(
   tpsNum: number,
   ecgPhase: number,
   activeRgb: Rgb,
+  pixel = false,
 ): { span: Span; width: number } | null {
   if (style === 'off') return null
   const f16 = ((Math.floor(ecgPhase) % ANIM_PHASES_16) + ANIM_PHASES_16) % ANIM_PHASES_16
   if (style === 'ecg') {
     if (!isActive) {
       return {
-        span: { text: String.fromCodePoint(ECG_FLAT).repeat(ECG_WIDTH), rgb: PALETTE.ecgIdle, sheen: 0.22 },
+        span: { text: glyphFromCp(pixel, ECG_FLAT).repeat(ECG_WIDTH), rgb: PALETTE.ecgIdle, sheen: 0.22 },
         width: ECG_WIDTH,
       }
     }
     let text = ''
     for (let i = 0; i < ECG_WIDTH; i += 1) {
       const idx = (((i * 4 + f16) % ANIM_PHASES_16) + ANIM_PHASES_16) % ANIM_PHASES_16
-      text += String.fromCodePoint(ECG_BASE + idx)
+      text += glyphFromCp(pixel, ECG_BASE + idx)
     }
     return { span: { text, rgb: activeRgb, sheen: 0.78 }, width: ECG_WIDTH }
   }
@@ -1701,7 +1772,7 @@ function buildTpsMeterSpan(
     for (let i = 0; i < ECG_WIDTH; i += 1) {
       const osc = isActive ? 0.5 + 0.5 * Math.sin(ecgPhase * 0.75 + i * 1.45) : 0
       const lvl = isActive ? Math.min(15, Math.max(1, Math.round((0.18 + 0.82 * norm * osc) * 15))) : 0
-      text += String.fromCodePoint(FFT_BASE + lvl)
+      text += glyphFromCp(pixel, FFT_BASE + lvl)
     }
     return {
       span: { text, rgb: isActive ? activeRgb : PALETTE.ecgIdle, sheen: isActive ? 0.78 : 0.22 },
@@ -1711,7 +1782,7 @@ function buildTpsMeterSpan(
   if (style === 'gyro') {
     return {
       span: {
-        text: String.fromCodePoint(GYRO_BASE + (isActive ? f16 : 0)),
+        text: glyphFromCp(pixel, GYRO_BASE + (isActive ? f16 : 0)),
         rgb: isActive ? activeRgb : PALETTE.ecgIdle,
         sheen: isActive ? 0.78 : 0.22,
       },
@@ -1721,13 +1792,13 @@ function buildTpsMeterSpan(
   if (style === 'osc') {
     if (!isActive) {
       return {
-        span: { text: String.fromCodePoint(ECG_FLAT).repeat(ECG_WIDTH), rgb: PALETTE.ecgIdle, sheen: 0.22 },
+        span: { text: glyphFromCp(pixel, ECG_FLAT).repeat(ECG_WIDTH), rgb: PALETTE.ecgIdle, sheen: 0.22 },
         width: ECG_WIDTH,
       }
     }
     let text = ''
     for (let i = 0; i < ECG_WIDTH; i += 1) {
-      text += String.fromCodePoint(OSC_BASE + ((((i * 4 + f16) % 16) + 16) % 16))
+      text += glyphFromCp(pixel, OSC_BASE + ((((i * 4 + f16) % 16) + 16) % 16))
     }
     return { span: { text, rgb: activeRgb, sheen: 0.78 }, width: ECG_WIDTH }
   }
@@ -1735,7 +1806,7 @@ function buildTpsMeterSpan(
     const lvl = isActive ? Math.min(15, Math.max(1, Math.round((Math.min(120, tpsNum) / 120) * 15))) : 0
     return {
       span: {
-        text: String.fromCodePoint(GAUGE_L_BASE + lvl, GAUGE_R_BASE + lvl),
+        text: glyphFromCp(pixel, GAUGE_L_BASE + lvl, GAUGE_R_BASE + lvl),
         rgb: isActive ? activeRgb : PALETTE.ecgIdle,
         sheen: isActive ? 0.78 : 0.22,
       },
@@ -1746,7 +1817,7 @@ function buildTpsMeterSpan(
     const f2 = ((f16 + 7) % 16 + 16) % 16
     return {
       span: {
-        text: String.fromCodePoint(BINARY_BASE + (isActive ? f16 : 0), BINARY_BASE + (isActive ? f2 : 0)),
+        text: glyphFromCp(pixel, BINARY_BASE + (isActive ? f16 : 0), BINARY_BASE + (isActive ? f2 : 0)),
         rgb: isActive ? activeRgb : PALETTE.ecgIdle,
         sheen: isActive ? 0.78 : 0.22,
       },
@@ -1756,7 +1827,7 @@ function buildTpsMeterSpan(
   const cf = isActive ? f16 : 0
   return {
     span: {
-      text: String.fromCodePoint(CRADLE_L_BASE + cf, CRADLE_R_BASE + cf),
+      text: glyphFromCp(pixel, CRADLE_L_BASE + cf, CRADLE_R_BASE + cf),
       rgb: isActive ? activeRgb : PALETTE.ecgIdle,
       sheen: isActive ? 0.78 : 0.22,
     },
@@ -1772,7 +1843,7 @@ function padDisplay(text: string, targetWidth: number): string {
 
 function formatPrefsSummary(prefs: ThemePrefs): string {
   const onOff = (v: boolean) => (v ? '开' : '关')
-  const badgeIcon = prefs.badge === 'off' ? '•' : buildBadgeGlyph(prefs.badge, 0)
+  const badgeIcon = prefs.badge === 'off' ? '•' : buildBadgeGlyph(prefs.badge, 0, prefs.pixel)
   const barGridLines: string[] = []
   const cols = 4
   for (let r = 0; r < BAR_ORDER.length; r += cols) {
@@ -1787,13 +1858,14 @@ function formatPrefsSummary(prefs: ThemePrefs): string {
     barGridLines.push(`  ${row}`)
   }
   return [
-    `Aurora 科学状态栏 · 当前配置（直接输入 /bar 可打开交互式预览展板）`,
+    `Aurora 科学状态栏 · 当前配置（直接输入 /bar 可打开交互式预览展板，按 v 零重启热切像素/矢量）`,
     `  进度条  ${padDisplay(`${BAR_LABELS[prefs.bar]} (${prefs.bar})`, 28)}  挂件    ${badgeIcon} ${BADGE_LABELS[prefs.badge]} (${prefs.badge}/${prefs.badgePos})`,
-    `  TPS 仪  ${padDisplay(`${TPS_METER_LABELS[prefs.tpsMeter]} (${prefs.tpsMeter})`, 28)}  开关    残血:${onOff(prefs.lowRed)} · 多普勒:${onOff(prefs.doppler)} · 相变:${onOff(prefs.phaseShift)} · 轮换:${onOff(prefs.cycle)}`,
+    `  TPS 仪  ${padDisplay(`${TPS_METER_LABELS[prefs.tpsMeter]} (${prefs.tpsMeter})`, 28)}  画风    ${prefs.pixel ? '8-BIT 像素' : '矢量原版'} · 残血:${onOff(prefs.lowRed)} · 多普勒:${onOff(prefs.doppler)} · 相变:${onOff(prefs.phaseShift)} · 轮换:${onOff(prefs.cycle)}`,
     `  进度条列表（/bar <名或编号> | /bar next）：`,
     ...barGridLines,
     `  挂件    atom | planet | cradle | radar | benzene | isotope | helix | prism | pulsar | pendulum | magnet | crystal | off`,
     `  TPS 仪  ecg | fft | gyro | cradle | osc | gauge | binary | off    位置  mid | left | right | footer`,
+    `  画风    /bar pixel (8-BIT 像素) · /bar vector (矢量原版) · 零重启秒切`,
     `  动态    /bar red [on|off] · /bar doppler [on|off] · /bar phase [on|off] · /bar cycle [on|off] · /bar reset`,
     `  快捷    /bar preset [lab|cyber|swiss|bio|retro|morph|zen] · /bar random · /bar doctor`,
   ].join('\n')
@@ -1805,17 +1877,21 @@ function formatPresetList(): string {
 }
 
 function formatDoctorReport(prefs: ThemePrefs, pluginRoot: string): string {
-  const dnaSample = String.fromCodePoint(DNA_CLASSIC_BASE, DNA_CLASSIC_BASE + 4, DNA_CLASSIC_BASE + 8, DNA_CLASSIC_BASE + 12)
-  const gearSample = String.fromCodePoint(GEAR_BASE, GEAR_BASE + 8, GEAR_BASE, GEAR_BASE + 8)
-  const atomSample = buildBadgeGlyph('atom', 0)
-  const prismSample = buildBadgeGlyph('prism', 0)
-  const gaugeSample = String.fromCodePoint(GAUGE_L_BASE + 10, GAUGE_R_BASE + 10)
+  const sampleRow = (pixel: boolean) => {
+    const dna = glyphFromCp(pixel, DNA_CLASSIC_BASE, DNA_CLASSIC_BASE + 4, DNA_CLASSIC_BASE + 8, DNA_CLASSIC_BASE + 12)
+    const gear = glyphFromCp(pixel, GEAR_BASE, GEAR_BASE + 8, GEAR_BASE, GEAR_BASE + 8)
+    const atom = buildBadgeGlyph('atom', 0, pixel)
+    const prism = buildBadgeGlyph('prism', 0, pixel)
+    const gauge = glyphFromCp(pixel, GAUGE_L_BASE + 10, GAUGE_R_BASE + 10)
+    return `DNA ${dna}  齿轮 ${gear}  原子 ${atom}  三棱镜 ${prism}  转速表 ${gauge}`
+  }
   const prefsPath = pluginRoot ? `${pluginRoot}/prefs.json` : '~/.claude/plugins/local/aurora-statusline/prefs.json'
   return [
-    `Aurora 科学状态栏 · 自检报告 (v2.0)`,
-    `  字形验真：DNA ${dnaSample}  齿轮 ${gearSample}  原子 ${atomSample}  三棱镜 ${prismSample}  转速表 ${gaugeSample}`,
-    `  判断标准：上面 5 组都能看到清晰图形 = 字体生效；若看到 □ / ◆?，请先完全关闭再重开 Windows Terminal，或运行 .\\install.ps1 -Doctor`,
-    `  当前配置：bar=${prefs.bar} · badge=${prefs.badge}/${prefs.badgePos} · tps=${prefs.tpsMeter} · red=${prefs.lowRed ? 'on' : 'off'} · doppler=${prefs.doppler ? 'on' : 'off'} · phase=${prefs.phaseShift ? 'on' : 'off'} · cycle=${prefs.cycle ? 'on' : 'off'}`,
+    `Aurora 科学状态栏 · 自检报告 (v2.1 Dual-Bank)`,
+    `  矢量验真：${sampleRow(false)}`,
+    `  像素验真：${sampleRow(true)}`,
+    `  判断标准：上面两行 10 组都能看到清晰图形 = 双字库字体生效，可用 /bar pixel ↔ /bar vector 零重启热切；若像素行见 □，请运行 .\\install.ps1 升级字体后重开终端一次`,
+    `  当前配置：style=${prefs.pixel ? 'pixel' : 'vector'} · bar=${prefs.bar} · badge=${prefs.badge}/${prefs.badgePos} · tps=${prefs.tpsMeter} · red=${prefs.lowRed ? 'on' : 'off'} · doppler=${prefs.doppler ? 'on' : 'off'} · phase=${prefs.phaseShift ? 'on' : 'off'} · cycle=${prefs.cycle ? 'on' : 'off'}`,
     `  同步文件：${prefsPath}（Codex CLI 与 agy CLI 共用）`,
   ].join('\n')
 }
@@ -1843,7 +1919,7 @@ function pickerSelectedIndexForTab(tab: PickerTab, prefs: ThemePrefs): number {
   if (tab === 'bar') return Math.max(0, BAR_ORDER.indexOf(prefs.bar))
   if (tab === 'badge') return Math.max(0, BADGE_ORDER.indexOf(prefs.badge))
   if (tab === 'tps') return Math.max(0, TPS_METER_ORDER.indexOf(prefs.tpsMeter))
-  return Math.max(0, BADGE_POS_ORDER.indexOf(prefs.badgePos))
+  return Math.max(0, PICKER_OPTS_ITEMS.findIndex((it) => it.kind === 'pos' && it.key === prefs.badgePos))
 }
 
 function clampPickerScroll(picker: PickerState): void {
@@ -1886,7 +1962,7 @@ function togglePickerCurrentOpt(picker: PickerState, prefs: ThemePrefs): boolean
     prefs.badgePos = item.key as BadgePos
     return true
   }
-  const k = item.key as 'lowRed' | 'doppler' | 'phaseShift' | 'cycle'
+  const k = item.key as 'pixel' | 'lowRed' | 'doppler' | 'phaseShift' | 'cycle'
   prefs[k] = !prefs[k]
   return true
 }
@@ -1942,6 +2018,10 @@ export function stepPickerKey(
     if (picker.tab === 'opts') {
       togglePickerCurrentOpt(picker, prefs)
     }
+    return 'redraw'
+  }
+  if (key === 'v' || key === 'V') {
+    prefs.pixel = !prefs.pixel
     return 'redraw'
   }
   if (key === 'p' || key === 'P') {
@@ -2249,8 +2329,8 @@ function registerBarCommandOnce($: EngineInterface, anim: AnimState): void {
   $.command
     .register({
       name: 'bar',
-      description: '打开交互式科学贴纸展板，或用单行组合命令一键套用整套皮肤（进度条 + 挂件 + TPS 仪 + 开关）',
-      argumentHint: '[status | <风格> badge <挂件> [位置] tps <仪表> doppler on|off | reset]',
+      description: '打开交互式科学贴纸展板（按 v 零重启切 8-BIT 像素/矢量），或单行组合命令一键套用整套皮肤',
+      argumentHint: '[pixel|vector | <风格> badge <挂件> [位置] tps <仪表> | preset <套装> | status | doctor]',
       immediate: true,
       isTerminalOnly: true,
     })
@@ -2422,6 +2502,9 @@ export const register: Register = (on) => {
     const tokens = rawArgs.replace(/[\r\n;]+/g, ' ').trim().split(/\s+/).filter(Boolean)
     const TOP_LEVEL_CMDS: readonly string[] = [
       ...BAR_ORDER,
+      'pixel',
+      '8bit',
+      'vector',
       'preset',
       'theme',
       'random',
@@ -2530,6 +2613,24 @@ export const register: Register = (on) => {
             if (prefs.cycle) {
               anim.cycleArmed = anim.lastPercent === null || anim.lastPercent < CYCLE_TRIGGER_PCT
             }
+            changed = true
+          } else {
+            unknown.push(rawTok)
+          }
+        } else if (k === 'pixel' || k === '8bit') {
+          const bv = parseBoolVal(v)
+          if (bv !== null) {
+            prefs.pixel = bv === 'toggle' ? !prefs.pixel : bv
+            changed = true
+          } else {
+            unknown.push(rawTok)
+          }
+        } else if (k === 'style' || k === 'font') {
+          if (v === 'pixel' || v === '8bit') {
+            prefs.pixel = true
+            changed = true
+          } else if (v === 'vector' || v === 'vec' || v === 'lab') {
+            prefs.pixel = false
             changed = true
           } else {
             unknown.push(rawTok)
@@ -2695,6 +2796,20 @@ export const register: Register = (on) => {
           prefs.doppler = !prefs.doppler
         }
         changed = true
+      } else if (cmd === 'pixel' || cmd === '8bit') {
+        i += 1
+        const bv = parseBoolVal(tokens[i])
+        if (bv !== null) {
+          prefs.pixel = bv === 'toggle' ? !prefs.pixel : bv
+          i += 1
+        } else {
+          prefs.pixel = true
+        }
+        changed = true
+      } else if (cmd === 'vector') {
+        prefs.pixel = false
+        changed = true
+        i += 1
       } else if (cmd === 'phase') {
         i += 1
         const bv = parseBoolVal(tokens[i])
@@ -2725,7 +2840,7 @@ export const register: Register = (on) => {
     $.ui.invalidate('ui.render')
     const warnSuffix = unknown.length > 0 ? `（已忽略未识别项：${unknown.join(' ')}）` : ''
     return {
-      text: `已切换：进度条=${BAR_LABELS[prefs.bar]}(${prefs.bar}) · 徽章=${BADGE_LABELS[prefs.badge]}(${prefs.badge}/${prefs.badgePos}) · TPS仪=${TPS_METER_LABELS[prefs.tpsMeter]}(${prefs.tpsMeter}) · 残血告警=${prefs.lowRed ? '开' : '关'} · 满载轮换=${prefs.cycle ? '开' : '关'} · 多普勒=${prefs.doppler ? '开' : '关'} · 相变=${prefs.phaseShift ? '开' : '关'}${warnSuffix}`,
+      text: `已切换：画风=${prefs.pixel ? '8-BIT像素' : '矢量'} · 进度条=${BAR_LABELS[prefs.bar]}(${prefs.bar}) · 徽章=${BADGE_LABELS[prefs.badge]}(${prefs.badge}/${prefs.badgePos}) · TPS仪=${TPS_METER_LABELS[prefs.tpsMeter]}(${prefs.tpsMeter}) · 残血告警=${prefs.lowRed ? '开' : '关'} · 满载轮换=${prefs.cycle ? '开' : '关'} · 多普勒=${prefs.doppler ? '开' : '关'} · 相变=${prefs.phaseShift ? '开' : '关'}${warnSuffix}`,
     }
   })
 
@@ -2823,7 +2938,7 @@ export const register: Register = (on) => {
         const mark = active ? '✓' : ' '
         const label = padDisplay(`${num} ${BAR_LABELS[b]}`, 20)
         const slug = padDisplay(b, 10)
-        const barSpans = buildBarSpans(previewPct, miniBarW, phase, b, prefs.lowRed, prefs.doppler, false)
+        const barSpans = buildBarSpans(previewPct, miniBarW, phase, b, prefs.lowRed, prefs.doppler, false, prefs.pixel)
         listRows.push(
           <Box flexDirection="row" width={cols}>
             <Text color={focused ? rgbHex(PALETTE.teal) : rgbHex(PALETTE.dim)} weight={focused ? 'semibold' : undefined} wrap="clip">
@@ -2845,7 +2960,7 @@ export const register: Register = (on) => {
         const b = BADGE_ORDER[idx]!
         const active = b === prefs.badge
         const mark = active ? '✓' : ' '
-        const glyph = b === 'off' ? '• ' : padDisplay(buildBadgeGlyph(b, anim.atomPhase), 2)
+        const glyph = b === 'off' ? '• ' : padDisplay(buildBadgeGlyph(b, anim.atomPhase, prefs.pixel), 2)
         const gCol = b === 'off' ? PALETTE.dim : badgeColor(b)
         const label = padDisplay(BADGE_LABELS[b], 18)
         const slug = padDisplay(b, 11)
@@ -2876,7 +2991,7 @@ export const register: Register = (on) => {
         const m = TPS_METER_ORDER[idx]!
         const active = m === prefs.tpsMeter
         const mark = active ? '✓' : ' '
-        const meter = buildTpsMeterSpan(m, true, previewTps, anim.ecgPhase, tpsColor(String(previewTps)))
+        const meter = buildTpsMeterSpan(m, true, previewTps, anim.ecgPhase, tpsColor(String(previewTps)), prefs.pixel)
         const meterPad = meter ? ' '.repeat(Math.max(0, 5 - meter.width)) : '     '
         const label = padDisplay(TPS_METER_LABELS[m], 18)
         const slug = padDisplay(m, 10)
@@ -2911,7 +3026,7 @@ export const register: Register = (on) => {
         const isPos = item.kind === 'pos'
         const active = isPos
           ? prefs.badgePos === item.key
-          : Boolean(prefs[item.key as 'lowRed' | 'doppler' | 'phaseShift' | 'cycle'])
+          : Boolean(prefs[item.key as 'pixel' | 'lowRed' | 'doppler' | 'phaseShift' | 'cycle'])
         const pill = isPos ? (active ? '  ●  ' : '  ○  ') : active ? '[开] ' : '[关] '
         const pillCol = active ? rgbHex(PALETTE.green) : rgbHex(PALETTE.dim)
         const label = padDisplay(item.label, 28)
@@ -2936,10 +3051,10 @@ export const register: Register = (on) => {
 
     const moreAbove = picker.scroll > 0 ? '↑' : ' '
     const moreBelow = end < total ? '↓' : ' '
-    const scrollHint = `${moreAbove}${moreBelow} ${picker.index + 1}/${total}   预览态：${stage.label}`
+    const scrollHint = `${moreAbove}${moreBelow} ${picker.index + 1}/${total}   ${prefs.pixel ? '8-BIT 像素' : '矢量原版'} · ${stage.label}`
 
     // 3. Full Live 2-Line StatusLine Preview (exact real-time combo!)
-    const prevBadgeGlyph = prefs.badge !== 'off' ? buildBadgeGlyph(prefs.badge, anim.atomPhase) : ''
+    const prevBadgeGlyph = prefs.badge !== 'off' ? buildBadgeGlyph(prefs.badge, anim.atomPhase, prefs.pixel) : ''
     const prevBadgeCol = badgeColor(prefs.badge)
     const prevL1: Span[] = []
     if (prevBadgeGlyph && prefs.badgePos === 'left') {
@@ -2972,7 +3087,7 @@ export const register: Register = (on) => {
       { text: cols >= 54 ? ' tokens' : ' tok', rgb: PALETTE.dim, sheen: 0 },
     )
 
-    const prevMeter = buildTpsMeterSpan(prefs.tpsMeter, true, previewTps, anim.ecgPhase, tpsColor(String(previewTps)))
+    const prevMeter = buildTpsMeterSpan(prefs.tpsMeter, true, previewTps, anim.ecgPhase, tpsColor(String(previewTps)), prefs.pixel)
     const prevR2: Span[] = []
     if (prevMeter) {
       prevR2.push(prevMeter.span, { text: ' ', rgb: PALETTE.dim, sheen: 0 })
@@ -2994,7 +3109,7 @@ export const register: Register = (on) => {
     const prevL2: Span[] = [
       { text: '1M ', rgb: PALETTE.teal, sheen: 0, bold: true },
       { text: 'Context ', rgb: PALETTE.dim, sheen: 0 },
-      ...buildBarSpans(previewPct, prevBarW, phase, prefs.bar, prefs.lowRed, prefs.doppler, prefs.phaseShift),
+      ...buildBarSpans(previewPct, prevBarW, phase, prefs.bar, prefs.lowRed, prefs.doppler, prefs.phaseShift, prefs.pixel),
       { text: ` ${previewPct}%`, rgb: previewPct >= 80 ? PALETTE.coral : PALETTE.orange, sheen: 0, bold: true },
     ]
     if (showCache) {
@@ -3008,19 +3123,24 @@ export const register: Register = (on) => {
     const footerHelp = !e.props.isFocused
       ? '展板未聚焦 · 点击展板或按 Ctrl+X Tab 切回聚焦操作 · Esc 关闭'
       : picker.tab === 'opts'
-        ? '↑/↓ 移动 · Space 切换 · ←/→/Tab 换页 · 1-7 套装 · s 盲盒 · p 负载 · Enter 保存 · Esc 取消'
-        : '↑/↓ 预览 · ←/→/Tab 换页 · 1-7 精选套装 · s 盲盒 · p 负载(36/62/86%) · Enter 保存 · Esc 取消'
+        ? '↑/↓ 移动 · Space 切换 · v 像素/矢量 · ←/→/Tab 换页 · 1-7 套装 · s 盲盒 · Enter 保存 · Esc 取消'
+        : '↑/↓ 预览 · v 像素/矢量 · ←/→/Tab 换页 · 1-7 套装 · s 盲盒 · p 负载 · Enter 保存 · Esc 取消'
 
     return (
       <Box flexDirection="column" width={cols}>
         <Box flexDirection="row" justifyContent="space-between" width={cols}>
-          <Text color={rgbHex(PALETTE.model)} weight="semibold" wrap="clip">
-            Aurora 科学贴纸展板
-          </Text>
+          <Box flexDirection="row" flexShrink={0}>
+            <Text color={rgbHex(PALETTE.model)} weight="semibold" wrap="clip">
+              Aurora 科学贴纸展板
+            </Text>
+            <Text color={prefs.pixel ? rgbHex(PALETTE.effortFg) : rgbHex(PALETTE.teal)} weight="semibold" wrap="clip">
+              {prefs.pixel ? ' [8-BIT像素]' : ' [矢量]'}
+            </Text>
+          </Box>
           <Text color={rgbHex(PALETTE.dim)} wrap="clip">
             {truncateDisplay(
               `${BAR_LABELS[prefs.bar]}${prefs.phaseShift ? '[相变]' : ''} · ${BADGE_LABELS[prefs.badge]} · ${TPS_METER_LABELS[prefs.tpsMeter]}`,
-              Math.max(12, cols - 22),
+              Math.max(10, cols - (prefs.pixel ? 34 : 29)),
             )}
           </Text>
         </Box>
@@ -3084,7 +3204,7 @@ export const register: Register = (on) => {
     const { Box, Text } = $.ui.resolve(e)
     const activeAgents = Math.max(live.runningAgentCount, countActiveSubagentSteps(live))
     const busy = anim.lastWorking || live.activeSteps.size > 0 || activeAgents > 0
-    const glyph = buildBadgeGlyph(prefs.badge, anim.atomPhase)
+    const glyph = buildBadgeGlyph(prefs.badge, anim.atomPhase, prefs.pixel)
     const rgb = busy ? badgeColor(prefs.badge) : lerpRgb(badgeColor(prefs.badge), PALETTE.dim, 0.35)
     const existing = e.props.modes.length > 0 ? `${e.props.modes.join(' & ')} · ` : ''
     const agentSuffix = activeAgents > 0 ? ` ${activeAgents}` : ''
@@ -3429,7 +3549,7 @@ export const register: Register = (on) => {
       if (mode === 'none') return { spans: [], width: 0 }
       const meter =
         mode === 'full-ecg'
-          ? buildTpsMeterSpan(prefs.tpsMeter, isBusy, tpsNum, anim.ecgPhase, meterRgb)
+          ? buildTpsMeterSpan(prefs.tpsMeter, isBusy, tpsNum, anim.ecgPhase, meterRgb, prefs.pixel)
           : null
       const meterPrefix: Span[] = meter
         ? [meter.span, { text: ' ', rgb: PALETTE.dim, sheen: 0 }]
@@ -3518,7 +3638,7 @@ export const register: Register = (on) => {
       )
     }
 
-    const badgeGlyph = prefs.badge !== 'off' ? buildBadgeGlyph(prefs.badge, anim.atomPhase) : ''
+    const badgeGlyph = prefs.badge !== 'off' ? buildBadgeGlyph(prefs.badge, anim.atomPhase, prefs.pixel) : ''
     const badgeW = badgeGlyph ? displayWidth(badgeGlyph) : 0
     const badgeRgb = isBusy
       ? badgeColor(prefs.badge)
@@ -3641,7 +3761,7 @@ export const register: Register = (on) => {
     }
     if (chosen.hasBar && barWidth > 0) {
       left2Spans.push(
-        ...buildBarSpans(parsed.percent, barWidth, phase, prefs.bar, prefs.lowRed, prefs.doppler, prefs.phaseShift),
+        ...buildBarSpans(parsed.percent, barWidth, phase, prefs.bar, prefs.lowRed, prefs.doppler, prefs.phaseShift, prefs.pixel),
       )
       left2Spans.push({ text: ' ', rgb: PALETTE.dim, sheen: 0 })
     }

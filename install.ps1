@@ -28,9 +28,8 @@ param(
 $ErrorActionPreference = 'Stop'
 $RepoRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 
-$FontName = if ($Pixel) { 'SciencePixelBar' } else { 'ScienceLabBar' }
-$OtherFontName = if ($Pixel) { 'ScienceLabBar' } else { 'SciencePixelBar' }
-$FontFile = "$FontName.ttf"
+$FontName = 'ScienceLabBar'
+$FontFile = 'ScienceLabBar.ttf'
 
 function Resolve-RealPython {
   $cmd = Get-Command python.exe -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source
@@ -155,19 +154,20 @@ $userFontsDir = Join-Path $env:LOCALAPPDATA 'Microsoft\Windows\Fonts'
 # Apply curated preset defaults when -Preset is specified
 if ($Preset -ne '') {
   $presetMap = @{
-    lab   = @{ bar = 'pcb';     badge = 'atom';    badgePos = 'mid'; tps = 'ecg';    doppler = $false; phase = $false }
-    cyber = @{ bar = 'chirp';   badge = 'pulsar';  badgePos = 'mid'; tps = 'gauge';  doppler = $true;  phase = $false }
-    swiss = @{ bar = 'gears';   badge = 'crystal'; badgePos = 'mid'; tps = 'gauge';  doppler = $false; phase = $false }
-    bio   = @{ bar = 'polymer'; badge = 'helix';   badgePos = 'mid'; tps = 'ecg';    doppler = $false; phase = $false }
-    retro = @{ bar = 'tape';    badge = 'radar';   badgePos = 'mid'; tps = 'binary'; doppler = $false; phase = $false }
-    morph = @{ bar = 'warp';    badge = 'prism';   badgePos = 'mid'; tps = 'gauge';  doppler = $true;  phase = $true  }
-    zen   = @{ bar = 'vernier'; badge = 'off';     badgePos = 'mid'; tps = 'off';    doppler = $false; phase = $false }
+    lab   = @{ bar = 'pcb';     badge = 'atom';    badgePos = 'mid'; tps = 'ecg';    pixel = $false; doppler = $false; phase = $false }
+    cyber = @{ bar = 'chirp';   badge = 'pulsar';  badgePos = 'mid'; tps = 'gauge';  pixel = $false; doppler = $true;  phase = $false }
+    swiss = @{ bar = 'gears';   badge = 'crystal'; badgePos = 'mid'; tps = 'gauge';  pixel = $false; doppler = $false; phase = $false }
+    bio   = @{ bar = 'polymer'; badge = 'helix';   badgePos = 'mid'; tps = 'ecg';    pixel = $false; doppler = $false; phase = $false }
+    retro = @{ bar = 'tape';    badge = 'radar';   badgePos = 'mid'; tps = 'binary'; pixel = $true;  doppler = $false; phase = $false }
+    morph = @{ bar = 'warp';    badge = 'prism';   badgePos = 'mid'; tps = 'gauge';  pixel = $false; doppler = $true;  phase = $true  }
+    zen   = @{ bar = 'vernier'; badge = 'off';     badgePos = 'mid'; tps = 'off';    pixel = $false; doppler = $false; phase = $false }
   }
   $pk = $presetMap[$Preset]
   if ($Bar -eq '')      { $Bar = $pk.bar }
   if ($Badge -eq '')    { $Badge = $pk.badge }
   if ($BadgePos -eq '') { $BadgePos = $pk.badgePos }
   if ($TpsMeter -eq '') { $TpsMeter = $pk.tps }
+  if (-not $Pixel -and $pk.pixel) { $Pixel = [switch]$true }
   if (-not $Doppler -and $pk.doppler) { $Doppler = [switch]$true }
   if (-not $PhaseShift -and $pk.phase) { $PhaseShift = [switch]$true }
 }
@@ -223,7 +223,8 @@ if ($Doctor) {
   if (Test-Path $prefsPath) {
     try {
       $pf = ConvertFrom-JsonC (Get-Content -Raw -Encoding UTF8 $prefsPath)
-      Write-Host "  [OK] 共享皮肤 prefs.json: bar=$($pf.bar) · badge=$($pf.badge)/$($pf.badgePos) · tps=$($pf.tpsMeter) · doppler=$($pf.doppler) · phase=$($pf.phaseShift)" -ForegroundColor Green
+      $styleLabel = if ($pf.pixel) { 'pixel' } else { 'vector' }
+      Write-Host "  [OK] 共享皮肤 prefs.json: style=$styleLabel · bar=$($pf.bar) · badge=$($pf.badge)/$($pf.badgePos) · tps=$($pf.tpsMeter) · doppler=$($pf.doppler) · phase=$($pf.phaseShift)" -ForegroundColor Green
     } catch {
       Write-Host "  [!!] prefs.json 解析失败：$_" -ForegroundColor Red
     }
@@ -241,8 +242,14 @@ if ($Doctor) {
   $atom = [char]0xE9B0 + [char]0xE9C0
   $prism = [char]0xEBD0 + [char]0xEBE0
   $gauge = [char]0xEC6A + [char]0xEC7A
-  Write-Host "`n  字形实测：DNA $dna   齿轮 $gear   原子 $atom   三棱镜 $prism   转速表 $gauge" -ForegroundColor Cyan
-  Write-Host "  如果上面 5 组都是清晰图标（不是 □），说明字体链已 100% 生效；若为 □，请完全关闭所有 Windows Terminal 窗口后重开一次。"
+  $pDna = [char]0xEC90 + [char]0xEC94 + [char]0xEC98 + [char]0xEC9C
+  $pGear = [char]0xEE53 + [char]0xEE5B + [char]0xEE53 + [char]0xEE5B
+  $pAtom = [char]0xECFE + [char]0xED0E
+  $pPrism = [char]0xEE9A + [char]0xEEAA
+  $pGauge = [char]0xEF34 + [char]0xEF44
+  Write-Host "`n  矢量字形实测：DNA $dna   齿轮 $gear   原子 $atom   三棱镜 $prism   转速表 $gauge" -ForegroundColor Cyan
+  Write-Host "  像素字形实测：DNA $pDna   齿轮 $pGear   原子 $pAtom   三棱镜 $pPrism   转速表 $pGauge" -ForegroundColor Magenta
+  Write-Host "  如果两行 10 组都是清晰图标（不是 □），说明双字库已 100% 生效，可用 /bar pixel ↔ /bar vector 零重启热切；若为 □，请完全关闭所有 Windows Terminal 窗口后重开一次。"
   exit 0
 }
 
@@ -313,7 +320,7 @@ if ($Uninstall) {
   exit 0
 }
 
-$hasPreset = ($Bar -ne '') -or ($Badge -ne '') -or ($BadgePos -ne '') -or ($TpsMeter -ne '') -or $NoLowRed -or $Doppler -or $PhaseShift -or $Cycle
+$hasPreset = $Pixel -or ($Preset -ne '') -or ($Bar -ne '') -or ($Badge -ne '') -or ($BadgePos -ne '') -or ($TpsMeter -ne '') -or $NoLowRed -or $Doppler -or $PhaseShift -or $Cycle
 
 function Write-AuroraPrefs {
   $ccPluginDir = Join-Path $HOME '.claude\plugins\local\aurora-statusline'
@@ -323,6 +330,7 @@ function Write-AuroraPrefs {
     badge      = 'atom'
     badgePos   = 'mid'
     tpsMeter   = 'ecg'
+    pixel      = $false
     lowRed     = $true
     cycle      = $false
     doppler    = $false
@@ -331,7 +339,7 @@ function Write-AuroraPrefs {
   if (Test-Path $prefsPath) {
     try {
       $old = ConvertFrom-JsonC (Get-Content -Raw -Encoding UTF8 $prefsPath)
-      foreach ($k in @('bar','badge','badgePos','tpsMeter','lowRed','cycle','doppler','phaseShift')) {
+      foreach ($k in @('bar','badge','badgePos','tpsMeter','pixel','lowRed','cycle','doppler','phaseShift')) {
         if ($old.PSObject.Properties.Name -contains $k -and $null -ne $old.$k) {
           $prefs[$k] = $old.$k
         }
@@ -342,13 +350,14 @@ function Write-AuroraPrefs {
   if ($Badge -ne '')    { $prefs['badge'] = $Badge }
   if ($BadgePos -ne '') { $prefs['badgePos'] = $BadgePos }
   if ($TpsMeter -ne '') { $prefs['tpsMeter'] = $TpsMeter }
+  $prefs['pixel']      = [bool]$Pixel
   $prefs['lowRed']     = -not $NoLowRed
   $prefs['doppler']    = [bool]$Doppler
   $prefs['phaseShift'] = [bool]$PhaseShift
   $prefs['cycle']      = [bool]$Cycle
 
   Write-Host "`n[套装] 应用自定义贴纸组合 -> $prefsPath" -ForegroundColor Green
-  Write-Host "  bar=$($prefs['bar']) · badge=$($prefs['badge'])/$($prefs['badgePos']) · tps=$($prefs['tpsMeter']) · lowRed=$($prefs['lowRed']) · doppler=$($prefs['doppler']) · phase=$($prefs['phaseShift']) · cycle=$($prefs['cycle'])"
+  Write-Host "  style=$(if ($prefs['pixel']) { 'pixel' } else { 'vector' }) · bar=$($prefs['bar']) · badge=$($prefs['badge'])/$($prefs['badgePos']) · tps=$($prefs['tpsMeter']) · lowRed=$($prefs['lowRed']) · doppler=$($prefs['doppler']) · phase=$($prefs['phaseShift']) · cycle=$($prefs['cycle'])"
   if (-not $DryRun) {
     Write-Utf8NoBom $prefsPath ($prefs | ConvertTo-Json -Depth 4)
   }
@@ -365,7 +374,7 @@ if ($PresetOnly) {
 # ---------------------------------------------------------------------------
 # Install mode
 # ---------------------------------------------------------------------------
-$modeLabel = if ($Pixel) { '8-BIT 像素科学版 (SciencePixelBar)' } else { '矢量科学原版 (ScienceLabBar)' }
+$modeLabel = if ($Pixel) { '双字库 ScienceLabBar（默认启用 8-BIT 像素，支持 /bar 零重启热切矢量）' } else { '双字库 ScienceLabBar（默认矢量原版，支持 /bar pixel 零重启热切 8-BIT 像素）' }
 Write-Host "=== Aurora Science CLI Statusline Installer ===" -ForegroundColor Cyan
 Write-Host "字体风格: $modeLabel"
 Write-Host "仓库目录: $RepoRoot"

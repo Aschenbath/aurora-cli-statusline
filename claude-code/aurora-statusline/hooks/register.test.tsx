@@ -6,6 +6,7 @@ import {
   createDefaultPrefs,
   createPickerState,
   intervalsDurationMs,
+  mapGlyphCp,
   mergeIntervals,
   parseStatusText,
   resolveUniqueBarPrefix,
@@ -38,7 +39,7 @@ const CJK_FALLBACK_TEXT = [
 ].join('\n')
 
 const LEGACY_TEXT = [
-  '\x1b[38;2;226;232;250mgemini-4-neon-cc-format · Google [demo]\x1b[0m · \x1b[38;2;243;166;214mhigh\x1b[0m                    \x1b[38;2;137;180;250m5.45M\x1b[0m tokens',
+  '\x1b[38;2;226;232;250mgemini-4-neon-cc-format · google [demo]\x1b[0m · \x1b[38;2;243;166;214mhigh\x1b[0m                    \x1b[38;2;137;180;250m5.45M\x1b[0m tokens',
   '\x1b[38;2;148;226;213m1M\x1b[0m Context ━━━━━━────────── 38% · cache 94%                    24 tps  avg 31',
 ].join('\n')
 
@@ -540,9 +541,9 @@ test('keeps legacy format compatibility and puts effort right after model', asyn
   })
   expect(await legacy.keepsBeneath()).toBe(false)
   const legacyText = collectText(await legacy.findAll({ type: 'Text' }))
-  expect(legacyText).toMatch(/gemini-4-neon-cc-format high [\uE9B0-\uE9BF][\uE9C0-\uE9CF] Google \[demo\]/)
+  expect(legacyText).toMatch(/gemini-4-neon-cc-format high [\uE9B0-\uE9BF][\uE9C0-\uE9CF] google \[demo\]/)
   const parsedLegacy = parseStatusText(LEGACY_TEXT)
-  expect(parsedLegacy?.provider).toBe('Google [demo]')
+  expect(parsedLegacy?.provider).toBe('google [demo]')
   await legacy.unmount()
 })
 
@@ -1114,6 +1115,7 @@ test('autocompletes /bar arguments on prefix and accepts Tab via prompt.fill + p
     badge: 'atom' as const,
     badgePos: 'mid' as const,
     tpsMeter: 'ecg' as const,
+    pixel: false,
     lowRed: true,
     cycle: false,
     doppler: false,
@@ -1621,4 +1623,125 @@ test('supports curated /bar preset kits, /bar random blind-box, /bar doctor, and
   expect(stepPickerKey(picker, prefs, 's')).toBe('redraw')
   expect(prefs.bar).not.toBe('warp')
   expect(prefs.phaseShift).toBe(false)
+})
+
+test('hot-switches Vector and 8-BIT Pixel banks live via /bar pixel, /bar vector, combo, and Pane v hotkey', async ($, on) => {
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  let savedJson = ''
+  on('fs.write', (_, e) => {
+    if (typeof e.text === 'string') savedJson = e.text
+    return { value: undefined }
+  })
+  on('ui.open', () => ({ value: { isPlaced: true as const } }))
+
+  // Direct dual-bank BMP PUA mapping checks
+  expect(mapGlyphCp(0xe900, false)).toBe(0xe900)
+  expect(mapGlyphCp(0xe900, true)).toBe(0xec90)
+  expect(mapGlyphCp(0xe9b0, true)).toBe(0xecfe)
+  expect(mapGlyphCp(0xec8f, true)).toBe(0xef59)
+
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+
+  const ui = await $.ui.mount({
+    plugin: 'aurora-statusline',
+    component: 'StatusLine',
+    surface: 'terminal',
+    props: {
+      text: ACTIVE_TEXT,
+      isManaged: false,
+      isWorking: true,
+      maxRows: 2,
+      columns: 120,
+    },
+  })
+  expect(await ui.keepsBeneath()).toBe(false)
+
+  const runBar = (args: string) =>
+    $.command.run({
+      command: 'bar',
+      args,
+      origin: { kind: 'composer' },
+      presentation: { isFullscreen: false, columns: 120 },
+    })
+
+  // 1. /bar pixel hot-switches PCB + Atom + ECG into U+EC90..U+EF59 pixel bank
+  const rPix = await runBar('pixel')
+  expect(rPix.text).toContain('画风=8-BIT像素')
+  expect(savedJson).toContain('"pixel": true')
+  const pixTxt = collectText(await ui.findAll({ type: 'Text' }))
+  expect(pixTxt).toMatch(/[\uECF6-\uECF9]+[\uECFA-\uECFD]+/) // pixel PCB on + off
+  expect(pixTxt).toMatch(/[\uECFE-\uED0D][\uED0E-\uED1D]/) // pixel Atom L+R
+  expect(pixTxt).toMatch(/[\uECB0-\uECBF]{4}/) // pixel ECG
+
+  // 2. Single-line studio combo with pixel + Vol.2 components
+  const rCombo = await runBar('pixel polymer badge prism mid tps osc red on doppler on phase off cycle off')
+  expect(rCombo.text).toContain('画风=8-BIT像素')
+  expect(rCombo.text).toContain('(polymer)')
+  expect(rCombo.text).toContain('(prism/mid)')
+  expect(rCombo.text).toContain('(osc)')
+  const comboTxt = collectText(await ui.findAll({ type: 'Text' }))
+  expect(comboTxt).toMatch(/[\uEDE9-\uEDF8]+[\uEDF9-\uEE08]+/) // pixel Polymer on + off
+  expect(comboTxt).toMatch(/[\uEE9A-\uEEA9][\uEEAA-\uEEB9]/) // pixel Prism L+R
+  expect(comboTxt).toMatch(/[\uEF1A-\uEF29]{4}/) // pixel OSC
+
+  // 3. /bar vector switches cleanly back to vector bank (U+E900..U+EC8F)
+  const rVec = await runBar('vector')
+  expect(rVec.text).toContain('画风=矢量')
+  expect(savedJson).toContain('"pixel": false')
+  const vecTxt = collectText(await ui.findAll({ type: 'Text' }))
+  expect(vecTxt).toMatch(/[\uEAE0-\uEAEF]+[\uEAF0-\uEAFF]+/)
+  expect(vecTxt).toMatch(/[\uEBD0-\uEBDF][\uEBE0-\uEBEF]/)
+
+  // 4. /bar preset retro activates 8-BIT pixel mode automatically
+  const rRetro = await runBar('preset retro')
+  expect(rRetro.text).toContain('画风=8-BIT像素')
+  expect(savedJson).toContain('"pixel": true')
+  expect(savedJson).toContain('"bar": "tape"')
+
+  // 5. /bar doctor includes both vector & pixel sample glyphs
+  const doc = await runBar('doctor')
+  expect(doc.text).toContain('矢量验真')
+  expect(doc.text).toContain('像素验真')
+  expect(doc.text).toMatch(/[\uE900-\uE90F]/)
+  expect(doc.text).toMatch(/[\uEC90-\uEC9F]/)
+
+  // 6. Pane opens reflecting pixel state and 'v' hotkey toggles Vector <-> Pixel
+  await runBar('')
+  const pane = await $.ui.mount({
+    plugin: 'aurora-statusline',
+    component: 'Pane',
+    requestId: 'bar-studio',
+    surface: 'terminal',
+    props: {
+      title: 'Aurora 贴纸展板',
+      isFocused: true,
+      bodyColumns: 92,
+      placement: 'inline' as const,
+      scroll: { offset: 0, bodyRows: 16 },
+      view: {},
+    },
+  })
+  const panePixText = collectText(await pane.findAll({ type: 'Text' }))
+  expect(panePixText).toContain('[8-BIT像素]')
+  expect(panePixText).toContain('v 像素/矢量')
+  expect(panePixText).toMatch(/[\uEDD8-\uEDE7]+\uEDE8+/) // pixel Tape in viewport
+
+  const p = createDefaultPrefs()
+  const pk = createPickerState(p)
+  pk.open = true
+  expect(stepPickerKey(pk, p, 'v')).toBe('redraw')
+  expect(p.pixel).toBe(true)
+  expect(stepPickerKey(pk, p, 'V')).toBe('redraw')
+  expect(p.pixel).toBe(false)
+  expect(stepPickerKey(pk, p, '5')).toBe('redraw') // preset 5 = retro
+  expect(p.pixel).toBe(true)
+
+  // Autocomplete suggests pixel & vector
+  const pxSugs = completeBarSuggestions('/bar pi', 7, 'pi', 5, p)
+  expect(pxSugs[0]?.text).toBe('pixel')
+  const vecSugs = completeBarSuggestions('/bar vec', 8, 'vec', 5, p)
+  expect(vecSugs[0]?.text).toBe('vector')
+
+  await pane.unmount()
+  await ui.unmount()
 })
