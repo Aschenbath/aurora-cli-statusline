@@ -1,8 +1,8 @@
 {
   "name": "aurora-statusline",
-  "version": "2.0.0",
+  "version": "2.2.0",
   "license": "MIT",
-  "description": "In-process 10fps Aurora science status line with interactive /bar studio Pane, 16 bars, 12 badges, 7 TPS meters, and real-time turn.step TPS",
+  "description": "In-process 10fps Aurora science status line with interactive /bar studio Pane, 16 bars, 12 badges, 7 TPS meters, 5 palettes, recipe codes, physical telemetry, and real-time turn.step TPS",
   "author": {
     "name": "Aschenbath"
   }

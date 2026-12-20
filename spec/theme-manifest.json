@@ -1,0 +1,332 @@
+{
+  "schemaVersion": 1,
+  "version": "2.2.0",
+  "releaseTag": "v2.2",
+  "name": "Aurora Science CLI Statusline",
+  "repository": "https://github.com/Aschenbath/aurora-cli-statusline",
+  "pagesBase": "https://aschenbath.github.io/aurora-cli-statusline",
+  "recipe": {
+    "format": "<V|P>:<bar>/<badge>[-<l|m|r|f>]/<tps>[/<flags|->][@<palette|auto>]",
+    "flags": {
+      "r": "lowRed",
+      "d": "doppler",
+      "p": "phaseShift",
+      "c": "cycle",
+      "u": "barMode:used"
+    },
+    "emptyFlags": "-",
+    "caseInsensitive": true,
+    "posShort": {
+      "mid": "m",
+      "left": "l",
+      "right": "r",
+      "footer": "f"
+    },
+    "defaultPalette": "aurora",
+    "notes": "Flags support r, d, p, c, u (u sets barMode to 'used'; default is 'drain'). All flags disabled encodes as '/-' (parsers accept both '/-' and omitted flags as all-false). Palette supports '@auto' and parsers are case-insensitive."
+  },
+  "installCommands": {
+    "windows": "irm https://aschenbath.github.io/aurora-cli-statusline/i.ps1 | iex",
+    "windowsWithArgsPrefix": "& ([scriptblock]::Create((irm https://aschenbath.github.io/aurora-cli-statusline/i.ps1)))",
+    "unix": "curl -fsSL https://aschenbath.github.io/aurora-cli-statusline/i.sh | sh",
+    "unixWithArgsPrefix": "curl -fsSL https://aschenbath.github.io/aurora-cli-statusline/i.sh | bash -s --",
+    "localCli": "aurora"
+  },
+  "fonts": {
+    "primary": "font/ScienceLabBar.ttf",
+    "claudeMirror": "claude-code/aurora-statusline/fonts/ScienceLabBar.ttf",
+    "patched": [
+      "font/AuroraMono-Regular.ttf",
+      "font/AuroraMono-Bold.ttf"
+    ],
+    "vectorRange": ["0xE900", "0xEC8F"],
+    "pixelRange": ["0xEC90", "0xEF59"],
+    "expectedPairCount": 714,
+    "expectedTotalDualCodepoints": 1428,
+    "expectedAdvanceWidths": {
+      "ScienceLabBar.ttf": 1126,
+      "AuroraMono-Regular.ttf": 600,
+      "AuroraMono-Bold.ttf": 600
+    },
+    "knownNerdFontCodiconsOverlap": [
+      ["0xEA60", "0xEC1E"]
+    ],
+    "knownOverlapNote": "Nerd Font v3 Codicons occupies U+EA60..U+EC1E. Prefer AuroraMono or place ScienceLabBar ahead of Nerd Font fallback in terminal font lists.",
+    "pixelRangeTable": [
+      ["0xE900", "0xE90F", "0xEC90"],
+      ["0xE920", "0xE92F", "0xECA0"],
+      ["0xE940", "0xE950", "0xECB0"],
+      ["0xE960", "0xE970", "0xECC1"],
+      ["0xE980", "0xE99F", "0xECD2"],
+      ["0xE9A0", "0xE9A3", "0xECF2"],
+      ["0xE9A8", "0xE9AF", "0xECF6"],
+      ["0xE9B0", "0xE9CF", "0xECFE"],
+      ["0xE9D0", "0xE9EF", "0xED1E"],
+      ["0xE9F0", "0xE9F7", "0xED3E"],
+      ["0xEA00", "0xEA0F", "0xED46"],
+      ["0xEA10", "0xEA1F", "0xED56"],
+      ["0xEA20", "0xEA3F", "0xED66"],
+      ["0xEA50", "0xEA6F", "0xED86"],
+      ["0xEA70", "0xEA7F", "0xEDA6"],
+      ["0xEA80", "0xEA90", "0xEDB6"],
+      ["0xEAA0", "0xEAB0", "0xEDC7"],
+      ["0xEAC0", "0xEAD0", "0xEDD8"],
+      ["0xEAE0", "0xEAFF", "0xEDE9"],
+      ["0xEB00", "0xEB1F", "0xEE09"],
+      ["0xEB20", "0xEB38", "0xEE29"],
+      ["0xEB40", "0xEB50", "0xEE42"],
+      ["0xEB60", "0xEB70", "0xEE53"],
+      ["0xEB80", "0xEB91", "0xEE64"],
+      ["0xEBA0", "0xEBB3", "0xEE76"],
+      ["0xEBC0", "0xEBCF", "0xEE8A"],
+      ["0xEBD0", "0xEBEF", "0xEE9A"],
+      ["0xEBF0", "0xEC0F", "0xEEBA"],
+      ["0xEC10", "0xEC2F", "0xEEDA"],
+      ["0xEC30", "0xEC3F", "0xEEFA"],
+      ["0xEC40", "0xEC4F", "0xEF0A"],
+      ["0xEC50", "0xEC5F", "0xEF1A"],
+      ["0xEC60", "0xEC7F", "0xEF2A"],
+      ["0xEC80", "0xEC8F", "0xEF4A"]
+    ]
+  },
+  "defaults": {
+    "bar": "pcb",
+    "barMode": "drain",
+    "badge": "atom",
+    "badgePos": "mid",
+    "tpsMeter": "ecg",
+    "pixel": false,
+    "palette": "aurora",
+    "lowRed": true,
+    "doppler": false,
+    "phaseShift": false,
+    "cycle": false
+  },
+  "barModes": ["drain", "used"],
+  "bars": [
+    { "id": "pcb",      "name": "PCB 示波电路板",   "desc": "45° 印刷电路走线 + 焊盘过孔光脉冲，消耗段暗铜断路",           "volume": 1 },
+    { "id": "dna",      "name": "DNA 双螺旋",       "desc": "3 碱基对立体旋转，消耗后退成暗影空壳双链",                    "volume": 1 },
+    { "id": "ecg",      "name": "心电监护仪 ECG",    "desc": "真实 P-QRS-T 窦性心律流动，耗尽拉直成虚线",                   "volume": 1 },
+    { "id": "quantum",  "name": "量子干涉波包",      "desc": "薛定谔包络驻波高频振荡，消耗坍缩成本征基线",                  "volume": 1 },
+    { "id": "solenoid", "name": "粒子对撞电磁线圈",  "desc": "斜绕螺线管包裹高能粒子束飞驰，消耗段断电",                    "volume": 1 },
+    { "id": "vernier",  "name": "实验室游标刻度尺",  "desc": "精密三级动储刻度 + 菱形游标指针，极搭胶片背景",               "volume": 1 },
+    { "id": "eye",      "name": "高速差分眼图",      "desc": "SerDes 交叉菱形眼图 + 时钟刻度，消耗拉低 0V 基线",            "volume": 2 },
+    { "id": "fiber",    "name": "光纤全反射波导",    "desc": "纤壁 45° 锯齿全反射光束 + 撞壁光斑，消耗变空纤芯",            "volume": 2 },
+    { "id": "tape",     "name": "图灵穿孔纸带",      "desc": "阿波罗计算机双轨穿孔带 + 中轴导孔滚过，像素风绝杀",           "volume": 2 },
+    { "id": "polymer",  "name": "共轭苯环碳链",      "desc": "芳香六元苯环串联锯齿双键碳骨架（与 DNA 组生化双绝）",         "volume": 2 },
+    { "id": "axon",     "name": "神经元髓鞘传导",    "desc": "胶囊髓鞘 + 郎飞结动作电位电光跳跃，消耗回静息态",             "volume": 2 },
+    { "id": "chirp",    "name": "LIGO 引力波啁啾",   "desc": "左疏右密三级变频啁啾波，逼近消耗高频震颤",                    "volume": 2 },
+    { "id": "vortex",   "name": "卡门涡街",          "desc": "上下交错反向旋转涡旋沿尾流波漂移，消耗归于层流",              "volume": 2 },
+    { "id": "gears",    "name": "透明咬合齿轮链",    "desc": "奇偶格正反转严丝合缝真实啮合，消耗停摆为空齿廓",              "volume": 2 },
+    { "id": "feynman",  "name": "费曼粒子传播子",    "desc": "费米子世界线 + 波浪光子交换 + 碰撞星芒顶角",                  "volume": 2 },
+    { "id": "warp",     "name": "曲速星轨",          "desc": "多层长短光速星轨彗尾飞驰，消耗退回静谧深空",                  "volume": 2 }
+  ],
+  "badges": [
+    { "id": "off",      "name": "关闭挂件",        "desc": "极简圆点 • 分隔",                        "cells": 0, "color": "#7f849c", "volume": 1 },
+    { "id": "atom",     "name": "卢瑟福原子核",     "desc": "3 轨道交叉 + 电子公转（2 格无缝）",      "cells": 2, "color": "#94e2d5", "volume": 1 },
+    { "id": "planet",   "name": "黑洞吸积盘",       "desc": "Gargantua 吸积环 + 光斑公转（2 格）",    "cells": 2, "color": "#e0a8f8", "volume": 1 },
+    { "id": "cradle",   "name": "牛顿摆",           "desc": "4 颗钢球动量守恒交替碰撞（2 格）",       "cells": 2, "color": "#f9e2af", "volume": 1 },
+    { "id": "radar",    "name": "实验室圆盘雷达",   "desc": "双同心距环 + 旋转扫描回波（2 格）",      "cells": 2, "color": "#a6e3a1", "volume": 1 },
+    { "id": "benzene",  "name": "苯环共轭 π 键",    "desc": "六元苯环共轭双键共振（1 格）",           "cells": 1, "color": "#fab387", "volume": 1 },
+    { "id": "isotope",  "name": "同位素核能三叶",   "desc": "经典核能三叶高速自转（1 格）",           "cells": 1, "color": "#f38ba8", "volume": 1 },
+    { "id": "helix",    "name": "竖版迷你 DNA",     "desc": "竖立双螺旋迷你基因挂件（1 格）",         "cells": 1, "color": "#a6e3a1", "volume": 2 },
+    { "id": "prism",    "name": "牛顿三棱镜色散",   "desc": "入射白光经棱镜色散为三束光谱（2 格）",   "cells": 2, "color": "#e0a8f8", "volume": 2 },
+    { "id": "pulsar",   "name": "灯塔脉冲星",       "desc": "中子星磁轴双极相对论光束扫射（2 格）",   "cells": 2, "color": "#f38ba8", "volume": 2 },
+    { "id": "pendulum", "name": "混沌双摆",         "desc": "双连杆摆球非周期甩动 + 尾迹（2 格）",    "cells": 2, "color": "#f9e2af", "volume": 2 },
+    { "id": "magnet",   "name": "磁场双极子",       "desc": "条形磁芯 + 脉动扩散磁感线（1 格）",      "cells": 1, "color": "#fab387", "volume": 2 },
+    { "id": "crystal",  "name": "3D 旋转晶格",      "desc": "正八面体晶胞 3D 绕轴旋转（1 格）",       "cells": 1, "color": "#89b4fa", "volume": 2 }
+  ],
+  "badgePos": [
+    { "id": "mid",    "short": "m", "label": "挂件中置（xhigh 旁，默认）" },
+    { "id": "left",   "short": "l", "label": "挂件左置（模型名前）" },
+    { "id": "right",  "short": "r", "label": "挂件右置（Token 旁）" },
+    { "id": "footer", "short": "f", "label": "挂件底置（代理状态行）" }
+  ],
+  "tpsMeters": [
+    { "id": "off",    "name": "纯数字 TPS",     "desc": "不加图形，仅留数字",                  "cells": 0, "volume": 1 },
+    { "id": "ecg",    "name": "迷你心电示波器",  "desc": "4 格心电，TPS 越高心率越快",          "cells": 4, "volume": 1 },
+    { "id": "fft",    "name": "8 通道科研频谱",  "desc": "4 格双列细柱随吐字起伏",              "cells": 4, "volume": 1 },
+    { "id": "gyro",   "name": "离心机转子",      "desc": "1 格紧凑旋转涡轮",                    "cells": 1, "volume": 1 },
+    { "id": "cradle", "name": "牛顿摆节拍器",    "desc": "2 格摆动节拍器",                      "cells": 2, "volume": 1 },
+    { "id": "osc",    "name": "李萨如示波驻波",  "desc": "4 格双频驻波实时示波",                "cells": 4, "volume": 2 },
+    { "id": "gauge",  "name": "模拟指针转速表",  "desc": "2 格半圆表盘随 TPS 真实甩针",         "cells": 2, "volume": 2 },
+    { "id": "binary", "name": "矩阵 LED 流水灯", "desc": "2 格 3×3 二进制点阵跳动",             "cells": 2, "volume": 2 }
+  ],
+  "presets": [
+    {
+      "id": "lab",
+      "name": "经典极光实验室",
+      "pixel": false,
+      "bar": "pcb",
+      "badge": "atom",
+      "badgePos": "mid",
+      "tpsMeter": "ecg",
+      "palette": "aurora",
+      "lowRed": true,
+      "doppler": false,
+      "phaseShift": false,
+      "cycle": false
+    },
+    {
+      "id": "cyber",
+      "name": "星际高能红移",
+      "pixel": false,
+      "bar": "chirp",
+      "badge": "pulsar",
+      "badgePos": "mid",
+      "tpsMeter": "gauge",
+      "palette": "aurora",
+      "lowRed": true,
+      "doppler": true,
+      "phaseShift": false,
+      "cycle": false
+    },
+    {
+      "id": "swiss",
+      "name": "瑞士精密机械",
+      "pixel": false,
+      "bar": "gears",
+      "badge": "crystal",
+      "badgePos": "mid",
+      "tpsMeter": "gauge",
+      "palette": "aurora",
+      "lowRed": true,
+      "doppler": false,
+      "phaseShift": false,
+      "cycle": false
+    },
+    {
+      "id": "bio",
+      "name": "分子生化双绝",
+      "pixel": false,
+      "bar": "polymer",
+      "badge": "helix",
+      "badgePos": "mid",
+      "tpsMeter": "ecg",
+      "palette": "aurora",
+      "lowRed": true,
+      "doppler": false,
+      "phaseShift": false,
+      "cycle": false
+    },
+    {
+      "id": "retro",
+      "name": "阿波罗复古像素",
+      "pixel": true,
+      "bar": "tape",
+      "badge": "radar",
+      "badgePos": "mid",
+      "tpsMeter": "binary",
+      "palette": "aurora",
+      "lowRed": true,
+      "doppler": false,
+      "phaseShift": false,
+      "cycle": false
+    },
+    {
+      "id": "morph",
+      "name": "全自动物理相变",
+      "pixel": false,
+      "bar": "warp",
+      "badge": "prism",
+      "badgePos": "mid",
+      "tpsMeter": "gauge",
+      "palette": "aurora",
+      "lowRed": true,
+      "doppler": true,
+      "phaseShift": true,
+      "cycle": false
+    },
+    {
+      "id": "zen",
+      "name": "极简游标专注",
+      "pixel": false,
+      "bar": "vernier",
+      "badge": "off",
+      "badgePos": "mid",
+      "tpsMeter": "off",
+      "palette": "aurora",
+      "lowRed": true,
+      "doppler": false,
+      "phaseShift": false,
+      "cycle": false
+    }
+  ],
+  "paletteAutoSupported": true,
+  "paletteAliases": {
+    "amber": "corona",
+    "nord": "glacier"
+  },
+  "palettes": [
+    {
+      "id": "aurora",
+      "name": "极光暮夜",
+      "theme": "dark",
+      "stops": [[148, 226, 213], [137, 180, 250], [224, 168, 248], [243, 139, 168]],
+      "danger": [[243, 139, 168], [250, 179, 135], [243, 139, 168], [220, 90, 126]],
+      "ecg": [[148, 226, 213], [166, 227, 161], [148, 226, 213], [137, 180, 250]],
+      "dim": [78, 84, 108],
+      "tip": [244, 248, 255]
+    },
+    {
+      "id": "borealis",
+      "name": "翡翠北极光",
+      "theme": "dark",
+      "stops": [[168, 249, 162], [110, 242, 200], [116, 215, 255], [147, 180, 255]],
+      "danger": [[243, 139, 168], [250, 179, 135], [243, 139, 168], [220, 90, 126]],
+      "ecg": [[168, 249, 162], [110, 242, 200], [116, 215, 255], [168, 249, 162]],
+      "dim": [68, 86, 96],
+      "tip": [242, 255, 248]
+    },
+    {
+      "id": "corona",
+      "name": "磁暴红极光",
+      "theme": "dark",
+      "stops": [[255, 216, 158], [255, 155, 179], [247, 120, 186], [198, 149, 255]],
+      "danger": [[255, 118, 138], [255, 178, 128], [255, 118, 138], [230, 88, 116]],
+      "ecg": [[255, 216, 158], [255, 172, 188], [247, 120, 186], [198, 149, 255]],
+      "dim": [86, 76, 102],
+      "tip": [255, 246, 244]
+    },
+    {
+      "id": "glacier",
+      "name": "极夜冰川",
+      "theme": "dark",
+      "stops": [[142, 240, 232], [130, 200, 255], [165, 180, 252], [196, 181, 253]],
+      "danger": [[243, 139, 168], [250, 179, 135], [243, 139, 168], [215, 92, 128]],
+      "ecg": [[142, 240, 232], [166, 235, 218], [130, 200, 255], [165, 180, 252]],
+      "dim": [72, 84, 108],
+      "tip": [242, 248, 255]
+    },
+    {
+      "id": "sakura",
+      "name": "夜樱星云",
+      "theme": "dark",
+      "stops": [[255, 196, 221], [255, 146, 194], [212, 165, 255], [154, 200, 255]],
+      "danger": [[255, 118, 148], [255, 174, 158], [255, 118, 148], [225, 84, 122]],
+      "ecg": [[255, 196, 221], [212, 165, 255], [154, 200, 255], [255, 146, 194]],
+      "dim": [86, 76, 104],
+      "tip": [255, 244, 252]
+    },
+    {
+      "id": "mono",
+      "name": "月光银盐",
+      "theme": "dark",
+      "stops": [[244, 247, 255], [200, 211, 232], [154, 168, 196], [220, 232, 245]],
+      "danger": [[243, 139, 168], [250, 179, 135], [243, 139, 168], [215, 85, 120]],
+      "ecg": [[244, 247, 255], [206, 224, 232], [244, 247, 255], [186, 198, 220]],
+      "dim": [74, 80, 98],
+      "tip": [255, 255, 255]
+    },
+    {
+      "id": "latte",
+      "name": "白昼浅底",
+      "theme": "light",
+      "stops": [[4, 165, 229], [30, 102, 245], [136, 57, 239], [210, 15, 57]],
+      "danger": [[210, 15, 57], [223, 142, 29], [210, 15, 57], [190, 18, 60]],
+      "ecg": [[23, 146, 153], [64, 160, 43], [23, 146, 153], [30, 102, 245]],
+      "dim": [134, 138, 156],
+      "tip": [30, 32, 48]
+    }
+  ]
+}

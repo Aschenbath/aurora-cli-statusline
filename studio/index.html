@@ -6,15 +6,13 @@
   <title>Aurora Science Studio · 极光科学贴纸工坊</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='2' y='2' width='60' height='60' rx='15' fill='%231b1e2c' stroke='%23cdd6f4' stroke-opacity='.15'/%3E%3Cg fill='none' stroke-width='2.2'%3E%3Cellipse cx='32' cy='32' rx='21' ry='8' stroke='%2394e2d5' transform='rotate(-30 32 32)'/%3E%3Cellipse cx='32' cy='32' rx='21' ry='8' stroke='%23f5c2e7' transform='rotate(30 32 32)'/%3E%3Cellipse cx='32' cy='32' rx='21' ry='8' stroke='%2389b4fa' transform='rotate(90 32 32)'/%3E%3C/g%3E%3Ccircle cx='32' cy='32' r='4.6' fill='%23c4f1ee'/%3E%3C/svg%3E" />
   <style>
-    @font-face {
-      font-family: "SciencePixelBar";
-      src: url("../font/SciencePixelBar.ttf") format("truetype");
-      font-weight: normal; font-style: normal; font-display: block;
-    }
+    /* Unified single dual-bank font: Vector (U+E900..U+EC8F) + 8-BIT Pixel (U+EC90..U+EF59) */
     @font-face {
       font-family: "ScienceLabBar";
       src: url("../font/ScienceLabBar.ttf") format("truetype");
-      font-weight: normal; font-style: normal; font-display: block;
+      font-weight: normal;
+      font-style: normal;
+      font-display: swap;
     }
 
     :root {
@@ -34,9 +32,16 @@
       --muted: #a6adc8;
       --dim: #7f849c;
       --term-size: 15.5px;
+      --preview-bg: #20242c;
+      --preview-border: rgba(205, 214, 244, 0.08);
       --sci-font: "ScienceLabBar";
       --sans: "Segoe UI Variable", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", system-ui, sans-serif;
       --mono: "Consolas", "SFMono-Regular", "JetBrains Mono", monospace;
+    }
+
+    .canvas-light {
+      --preview-bg: #eff1f5;
+      --preview-border: rgba(76, 79, 105, 0.14);
     }
 
     * { box-sizing: border-box; }
@@ -162,12 +167,35 @@
       animation: fadeUp 0.52s ease 0.04s both;
     }
 
+    .font-warn {
+      display: none;
+      padding: 8px 16px;
+      background: rgba(250, 179, 135, 0.12);
+      border-bottom: 1px solid rgba(250, 179, 135, 0.28);
+      color: #fbd4b4;
+      font-size: 12px;
+      line-height: 1.45;
+    }
+    .font-warn.show { display: block; }
+
     .wt-top {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 11px 16px;
+      padding: 10px 16px;
       background: rgba(24, 27, 40, 0.70);
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--muted);
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .wt-top-row2 {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 16px;
+      background: rgba(21, 24, 36, 0.55);
       border-bottom: 1px solid var(--border);
       font-size: 12px;
       color: var(--muted);
@@ -182,10 +210,13 @@
       color: #c7d0ea;
       border: 1px solid var(--border);
       border-radius: 99px;
-      padding: 4px 12px;
+      padding: 4px 11px;
       font-size: 11.5px;
       cursor: pointer;
       transition: all 0.16s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
     }
     .preset-btn:hover {
       border-color: rgba(148, 226, 213, 0.42);
@@ -204,30 +235,49 @@
       color: #faefff !important;
       font-weight: 600;
     }
+    .swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 99px;
+      display: inline-block;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      flex-shrink: 0;
+    }
 
-    /* Cozy Monochrome Cinema Terminal Window */
+    /* Cozy Terminal Window (Dark & Light Canvas) */
     .wt-body {
       position: relative;
-      padding: 20px 24px 18px;
-      background: #141620;
+      padding: 18px 22px 16px;
+      background: #282c34;
       overflow: hidden;
+      transition: background-color 0.22s ease;
+    }
+    .wt-body[data-canvas="light"] {
+      background: #eff1f5;
     }
     .wt-bg {
       position: absolute;
       inset: 0;
-      background:
-        radial-gradient(circle at 18% 20%, rgba(148, 226, 213, 0.08), transparent 48%),
-        radial-gradient(circle at 84% 80%, rgba(203, 166, 247, 0.09), transparent 52%),
-        url("./bg.jpg") center / cover no-repeat;
-      opacity: 0.44;
+      background: url("./bg.jpg") center / cover no-repeat;
+      opacity: 0.40;
       pointer-events: none;
+      transition: opacity 0.22s ease;
+    }
+    .wt-body[data-canvas="light"] .wt-bg {
+      background:
+        radial-gradient(circle at 16% 18%, rgba(4, 165, 229, 0.09), transparent 50%),
+        radial-gradient(circle at 86% 82%, rgba(136, 57, 239, 0.08), transparent 52%);
+      opacity: 1;
     }
     .wt-body::after {
       content: "";
       position: absolute;
       inset: 0;
-      background: linear-gradient(180deg, rgba(18, 20, 30, 0.16) 0%, rgba(18, 20, 30, 0.05) 50%, rgba(18, 20, 30, 0.30) 100%);
+      background: linear-gradient(180deg, rgba(40, 44, 52, 0.08) 0%, rgba(40, 44, 52, 0.0) 50%, rgba(28, 32, 38, 0.16) 100%);
       pointer-events: none;
+    }
+    .wt-body[data-canvas="light"]::after {
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.35) 0%, rgba(239, 241, 245, 0.0) 55%, rgba(220, 224, 232, 0.26) 100%);
     }
 
     .wt-term {
@@ -238,22 +288,55 @@
       line-height: 1.54;
       white-space: normal;
       font-variant-ligatures: none;
+      text-shadow: 0 1px 3px rgba(10, 12, 18, 0.72);
+      overflow-x: auto;
+      overflow-y: hidden;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(148, 226, 213, 0.28) transparent;
+      padding-bottom: 2px;
+      transition: max-width 0.12s ease;
     }
+    .wt-body[data-canvas="light"] .wt-term {
+      text-shadow: none;
+    }
+    .wt-term.narrow-guide {
+      border-right: 1px dashed rgba(148, 226, 213, 0.28);
+      padding-right: 10px;
+    }
+    .wt-term.narrow-guide .status-row {
+      gap: 8px;
+    }
+    .wt-body[data-canvas="light"] .wt-term.narrow-guide {
+      border-right-color: rgba(30, 102, 245, 0.30);
+    }
+    .wt-term::-webkit-scrollbar { height: 5px; }
+    .wt-term::-webkit-scrollbar-thumb {
+      background: rgba(148, 226, 213, 0.26);
+      border-radius: 99px;
+    }
+
     .prompt-line {
       height: 1px;
       background: linear-gradient(90deg, rgba(205,214,244,0.08), rgba(205,214,244,0.34), rgba(205,214,244,0.08));
       margin: 2px 0 12px;
       position: relative;
     }
+    .wt-body[data-canvas="light"] .prompt-line {
+      background: linear-gradient(90deg, rgba(76,79,105,0.08), rgba(76,79,105,0.28), rgba(76,79,105,0.08));
+    }
     .session-pill {
       position: absolute;
       right: 12px;
       top: -10px;
       padding: 0 9px;
-      background: rgba(24, 27, 40, 0.88);
+      background: rgba(32, 36, 44, 0.88);
       border-radius: 99px;
       color: #bac2de;
       font-size: 12px;
+    }
+    .wt-body[data-canvas="light"] .session-pill {
+      background: rgba(230, 233, 239, 0.94);
+      color: #5c5f77;
     }
     .status-row {
       display: flex;
@@ -261,6 +344,7 @@
       align-items: baseline;
       gap: 14px;
       white-space: pre;
+      min-width: max-content;
     }
     .sl, .sr { display: inline-flex; align-items: baseline; white-space: pre; }
     .sci {
@@ -273,7 +357,7 @@
 
     /* Soft Pillowy Knobs + Single-Entry Command Dock */
     .stage-foot {
-      padding: 13px 16px 15px;
+      padding: 13px 16px 14px;
       background: rgba(27, 30, 44, 0.92);
       border-top: 1px solid var(--border);
       display: flex;
@@ -283,14 +367,14 @@
     .knobs {
       display: flex;
       flex-wrap: wrap;
-      gap: 18px;
+      gap: 14px 18px;
       align-items: center;
       font-size: 12px;
       color: var(--muted);
     }
-    .knob { display: inline-flex; align-items: center; gap: 9px; }
+    .knob { display: inline-flex; align-items: center; gap: 8px; }
     .knob input[type="range"] {
-      width: 118px;
+      width: 102px;
       accent-color: var(--mint);
       cursor: pointer;
     }
@@ -305,6 +389,11 @@
       padding-top: 10px;
       border-top: 1px solid rgba(205, 214, 244, 0.07);
       display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .dock-main {
+      display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
@@ -314,7 +403,7 @@
       display: flex;
       align-items: center;
       gap: 8px;
-      flex: 1 1 440px;
+      flex: 1 1 460px;
       min-width: 0;
       flex-wrap: wrap;
     }
@@ -332,7 +421,7 @@
       color: var(--muted);
       border: 0;
       border-radius: 8px;
-      padding: 5px 10px;
+      padding: 5px 9px;
       font-size: 11.5px;
       cursor: pointer;
       white-space: nowrap;
@@ -341,10 +430,11 @@
     .cmd-tab:hover { color: var(--ink); }
     .cmd-tab.active-ps { background: rgba(137, 180, 250, 0.18); color: #b4d0ff; font-weight: 600; }
     .cmd-tab.active-sh { background: rgba(203, 166, 247, 0.18); color: #e2c9ff; font-weight: 600; }
+    .cmd-tab.active-cli { background: rgba(250, 179, 135, 0.18); color: #ffd4b3; font-weight: 600; }
     .cmd-tab.active { background: rgba(148, 226, 213, 0.18); color: var(--mint); font-weight: 600; }
 
     .cmd-code {
-      flex: 1 1 260px;
+      flex: 1 1 240px;
       min-width: 0;
       background: var(--surface-deep);
       border: 1px solid var(--border);
@@ -359,14 +449,15 @@
     }
     .cmd-code.ps { color: #cfe0ff; }
     .cmd-code.sh { color: #ebd7ff; }
+    .cmd-code.cli { color: #ffe0c4; }
 
-    .cmd-actions { display: inline-flex; align-items: center; gap: 7px; flex-shrink: 0; }
+    .cmd-actions { display: inline-flex; align-items: center; gap: 7px; flex-shrink: 0; flex-wrap: wrap; }
     .copy-btn {
       background: linear-gradient(135deg, rgba(148, 226, 213, 0.24), rgba(137, 180, 250, 0.26));
       color: #f2f9ff;
       border: 1px solid rgba(148, 226, 213, 0.44);
       border-radius: 11px;
-      padding: 7px 15px;
+      padding: 7px 14px;
       font-size: 12px;
       font-weight: 600;
       cursor: pointer;
@@ -385,7 +476,7 @@
       color: var(--muted);
       border: 1px solid var(--border);
       border-radius: 11px;
-      padding: 7px 12px;
+      padding: 7px 11px;
       font-size: 12px;
       cursor: pointer;
       white-space: nowrap;
@@ -396,11 +487,52 @@
       color: var(--ink);
       background: rgba(245, 194, 231, 0.09);
     }
+
+    .dock-sub {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .recipe-box {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(21, 24, 34, 0.72);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 3px 6px 3px 10px;
+      font-size: 11.5px;
+      color: var(--dim);
+    }
+    .recipe-input {
+      background: transparent;
+      border: 0;
+      outline: none;
+      color: #d6e8ff;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      width: 225px;
+      padding: 2px 0;
+    }
+    .recipe-input.invalid { color: #f38ba8; }
+    .recipe-mini-btn {
+      background: rgba(205, 214, 244, 0.07);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 7px;
+      padding: 2px 8px;
+      font-size: 11px;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .recipe-mini-btn:hover { color: var(--ink); border-color: rgba(148, 226, 213, 0.36); }
     .cmd-hint {
       font-size: 11.5px;
       color: var(--dim);
-      width: 100%;
       line-height: 1.45;
+      flex: 1 1 300px;
     }
 
     /* Curated Cozy Kits Shelf */
@@ -539,8 +671,8 @@
         0 10px 26px rgba(10, 12, 22, 0.30);
     }
     .sticker-preview {
-      background: #131620;
-      border: 1px solid rgba(205, 214, 244, 0.06);
+      background: var(--preview-bg);
+      border: 1px solid var(--preview-border);
       border-radius: 10px;
       padding: 8px 11px;
       font-family: "Consolas", var(--sci-font), monospace;
@@ -551,6 +683,7 @@
       min-height: 36px;
       display: flex;
       align-items: center;
+      transition: background-color 0.2s ease;
     }
     .sticker-name {
       font-size: 13px;
@@ -623,11 +756,12 @@
       body { padding: 14px 12px 42px; }
       .stage-sticky { position: static; }
       .kit-pill.dice { margin-left: 0; }
+      .recipe-input { width: 175px; }
     }
   </style>
 </head>
 <body>
-  <div class="wrap">
+  <div class="wrap" id="appWrap">
     <!-- Cozy Twilight Header with Aurora Rutherford Atomic Nucleus Logo -->
     <header class="brand-bar">
       <div class="brand-left">
@@ -657,9 +791,9 @@
         <div>
           <div class="brand-title">
             Aurora Science Studio
-            <span class="brand-ver">v2.1 · 1430 Glyphs</span>
+            <span class="brand-ver">v2.2 · 1430 Glyphs</span>
           </div>
-          <div class="brand-sub">极光科学贴纸工坊 · 16 款进度条、12 款旋转挂件、7 款 TPS 仪，矢量 ↔ 8-BIT 像素零重启热切</div>
+          <div class="brand-sub">极光科学贴纸工坊 · 16 款进度条、12 款旋转挂件、7 款 TPS 仪、7 套极光色板，单文件双字库零重启热切</div>
         </div>
       </div>
       <div class="brand-links">
@@ -669,13 +803,18 @@
 
     <!-- Sticky Cozy Terminal Preview & One-Line Command Dock -->
     <section class="stage-sticky">
+      <div class="font-warn" id="fontWarn">
+        未检测到双字库字体 ../font/ScienceLabBar.ttf，当前图标可能回退为方框。请保留完整仓库目录或通过本地静态服务打开本页。
+      </div>
+
       <div class="wt-top">
         <div class="preset-bar">
           <span class="preset-label">画风</span>
-          <button class="preset-btn active" id="btnVec">矢量科学原版 (716)</button>
-          <button class="preset-btn" id="btnPix">8-BIT 像素版 (714)</button>
+          <button class="preset-btn active" id="btnVec">矢量科学 (U+E900)</button>
+          <button class="preset-btn" id="btnPix">8-BIT 像素 (U+EC90)</button>
         </div>
         <div class="preset-bar">
+          <button class="preset-btn" id="btnDemo" title="一键演示：0%→99% 拉满 + 0→120 tps 飙升">一键演示</button>
           <button class="preset-btn" data-pct="0" data-tps="42">满血 0%</button>
           <button class="preset-btn" data-pct="36" data-tps="48">日常 36%</button>
           <button class="preset-btn" data-pct="62" data-tps="96">爆速 96 tps</button>
@@ -684,9 +823,16 @@
         </div>
       </div>
 
-      <div class="wt-body">
+      <div class="wt-top-row2">
+        <div class="preset-bar" id="paletteBar"></div>
+        <div class="preset-bar">
+          <button class="preset-btn" id="btnCanvasToggle" title="切换终端预览底色（暗色 / 日间浅色）">暗色画布</button>
+        </div>
+      </div>
+
+      <div class="wt-body" id="wtBody" data-canvas="dark">
         <div class="wt-bg"></div>
-        <div class="wt-term">
+        <div class="wt-term" id="wtTerm">
           <div class="prompt-line"><span class="session-pill">aurora-lab</span></div>
           <div class="status-row">
             <div class="sl" id="line1Left"></div>
@@ -707,22 +853,34 @@
           <label class="knob">已用上下文 <input type="range" id="pctRange" min="0" max="100" value="36" /><b id="pctVal">36%</b></label>
           <label class="knob">实时 TPS <input type="range" id="tpsRange" min="0" max="120" value="48" /><b id="tpsVal">48</b></label>
           <label class="knob">字号 <input type="range" id="sizeRange" min="13" max="21" step="0.5" value="15.5" /><b id="sizeVal">15.5px</b></label>
+          <label class="knob">窗格列宽 <input type="range" id="colsRange" min="44" max="110" step="2" value="110" /><b id="colsVal">110列</b></label>
         </div>
 
         <div class="combo-dock">
-          <div class="combo-left">
-            <div class="cmd-tabs">
-              <button class="cmd-tab active-ps" id="tabCmdPs">Windows (PS)</button>
-              <button class="cmd-tab" id="tabCmdSh">macOS/Linux</button>
-              <button class="cmd-tab" id="tabCmdCc">Claude Code (/bar)</button>
+          <div class="dock-main">
+            <div class="combo-left">
+              <div class="cmd-tabs">
+                <button class="cmd-tab active-ps" id="tabCmdPs">Windows (PS)</button>
+                <button class="cmd-tab" id="tabCmdSh">macOS·Linux</button>
+                <button class="cmd-tab" id="tabCmdCli">本地 aurora</button>
+                <button class="cmd-tab" id="tabCmdCc">Claude (/bar)</button>
+              </div>
+              <code class="cmd-code ps" id="cmdCode"></code>
             </div>
-            <code class="cmd-code ps" id="cmdCode"></code>
+            <div class="cmd-actions">
+              <button class="copy-btn" id="copyBtn">复制命令</button>
+              <button class="share-btn" id="shareBtn" title="复制带当前搭配参数的分享链接">分享链接</button>
+              <button class="share-btn" id="svgBtn" title="导出带极光呼吸动画的自包含 SVG 展示卡">导出 SVG 卡</button>
+            </div>
           </div>
-          <div class="cmd-actions">
-            <button class="copy-btn" id="copyBtn">复制一键安装命令</button>
-            <button class="share-btn" id="shareBtn" title="复制带当前搭配参数的分享链接">分享链接</button>
+          <div class="dock-sub">
+            <div class="recipe-box" title="支持直接粘贴短配方码并回车应用（大小写不敏感，支持 u=正向已用、/-=全关、@auto，兼容旧别名 @amber/@nord），例如 P:chirp/pulsar-m/gauge/rdu@glacier">
+              <span>配方码</span>
+              <input class="recipe-input" id="recipeInput" type="text" spellcheck="false" autocomplete="off" aria-label="短配方码" />
+              <button class="recipe-mini-btn" id="copyRecipeBtn">复制</button>
+            </div>
+            <div class="cmd-hint" id="cmdHint"></div>
           </div>
-          <div class="cmd-hint" id="cmdHint"></div>
         </div>
       </div>
     </section>
@@ -733,8 +891,8 @@
     <!-- Tray 1: 16 Context Bars -->
     <section class="tray">
       <div class="tray-head">
-        <div class="tray-title"><span class="tray-num">01</span>主进度条贴纸（满血消耗型 · 全 16 款）<span class="tray-tag">16 选 1</span><span class="tray-tag new">Vol.2 +10 NEW</span></div>
-        <div class="tray-sub">0% 开局整条满血点亮，消耗段自动退成暗影轨道 · 点卡片立即试戴</div>
+        <div class="tray-title"><span class="tray-num">01</span>主进度条贴纸（全 16 款）<span class="tray-tag">16 选 1</span><span class="tray-tag new">Vol.2 +10 NEW</span></div>
+        <div class="tray-sub" id="barsTraySub">0% 开局整条满血点亮，消耗段自动退成暗影轨道 · 点卡片立即试戴</div>
       </div>
       <div class="grid-bars" id="barsGrid"></div>
     </section>
@@ -764,11 +922,12 @@
         <div class="tray-sub">上方命令栏会同步更新为所见即所得单行命令，Claude Code / Codex / agy 三端联动</div>
       </div>
       <div class="toggles" id="posToggles"></div>
+      <div class="toggles" id="barModeToggles"></div>
       <div class="toggles" id="modToggles"></div>
     </section>
 
     <footer class="cozy-footer">
-      <span>Aurora Science CLI Statusline v2.1 · Dual-Bank Vector + 8-BIT</span>
+      <span>Aurora Science CLI Statusline v2.2 · Dual-Bank Vector + 8-BIT</span>
       <span>·</span>
       <a href="https://github.com/Aschenbath/aurora-cli-statusline" target="_blank" rel="noopener">GitHub (MIT License)</a>
       <span>·</span>
@@ -777,13 +936,109 @@
   </div>
 
   <script>
-    const PAL = {
-      aurora: [[148,226,213], [137,180,250], [224,168,248], [243,139,168]],
-      danger: [[243,139,168], [250,179,135], [243,139,168], [220,90,126]],
-      ecg:    [[148,226,213], [166,227,161], [148,226,213], [137,180,250]],
-      dim:    [78, 84, 108],
-      tip:    [244, 248, 255],
+    // Exact 34-segment dual-bank PUA mapping table (U+E900..U+EC8F -> U+EC90..U+EF59, 714 pairs)
+    // Shared contract with spec/theme-manifest.json and all three CLIs.
+    const PIXEL_RANGE_TABLE = [
+      [0xE900, 0xE90F, 0xEC90], [0xE920, 0xE92F, 0xECA0], [0xE940, 0xE950, 0xECB0],
+      [0xE960, 0xE970, 0xECC1], [0xE980, 0xE99F, 0xECD2], [0xE9A0, 0xE9A3, 0xECF2],
+      [0xE9A8, 0xE9AF, 0xECF6], [0xE9B0, 0xE9CF, 0xECFE], [0xE9D0, 0xE9EF, 0xED1E],
+      [0xE9F0, 0xE9F7, 0xED3E], [0xEA00, 0xEA0F, 0xED46], [0xEA10, 0xEA1F, 0xED56],
+      [0xEA20, 0xEA3F, 0xED66], [0xEA50, 0xEA6F, 0xED86], [0xEA70, 0xEA7F, 0xEDA6],
+      [0xEA80, 0xEA90, 0xEDB6], [0xEAA0, 0xEAB0, 0xEDC7], [0xEAC0, 0xEAD0, 0xEDD8],
+      [0xEAE0, 0xEAFF, 0xEDE9], [0xEB00, 0xEB1F, 0xEE09], [0xEB20, 0xEB38, 0xEE29],
+      [0xEB40, 0xEB50, 0xEE42], [0xEB60, 0xEB70, 0xEE53], [0xEB80, 0xEB91, 0xEE64],
+      [0xEBA0, 0xEBB3, 0xEE76], [0xEBC0, 0xEBCF, 0xEE8A], [0xEBD0, 0xEBEF, 0xEE9A],
+      [0xEBF0, 0xEC0F, 0xEEBA], [0xEC10, 0xEC2F, 0xEEDA], [0xEC30, 0xEC3F, 0xEEFA],
+      [0xEC40, 0xEC4F, 0xEF0A], [0xEC50, 0xEC5F, 0xEF1A], [0xEC60, 0xEC7F, 0xEF2A],
+      [0xEC80, 0xEC8F, 0xEF4A],
+    ];
+
+    function toPixelCp(cp) {
+      let lo = 0;
+      let hi = PIXEL_RANGE_TABLE.length - 1;
+      while (lo <= hi) {
+        const mid = (lo + hi) >>> 1;
+        const r = PIXEL_RANGE_TABLE[mid];
+        if (cp < r[0]) hi = mid - 1;
+        else if (cp > r[1]) lo = mid + 1;
+        else return r[2] + (cp - r[0]);
+      }
+      return cp;
+    }
+
+    function glyphStr(...cps) {
+      if (state.fontMode === "pixel") {
+        return String.fromCodePoint(...cps.map(toPixelCp));
+      }
+      return String.fromCodePoint(...cps);
+    }
+
+    // 7 Official Aurora Spectrum Palettes aligned 1:1 with spec/theme-manifest.json
+    const PALETTES = {
+      aurora: {
+        id: "aurora", name: "极光暮夜", theme: "dark",
+        stops:  [[148,226,213], [137,180,250], [224,168,248], [243,139,168]],
+        danger: [[243,139,168], [250,179,135], [243,139,168], [220,90,126]],
+        ecg:    [[148,226,213], [166,227,161], [148,226,213], [137,180,250]],
+        dim:    [78, 84, 108],
+        tip:    [244, 248, 255],
+      },
+      borealis: {
+        id: "borealis", name: "翡翠北极光", theme: "dark",
+        stops:  [[168,249,162], [110,242,200], [116,215,255], [147,180,255]],
+        danger: [[243,139,168], [250,179,135], [243,139,168], [220,90,126]],
+        ecg:    [[168,249,162], [110,242,200], [116,215,255], [168,249,162]],
+        dim:    [68, 86, 96],
+        tip:    [242, 255, 248],
+      },
+      corona: {
+        id: "corona", name: "磁暴红极光", theme: "dark",
+        stops:  [[255,216,158], [255,155,179], [247,120,186], [198,149,255]],
+        danger: [[255,118,138], [255,178,128], [255,118,138], [230,88,116]],
+        ecg:    [[255,216,158], [255,172,188], [247,120,186], [198,149,255]],
+        dim:    [86, 76, 102],
+        tip:    [255, 246, 244],
+      },
+      glacier: {
+        id: "glacier", name: "极夜冰川", theme: "dark",
+        stops:  [[142,240,232], [130,200,255], [165,180,252], [196,181,253]],
+        danger: [[243,139,168], [250,179,135], [243,139,168], [215,92,128]],
+        ecg:    [[142,240,232], [166,235,218], [130,200,255], [165,180,252]],
+        dim:    [72, 84, 108],
+        tip:    [242, 248, 255],
+      },
+      sakura: {
+        id: "sakura", name: "夜樱星云", theme: "dark",
+        stops:  [[255,196,221], [255,146,194], [212,165,255], [154,200,255]],
+        danger: [[255,118,148], [255,174,158], [255,118,148], [225,84,122]],
+        ecg:    [[255,196,221], [212,165,255], [154,200,255], [255,146,194]],
+        dim:    [86, 76, 104],
+        tip:    [255, 244, 252],
+      },
+      mono: {
+        id: "mono", name: "月光银盐", theme: "dark",
+        stops:  [[244,247,255], [200,211,232], [154,168,196], [220,232,245]],
+        danger: [[243,139,168], [250,179,135], [243,139,168], [215,85,120]],
+        ecg:    [[244,247,255], [206,224,232], [244,247,255], [186,198,220]],
+        dim:    [74, 80, 98],
+        tip:    [255, 255, 255],
+      },
+      latte: {
+        id: "latte", name: "白昼浅底", theme: "light",
+        stops:  [[4,165,229], [30,102,245], [136,57,239], [210,15,57]],
+        danger: [[210,15,57], [223,142,29], [210,15,57], [190,18,60]],
+        ecg:    [[23,146,153], [64,160,43], [23,146,153], [30,102,245]],
+        dim:    [134, 138, 156],
+        tip:    [30, 32, 48],
+      },
     };
+    const PALETTE_ALIASES = { amber: "corona", nord: "glacier" };
+    const PALETTE_ORDER = ["aurora", "borealis", "corona", "glacier", "sakura", "mono", "latte", "auto"];
+
+    const BAR_MODES = [
+      { id: "drain", label: "满血能量条 (drain)" },
+      { id: "used",  label: "正向已用条 (used)" },
+    ];
 
     const BARS = [
       { id: "pcb",      name: "PCB 示波电路板",    desc: "45° 印刷电路走线 + 焊盘过孔光脉冲，消耗段暗铜断路" },
@@ -806,18 +1061,18 @@
 
     const BADGES = [
       { id: "off",      name: "关闭挂件",         desc: "极简圆点 • 分隔" },
-      { id: "atom",     name: "卢瑟福原子核",      desc: "3 轨道交叉 + 电子公转（2 格无缝）", col: "#94e2d5" },
-      { id: "planet",   name: "黑洞吸积盘",        desc: "Gargantua 吸积环 + 光斑公转（2 格）", col: "#e0a8f8" },
-      { id: "cradle",   name: "牛顿摆",            desc: "4 颗钢球动量守恒交替碰撞（2 格）", col: "#f9e2af" },
-      { id: "radar",    name: "实验室圆盘雷达",    desc: "双同心距环 + 旋转扫描回波（2 格）", col: "#a6e3a1" },
-      { id: "benzene",  name: "苯环共轭 π 键",     desc: "六元苯环共轭双键共振（1 格）", col: "#fab387" },
-      { id: "isotope",  name: "同位素核能三叶",    desc: "经典核能三叶高速自转（1 格）", col: "#f38ba8" },
-      { id: "helix",    name: "竖版迷你 DNA",      desc: "竖立双螺旋迷你基因挂件（1 格）", col: "#a6e3a1", v2: true },
-      { id: "prism",    name: "牛顿三棱镜色散",    desc: "入射白光经棱镜色散为三束光谱（2 格）", col: "#e0a8f8", v2: true },
-      { id: "pulsar",   name: "灯塔脉冲星",        desc: "中子星磁轴双极相对论光束扫射（2 格）", col: "#f38ba8", v2: true },
-      { id: "pendulum", name: "混沌双摆",          desc: "双连杆摆球非周期甩动 + 尾迹（2 格）", col: "#f9e2af", v2: true },
-      { id: "magnet",   name: "磁场双极子",        desc: "条形磁芯 + 脉动扩散磁感线（1 格）", col: "#fab387", v2: true },
-      { id: "crystal",  name: "3D 旋转晶格",       desc: "正八面体晶胞 3D 绕轴旋转（1 格）", col: "#89b4fa", v2: true },
+      { id: "atom",     name: "卢瑟福原子核",      desc: "3 轨道交叉 + 电子公转（2 格无缝）", col: "#94e2d5", lightCol: "#179299" },
+      { id: "planet",   name: "黑洞吸积盘",        desc: "Gargantua 吸积环 + 光斑公转（2 格）", col: "#e0a8f8", lightCol: "#8839ef" },
+      { id: "cradle",   name: "牛顿摆",            desc: "4 颗钢球动量守恒交替碰撞（2 格）", col: "#f9e2af", lightCol: "#df8e1d" },
+      { id: "radar",    name: "实验室圆盘雷达",    desc: "双同心距环 + 旋转扫描回波（2 格）", col: "#a6e3a1", lightCol: "#40a02b" },
+      { id: "benzene",  name: "苯环共轭 π 键",     desc: "六元苯环共轭双键共振（1 格）", col: "#fab387", lightCol: "#fe640b" },
+      { id: "isotope",  name: "同位素核能三叶",    desc: "经典核能三叶高速自转（1 格）", col: "#f38ba8", lightCol: "#d20f39" },
+      { id: "helix",    name: "竖版迷你 DNA",      desc: "竖立双螺旋迷你基因挂件（1 格）", col: "#a6e3a1", lightCol: "#40a02b", v2: true },
+      { id: "prism",    name: "牛顿三棱镜色散",    desc: "入射白光经棱镜色散为三束光谱（2 格）", col: "#e0a8f8", lightCol: "#8839ef", v2: true },
+      { id: "pulsar",   name: "灯塔脉冲星",        desc: "中子星磁轴双极相对论光束扫射（2 格）", col: "#f38ba8", lightCol: "#d20f39", v2: true },
+      { id: "pendulum", name: "混沌双摆",          desc: "双连杆摆球非周期甩动 + 尾迹（2 格）", col: "#f9e2af", lightCol: "#df8e1d", v2: true },
+      { id: "magnet",   name: "磁场双极子",        desc: "条形磁芯 + 脉动扩散磁感线（1 格）", col: "#fab387", lightCol: "#fe640b", v2: true },
+      { id: "crystal",  name: "3D 旋转晶格",       desc: "正八面体晶胞 3D 绕轴旋转（1 格）", col: "#89b4fa", lightCol: "#1e66f5", v2: true },
     ];
 
     const TPS_METERS = [
@@ -827,16 +1082,18 @@
       { id: "gyro",   name: "离心机转子",       desc: "1 格紧凑旋转涡轮" },
       { id: "cradle", name: "牛顿摆节拍器",     desc: "2 格摆动节拍器" },
       { id: "osc",    name: "李萨如示波驻波",   desc: "4 格双频驻波实时示波", v2: true },
-      { id: "gauge",  name: "模拟指针转速表",   desc: "2 格半圆表盘随 TPS 真实甩针！", v2: true },
+      { id: "gauge",  name: "模拟指针转速表",   desc: "2 格半圆表盘随 TPS 真实甩针", v2: true },
       { id: "binary", name: "矩阵 LED 流水灯",  desc: "2 格 3×3 二进制点阵跳动", v2: true },
     ];
 
     const POS_LIST = [
-      { id: "mid",    label: "挂件中置（xhigh 旁，默认）" },
-      { id: "left",   label: "挂件左置（模型名前）" },
-      { id: "right",  label: "挂件右置（Token 旁）" },
-      { id: "footer", label: "挂件底置（代理状态行）" },
+      { id: "mid",    short: "m", label: "挂件中置（xhigh 旁，默认）" },
+      { id: "left",   short: "l", label: "挂件左置（模型名前）" },
+      { id: "right",  short: "r", label: "挂件右置（Token 旁）" },
+      { id: "footer", short: "f", label: "挂件底置（代理状态行）" },
     ];
+    const POS_TO_SHORT = { mid: "m", left: "l", right: "r", footer: "f" };
+    const SHORT_TO_POS = { m: "mid", l: "left", r: "right", f: "footer" };
 
     const MODS = [
       { id: "lowRed",     label: "≥80% 残血红橙呼吸告警" },
@@ -855,20 +1112,59 @@
       { id: "zen",   name: "极简游标专注",   font: "vector", bar: "vernier", badge: "off",     badgePos: "mid", tpsMeter: "off",    mods: { lowRed: true, doppler: false, phaseShift: false, cycle: false } },
     ];
 
+    // Initial state aligned with official "lab" preset
     const state = {
       fontMode: "vector",
       cmdMode: "ps",
-      bar: "dna",
+      palette: "aurora",
+      canvasTheme: "dark",
+      bar: "pcb",
+      barMode: "drain",
       badge: "atom",
       badgePos: "mid",
-      tpsMeter: "gauge",
+      tpsMeter: "ecg",
       mods: { lowRed: true, doppler: false, phaseShift: false, cycle: false },
       pct: 36,
       tps: 48,
+      cols: 110,
       phase: 0,
       tpsPhase: 0,
       badgePhase: 0,
     };
+
+    const visiblePreviews = new Set();
+    let previewObserver = null;
+    let animTimer = null;
+    let copyTimer = null;
+    let shareTimer = null;
+    let recipeTimer = null;
+    let svgTimer = null;
+
+    function prefersLightScheme() {
+      try {
+        return Boolean(window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches);
+      } catch {
+        return false;
+      }
+    }
+
+    function canonicalPaletteId(raw) {
+      const n = String(raw || "").trim().toLowerCase();
+      if (!n) return null;
+      const mapped = Object.prototype.hasOwnProperty.call(PALETTE_ALIASES, n) ? PALETTE_ALIASES[n] : n;
+      if (mapped === "auto" || PALETTES[mapped]) return mapped;
+      return null;
+    }
+
+    function resolvedPaletteId(palId = state.palette) {
+      const canon = canonicalPaletteId(palId) || "aurora";
+      if (canon === "auto") return prefersLightScheme() ? "latte" : "aurora";
+      return PALETTES[canon] ? canon : "aurora";
+    }
+
+    function activePalette() {
+      return PALETTES[resolvedPaletteId()];
+    }
 
     function lerp(a, b, t) {
       const k = Math.max(0, Math.min(1, t));
@@ -877,6 +1173,63 @@
         Math.round(a[1] + (b[1] - a[1]) * k),
         Math.round(a[2] + (b[2] - a[2]) * k),
       ];
+    }
+
+    function relLuminance(c) {
+      const lin = (v) => {
+        const s = Math.max(0, Math.min(255, v)) / 255;
+        return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+      };
+      return 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]);
+    }
+
+    function contrastRatio(c1, c2) {
+      const l1 = relLuminance(c1);
+      const l2 = relLuminance(c2);
+      return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    }
+
+    function hexToRgb(hex) {
+      const clean = String(hex || "").replace(/^#/, "");
+      if (clean.length !== 6) return [148, 226, 213];
+      return [
+        parseInt(clean.slice(0, 2), 16),
+        parseInt(clean.slice(2, 4), 16),
+        parseInt(clean.slice(4, 6), 16),
+      ];
+    }
+
+    // Gently shift color toward a dark/light anchor only when needed to hit target contrast on the active canvas
+    function adaptRgbForCanvas(c, canvasTheme, minRatio = 4.2) {
+      const isLight = canvasTheme === "light";
+      const bg = isLight ? [239, 241, 245] : [20, 22, 32];
+      if (contrastRatio(c, bg) >= minRatio) return c;
+      const anchor = isLight ? [28, 32, 48] : [244, 248, 255];
+      let lo = 0;
+      let hi = 1;
+      for (let step = 0; step < 10; step++) {
+        const mid = (lo + hi) * 0.5;
+        if (contrastRatio(lerp(c, anchor, mid), bg) >= minRatio) hi = mid;
+        else lo = mid;
+      }
+      return lerp(c, anchor, hi);
+    }
+
+    // Return active palette with automatic readability protection when canvas theme differs from palette native theme
+    function effectivePalette() {
+      const pal = activePalette();
+      if (pal.theme === state.canvasTheme) return pal;
+      const isLight = state.canvasTheme === "light";
+      const minStopRatio = isLight ? 4.2 : 4.5;
+      const adaptStops = (arr) => arr.map(c => adaptRgbForCanvas(c, state.canvasTheme, minStopRatio));
+      return {
+        ...pal,
+        stops: adaptStops(pal.stops),
+        danger: adaptStops(pal.danger),
+        ecg: adaptStops(pal.ecg),
+        dim: isLight ? [134, 138, 156] : [86, 92, 116],
+        tip: isLight ? [30, 32, 48] : [244, 248, 255],
+      };
     }
 
     function grad(stops, pos) {
@@ -888,22 +1241,138 @@
     }
 
     function rgb(c) { return `rgb(${c[0]},${c[1]},${c[2]})`; }
-
-    function dopplerStops(pct) {
-      if (pct < 35) return [[120,165,255], [148,226,255], [160,140,255], [137,180,250]];
-      if (pct < 65) return [[148,226,213], [166,227,161], [249,226,155], [148,226,213]];
-      if (pct < 80) return [[249,210,149], [250,179,135], [245,155,130], [249,210,149]];
-      return PAL.danger;
+    function rgbHex(c) {
+      return "#" + c.map(v => Math.max(0, Math.min(255, v)).toString(16).padStart(2, "0")).join("");
     }
 
-    function renderBarHtml(kind, width, usedPct, phaseVal, lowRed, doppler) {
-      const rem = 100 - Math.max(0, Math.min(100, usedPct));
-      let filled = Math.round((rem / 100) * width);
-      if (rem > 0 && filled === 0) filled = 1;
-      if (rem < 100 && filled === width && width > 1) filled = width - 1;
+    function dopplerStops(pct, pal) {
+      const isLight = state.canvasTheme === "light";
+      if (pct < 35) {
+        return isLight
+          ? [[30,102,245], [4,165,229], [114,135,253], [30,102,245]]
+          : [[120,165,255], [148,226,255], [160,140,255], [137,180,250]];
+      }
+      if (pct < 65) {
+        return isLight
+          ? [[23,146,153], [64,160,43], [223,142,29], [23,146,153]]
+          : [[148,226,213], [166,227,161], [249,226,155], [148,226,213]];
+      }
+      if (pct < 80) {
+        return isLight
+          ? [[223,142,29], [254,100,11], [230,69,83], [223,142,29]]
+          : [[249,210,149], [250,179,135], [245,155,130], [249,210,149]];
+      }
+      return pal.danger;
+    }
 
-      const isCritical = lowRed && usedPct >= 80;
-      const stops = doppler ? dopplerStops(usedPct) : (isCritical ? PAL.danger : (kind === "ecg" ? PAL.ecg : PAL.aurora));
+    function tpsColorHex(tpsVal) {
+      const ep = effectivePalette();
+      const pid = resolvedPaletteId();
+      if (tpsVal <= 0) return rgbHex(ep.dim);
+      if (tpsVal < 15) return rgbHex(ep.danger[0]);
+      if (tpsVal >= 45) {
+        if (pid === "latte") return rgbHex(adaptRgbForCanvas([23, 146, 153], state.canvasTheme, 4.3));
+        if (pid === "borealis") return rgbHex(adaptRgbForCanvas([110, 242, 200], state.canvasTheme, 4.3));
+        return rgbHex(ep.stops[0]);
+      }
+      // Mid-speed tier (15..44 tps): stays coherent with current palette & canvas contrast
+      const midMap = {
+        borealis: [232, 246, 176],
+        corona:   [255, 226, 168],
+        glacier:  [248, 228, 176],
+        sakura:   [252, 226, 184],
+        mono:     [234, 226, 204],
+        latte:    [223, 142, 29],
+      };
+      const midBase = midMap[pid] || [249, 210, 149];
+      return rgbHex(adaptRgbForCanvas(midBase, state.canvasTheme, 4.0));
+    }
+
+    function badgeColorHex(meta) {
+      const ep = effectivePalette();
+      const pid = resolvedPaletteId();
+      if (!meta || meta.id === "off") return rgbHex(ep.dim);
+      if (pid === "borealis" || pid === "corona" || pid === "glacier" || pid === "sakura" || pid === "mono") {
+        return rgbHex(ep.stops[0]);
+      }
+      const baseHex = state.canvasTheme === "light" ? (meta.lightCol || "#1e66f5") : (meta.col || "#94e2d5");
+      return rgbHex(adaptRgbForCanvas(hexToRgb(baseHex), state.canvasTheme, 4.2));
+    }
+
+    function termTextPalette() {
+      const ep = effectivePalette();
+      const pid = resolvedPaletteId();
+      if (state.canvasTheme === "light") {
+        const effortMap = {
+          borealis: [22, 138, 108],
+          corona:   [192, 58, 128],
+          glacier:  [104, 78, 186],
+          sakura:   [190, 62, 134],
+          mono:     [64, 70, 86],
+        };
+        const cacheMap = {
+          borealis: [38, 142, 74],
+          corona:   [48, 138, 84],
+          glacier:  [34, 136, 104],
+          sakura:   [46, 140, 96],
+          mono:     [72, 78, 94],
+        };
+        const effortBase = effortMap[pid] || [136, 57, 239];
+        const cacheBase = cacheMap[pid] || [64, 160, 43];
+        const pctOkBase = pid === "mono" ? [72, 78, 94] : [182, 112, 12];
+        return {
+          model: "#303446",
+          suffix: "#6c6f85",
+          effort: rgbHex(adaptRgbForCanvas(effortBase, "light", 4.5)),
+          provider: "#4c4f69",
+          sep: "#8c8fa1",
+          tokens: rgbHex(ep.stops[1]),
+          ctx: rgbHex(ep.stops[0]),
+          pctOk: rgbHex(adaptRgbForCanvas(pctOkBase, "light", 4.3)),
+          pctCrit: rgbHex(ep.danger[0]),
+          cache: rgbHex(adaptRgbForCanvas(cacheBase, "light", 4.3)),
+          muted: "#5c5f77",
+          dim: "#7c7f93",
+          avg: rgbHex(adaptRgbForCanvas(pctOkBase, "light", 4.3)),
+          foot: "#5c5f77",
+        };
+      }
+      const darkTextMap = {
+        borealis: { model: "#ecfaf5", effort: "#a8f9a2", ctx: "#6ef2c8", tokens: "#74d7ff", pctOk: "#e8f6b0", cache: "#a8f9a2", avg: "#e8f6b0" },
+        corona:   { model: "#f5f0ee", effort: "#f778ba", ctx: "#ffd89e", tokens: "#ff9bb3", pctOk: "#ffe2a8", cache: "#b8ebc6", avg: "#ffe2a8" },
+        glacier:  { model: "#eef4ff", effort: "#c4b5fd", ctx: "#8ef0e8", tokens: "#82c8ff", pctOk: "#f8e4b0", cache: "#a6ebd0", avg: "#f8e4b0" },
+        sakura:   { model: "#f8f0f8", effort: "#ff92c2", ctx: "#ffc4dd", tokens: "#9ac8ff", pctOk: "#fce2b8", cache: "#b8eed0", avg: "#fce2b8" },
+        mono:     { model: "#f4f7ff", effort: "#e4d6f0", ctx: "#d6e2f2", tokens: "#c0d0e8", pctOk: "#eae2cc", cache: "#a6e3a1", avg: "#eae2cc" },
+      };
+      const dt = darkTextMap[pid];
+      return {
+        model: dt ? dt.model : "#f4f7ff",
+        suffix: "#9399b2",
+        effort: dt ? dt.effort : "#f5c2e7",
+        provider: "#bac2de",
+        sep: "#6c7390",
+        tokens: dt ? dt.tokens : rgbHex(ep.stops[1]),
+        ctx: dt ? dt.ctx : rgbHex(ep.stops[0]),
+        pctOk: dt ? dt.pctOk : "#f9d295",
+        pctCrit: rgbHex(ep.danger[0]),
+        cache: dt ? dt.cache : "#a6e3a1",
+        muted: "#a6adc8",
+        dim: "#7f849c",
+        avg: dt ? dt.avg : "#f9e2af",
+        foot: "#a6adc8",
+      };
+    }
+
+    function renderBarHtml(kind, width, usedPct, phaseVal, lowRed, doppler, barMode = state.barMode) {
+      const pal = effectivePalette();
+      const clamped = Math.max(0, Math.min(100, usedPct));
+      const fillPct = barMode === "used" ? clamped : (100 - clamped);
+      let filled = Math.round((fillPct / 100) * width);
+      if (fillPct > 0 && filled === 0) filled = 1;
+      if (fillPct < 100 && filled === width && width > 1) filled = width - 1;
+
+      const isCritical = lowRed && clamped >= 80;
+      const stops = doppler ? dopplerStops(clamped, pal) : (isCritical ? pal.danger : (kind === "ecg" ? pal.ecg : pal.stops));
       const step = ((Math.floor(phaseVal) % 16) + 16) % 16;
       const pulse = 0.35 + 0.35 * Math.sin(phaseVal * 0.55);
       const breath = isCritical ? (0.72 + 0.28 * Math.sin(phaseVal * 0.7)) : 1.0;
@@ -940,17 +1409,18 @@
         else if (kind === "feynman") cp = isTip ? 0xEB90 : (lit ? (0xEB80 + (((i * 4 - step) % 16) + 16) % 16) : 0xEB91);
         else if (kind === "warp") cp = lit ? (0xEBA0 + (((i * 4 - step) % 16) + 16) % 16) : (0xEBB0 + (i % 4));
 
+        const ch = glyphStr(cp);
         if (lit) {
           let c = grad(stops, t * 0.85 - phaseVal * 0.025);
           if (kind === "pcb" || kind === "axon" || kind === "fiber" || kind === "feynman") {
             const wave = Math.pow(0.5 + 0.5 * Math.sin(i * 0.65 - phaseVal * 0.6), 5);
-            c = lerp(c, PAL.tip, wave * 0.5);
+            c = lerp(c, pal.tip, wave * 0.5);
           }
           if (isCritical) c = [Math.round(c[0] * breath), Math.round(c[1] * breath), Math.round(c[2] * breath)];
-          if (isTip) c = lerp(c, PAL.tip, (kind === "vernier" || kind === "feynman") ? 0.78 : pulse);
-          html += `<span style="color:${rgb(c)}">${String.fromCodePoint(cp)}</span>`;
+          if (isTip) c = lerp(c, pal.tip, (kind === "vernier" || kind === "feynman") ? 0.78 : pulse);
+          html += `<span style="color:${rgb(c)}">${ch}</span>`;
         } else {
-          html += `<span style="color:${rgb(PAL.dim)}">${String.fromCodePoint(cp)}</span>`;
+          html += `<span style="color:${rgb(pal.dim)}">${ch}</span>`;
         }
       }
       html += "</span>";
@@ -962,30 +1432,31 @@
       const f16 = ((Math.floor(phaseVal) % 16) + 16) % 16;
       const f8 = ((Math.floor(phaseVal * 0.6) % 8) + 8) % 8;
       let str = "";
-      if (id === "atom") str = String.fromCodePoint(0xE9B0 + f16, 0xE9C0 + f16);
-      else if (id === "planet") str = String.fromCodePoint(0xE9D0 + f16, 0xE9E0 + f16);
-      else if (id === "cradle") str = String.fromCodePoint(0xEA50 + f16, 0xEA60 + f16);
-      else if (id === "radar") str = String.fromCodePoint(0xEA20 + f16, 0xEA30 + f16);
-      else if (id === "benzene") str = String.fromCodePoint(0xE9F0 + f8);
-      else if (id === "isotope") str = String.fromCodePoint(0xEA70 + f16);
-      else if (id === "helix") str = String.fromCodePoint(0xEBC0 + f16);
-      else if (id === "prism") str = String.fromCodePoint(0xEBD0 + f16, 0xEBE0 + f16);
-      else if (id === "pulsar") str = String.fromCodePoint(0xEBF0 + f16, 0xEC00 + f16);
-      else if (id === "pendulum") str = String.fromCodePoint(0xEC10 + f16, 0xEC20 + f16);
-      else if (id === "magnet") str = String.fromCodePoint(0xEC30 + f16);
-      else if (id === "crystal") str = String.fromCodePoint(0xEC40 + f16);
+      if (id === "atom") str = glyphStr(0xE9B0 + f16, 0xE9C0 + f16);
+      else if (id === "planet") str = glyphStr(0xE9D0 + f16, 0xE9E0 + f16);
+      else if (id === "cradle") str = glyphStr(0xEA50 + f16, 0xEA60 + f16);
+      else if (id === "radar") str = glyphStr(0xEA20 + f16, 0xEA30 + f16);
+      else if (id === "benzene") str = glyphStr(0xE9F0 + f8);
+      else if (id === "isotope") str = glyphStr(0xEA70 + f16);
+      else if (id === "helix") str = glyphStr(0xEBC0 + f16);
+      else if (id === "prism") str = glyphStr(0xEBD0 + f16, 0xEBE0 + f16);
+      else if (id === "pulsar") str = glyphStr(0xEBF0 + f16, 0xEC00 + f16);
+      else if (id === "pendulum") str = glyphStr(0xEC10 + f16, 0xEC20 + f16);
+      else if (id === "magnet") str = glyphStr(0xEC30 + f16);
+      else if (id === "crystal") str = glyphStr(0xEC40 + f16);
       return `<span class="sci" style="color:${colorHex}">${str}</span>`;
     }
 
     function renderTpsMeterHtml(id, tpsVal, tpsPhaseVal) {
       if (id === "off") return "";
-      const col = tpsVal >= 45 ? "#94e2d5" : (tpsVal >= 15 ? "#f9d295" : (tpsVal > 0 ? "#f38ba8" : "#646b87"));
+      const col = tpsColorHex(tpsVal);
+      const idleCol = rgbHex(effectivePalette().dim);
       const f16 = ((Math.floor(tpsPhaseVal) % 16) + 16) % 16;
       const active = tpsVal > 0;
       if (id === "ecg") {
-        if (!active) return `<span class="sci" style="color:#6c6670">${String.fromCodePoint(0xE950).repeat(4)}</span><span class="sp"></span>`;
+        if (!active) return `<span class="sci" style="color:${idleCol}">${glyphStr(0xE950).repeat(4)}</span><span class="sp"></span>`;
         let s = "";
-        for (let i = 0; i < 4; i++) s += String.fromCodePoint(0xE940 + (((i * 4 + f16) % 16) + 16) % 16);
+        for (let i = 0; i < 4; i++) s += glyphStr(0xE940 + (((i * 4 + f16) % 16) + 16) % 16);
         return `<span class="sci" style="color:${col}">${s}</span><span class="sp"></span>`;
       }
       if (id === "fft") {
@@ -994,56 +1465,168 @@
         for (let i = 0; i < 4; i++) {
           const osc = !active ? 0 : (0.5 + 0.5 * Math.sin(tpsPhaseVal * 0.75 + i * 1.45));
           const lvl = !active ? 0 : Math.min(15, Math.max(1, Math.round((0.18 + 0.82 * norm * osc) * 15)));
-          s += String.fromCodePoint(0xEA10 + lvl);
+          s += glyphStr(0xEA10 + lvl);
         }
         return `<span class="sci" style="color:${col}">${s}</span><span class="sp"></span>`;
       }
-      if (id === "gyro") return `<span class="sci" style="color:${col}">${String.fromCodePoint(0xEA00 + (active ? f16 : 0))}</span><span class="sp"></span>`;
+      if (id === "gyro") return `<span class="sci" style="color:${col}">${glyphStr(0xEA00 + (active ? f16 : 0))}</span><span class="sp"></span>`;
       if (id === "cradle") {
         const cf = active ? f16 : 0;
-        return `<span class="sci" style="color:${col}">${String.fromCodePoint(0xEA50 + cf, 0xEA60 + cf)}</span><span class="sp"></span>`;
+        return `<span class="sci" style="color:${col}">${glyphStr(0xEA50 + cf, 0xEA60 + cf)}</span><span class="sp"></span>`;
       }
       if (id === "osc") {
-        if (!active) return `<span class="sci" style="color:#6c6670">${String.fromCodePoint(0xE950).repeat(4)}</span><span class="sp"></span>`;
+        if (!active) return `<span class="sci" style="color:${idleCol}">${glyphStr(0xE950).repeat(4)}</span><span class="sp"></span>`;
         let s = "";
-        for (let i = 0; i < 4; i++) s += String.fromCodePoint(0xEC50 + (((i * 4 + f16) % 16) + 16) % 16);
+        for (let i = 0; i < 4; i++) s += glyphStr(0xEC50 + (((i * 4 + f16) % 16) + 16) % 16);
         return `<span class="sci" style="color:${col}">${s}</span><span class="sp"></span>`;
       }
       if (id === "gauge") {
         const lvl = active ? Math.min(15, Math.max(1, Math.round((Math.min(120, tpsVal) / 120) * 15))) : 0;
-        return `<span class="sci" style="color:${col}">${String.fromCodePoint(0xEC60 + lvl, 0xEC70 + lvl)}</span><span class="sp"></span>`;
+        return `<span class="sci" style="color:${col}">${glyphStr(0xEC60 + lvl, 0xEC70 + lvl)}</span><span class="sp"></span>`;
       }
       if (id === "binary") {
         const f2 = ((f16 + 7) % 16 + 16) % 16;
-        return `<span class="sci" style="color:${col}">${String.fromCodePoint(0xEC80 + (active ? f16 : 0), 0xEC80 + (active ? f2 : 0))}</span><span class="sp"></span>`;
+        return `<span class="sci" style="color:${col}">${glyphStr(0xEC80 + (active ? f16 : 0), 0xEC80 + (active ? f2 : 0))}</span><span class="sp"></span>`;
       }
       return "";
+    }
+
+    // Short Recipe Code: <V|P>:<bar>/<badge>[-<l|m|r|f>]/<tps>[/<flags|->][@<palette|auto>]
+    function encodeRecipe() {
+      const modeChar = state.fontMode === "pixel" ? "P" : "V";
+      const badgePart = state.badge === "off"
+        ? "off"
+        : `${state.badge}-${POS_TO_SHORT[state.badgePos] || "m"}`;
+      let flags = "";
+      if (state.mods.lowRed) flags += "r";
+      if (state.mods.doppler) flags += "d";
+      if (state.mods.phaseShift) flags += "p";
+      if (state.mods.cycle) flags += "c";
+      if (state.barMode === "used") flags += "u";
+      const flagPart = flags ? `/${flags}` : "/-";
+      const palPart = state.palette !== "aurora" ? `@${state.palette}` : "";
+      return `${modeChar}:${state.bar}/${badgePart}/${state.tpsMeter}${flagPart}${palPart}`;
+    }
+
+    function parseRecipe(raw) {
+      if (!raw || typeof raw !== "string") return null;
+      const s = raw.trim();
+      const m = /^([vp]):([a-z]+)\/([a-z]+)(?:-([lmrf]))?\/([a-z]+)(?:\/(-|[rdpcu]+))?(?:@([a-z]+))?$/i.exec(s);
+      if (!m) return null;
+      const vp = m[1].toUpperCase();
+      const bar = m[2].toLowerCase();
+      const badge = m[3].toLowerCase();
+      const posShort = m[4] ? m[4].toLowerCase() : "";
+      const tps = m[5].toLowerCase();
+      const rawFlags = (m[6] || "").toLowerCase();
+      const flags = rawFlags === "-" ? "" : rawFlags;
+      const pal = canonicalPaletteId(m[7] || "aurora");
+      if (!BARS.some(b => b.id === bar)) return null;
+      if (!BADGES.some(b => b.id === badge)) return null;
+      if (!TPS_METERS.some(t => t.id === tps)) return null;
+      if (!pal) return null;
+      return {
+        fontMode: vp === "P" ? "pixel" : "vector",
+        bar,
+        barMode: flags.includes("u") ? "used" : "drain",
+        badge,
+        badgePos: posShort ? (SHORT_TO_POS[posShort] || "mid") : "mid",
+        tpsMeter: tps,
+        palette: pal,
+        mods: {
+          lowRed: flags.includes("r"),
+          doppler: flags.includes("d"),
+          phaseShift: flags.includes("p"),
+          cycle: flags.includes("c"),
+        },
+      };
+    }
+
+    function findMatchedPreset() {
+      return CURATED_KITS.find(k =>
+        state.fontMode === k.font &&
+        state.bar === k.bar &&
+        state.badge === k.badge &&
+        state.badgePos === k.badgePos &&
+        state.tpsMeter === k.tpsMeter &&
+        state.mods.lowRed === k.mods.lowRed &&
+        state.mods.doppler === k.mods.doppler &&
+        state.mods.phaseShift === k.mods.phaseShift &&
+        state.mods.cycle === k.mods.cycle
+      ) || null;
     }
 
     function setFontMode(mode) {
       state.fontMode = mode;
       const isPix = mode === "pixel";
-      document.documentElement.style.setProperty("--sci-font", isPix ? '"SciencePixelBar"' : '"ScienceLabBar"');
       document.getElementById("btnVec").className = "preset-btn" + (!isPix ? " active" : "");
       document.getElementById("btnPix").className = "preset-btn" + (isPix ? " active-purple" : "");
       updateSummary();
+      renderAllVisibleNow();
+    }
+
+    function setCanvasTheme(theme) {
+      state.canvasTheme = theme === "light" ? "light" : "dark";
+      const isLight = state.canvasTheme === "light";
+      document.getElementById("wtBody").dataset.canvas = state.canvasTheme;
+      document.getElementById("appWrap").classList.toggle("canvas-light", isLight);
+      const btn = document.getElementById("btnCanvasToggle");
+      btn.textContent = isLight ? "浅色画布" : "暗色画布";
+      btn.className = "preset-btn" + (isLight ? " active" : "");
+      renderAllVisibleNow();
+    }
+
+    function setPalette(palId) {
+      const canon = canonicalPaletteId(palId);
+      if (!canon) return;
+      state.palette = canon;
+      for (const btn of document.querySelectorAll("[data-pal]")) {
+        btn.className = "preset-btn" + (btn.dataset.pal === canon ? " active" : "");
+      }
+      setCanvasTheme(PALETTES[resolvedPaletteId(canon)].theme);
+      updateSummary();
+    }
+
+    function setBarMode(mode) {
+      state.barMode = mode === "used" ? "used" : "drain";
+      refreshBarModeChips();
+      updateSummary();
+      renderAllVisibleNow();
     }
 
     function setCmdMode(mode) {
       state.cmdMode = mode;
       document.getElementById("tabCmdPs").className = "cmd-tab" + (mode === "ps" ? " active-ps" : "");
       document.getElementById("tabCmdSh").className = "cmd-tab" + (mode === "sh" ? " active-sh" : "");
+      document.getElementById("tabCmdCli").className = "cmd-tab" + (mode === "cli" ? " active-cli" : "");
       document.getElementById("tabCmdCc").className = "cmd-tab" + (mode === "cc" ? " active" : "");
       updateSummary();
     }
 
+    const SHORT_PS_URL = "https://aschenbath.github.io/aurora-cli-statusline/i.ps1";
+    const SHORT_SH_URL = "https://aschenbath.github.io/aurora-cli-statusline/i.sh";
+
     function buildInstallCmd() {
-      const args = ["& ([scriptblock]::Create([Text.Encoding]::UTF8.GetString((New-Object Net.WebClient).DownloadData('https://aschenbath.github.io/aurora-cli-statusline/install.ps1')).TrimStart([char]0xFEFF)))"];
+      const preset = findMatchedPreset();
+      if (preset && preset.id === "lab" && state.palette === "aurora" && state.barMode === "drain") {
+        return `irm ${SHORT_PS_URL} | iex`;
+      }
+      const prefix = `& ([scriptblock]::Create((irm ${SHORT_PS_URL})))`;
+      if (preset) {
+        const extra = [];
+        if (state.palette !== "aurora") extra.push(`-Palette ${state.palette}`);
+        if (state.barMode === "used") extra.push("-BarMode used");
+        const tail = extra.length ? " " + extra.join(" ") : "";
+        return `${prefix} -Preset ${preset.id}${tail}`;
+      }
+      const args = [prefix];
       if (state.fontMode === "pixel") args.push("-Pixel");
       args.push("-Bar", state.bar);
+      if (state.barMode === "used") args.push("-BarMode", "used");
       args.push("-Badge", state.badge);
       if (state.badge !== "off") args.push("-BadgePos", state.badgePos);
       args.push("-TpsMeter", state.tpsMeter);
+      if (state.palette !== "aurora") args.push("-Palette", state.palette);
       if (!state.mods.lowRed) args.push("-NoLowRed");
       if (state.mods.doppler) args.push("-Doppler");
       if (state.mods.phaseShift) args.push("-PhaseShift");
@@ -1052,12 +1635,26 @@
     }
 
     function buildShellCmd() {
-      const args = ["curl -fsSL https://aschenbath.github.io/aurora-cli-statusline/install.sh | bash -s --"];
+      const preset = findMatchedPreset();
+      if (preset && preset.id === "lab" && state.palette === "aurora" && state.barMode === "drain") {
+        return `curl -fsSL ${SHORT_SH_URL} | sh`;
+      }
+      const prefix = `curl -fsSL ${SHORT_SH_URL} | bash -s --`;
+      if (preset) {
+        const extra = [];
+        if (state.palette !== "aurora") extra.push(`--palette ${state.palette}`);
+        if (state.barMode === "used") extra.push("--bar-mode used");
+        const tail = extra.length ? " " + extra.join(" ") : "";
+        return `${prefix} --preset ${preset.id}${tail}`;
+      }
+      const args = [prefix];
       if (state.fontMode === "pixel") args.push("--pixel");
       args.push("--bar", state.bar);
+      if (state.barMode === "used") args.push("--bar-mode", "used");
       args.push("--badge", state.badge);
       if (state.badge !== "off") args.push("--badge-pos", state.badgePos);
       args.push("--tps", state.tpsMeter);
+      if (state.palette !== "aurora") args.push("--palette", state.palette);
       if (!state.mods.lowRed) args.push("--no-low-red");
       if (state.mods.doppler) args.push("--doppler");
       if (state.mods.phaseShift) args.push("--phase-shift");
@@ -1065,10 +1662,27 @@
       return args.join(" ");
     }
 
+    function buildLocalCliCmd() {
+      const preset = findMatchedPreset();
+      if (preset && state.palette === "aurora" && state.barMode === "drain") {
+        return `aurora preset ${preset.id}`;
+      }
+      return `aurora ${encodeRecipe()}`;
+    }
+
     function buildClaudeCmd() {
+      const preset = findMatchedPreset();
+      if (preset) {
+        const parts = ["/bar", "preset", preset.id];
+        if (state.palette !== "aurora") parts.push("palette", state.palette);
+        if (state.barMode === "used") parts.push("fill", "used");
+        return parts.join(" ");
+      }
       const parts = ["/bar", state.fontMode === "pixel" ? "pixel" : "vector", state.bar, "badge", state.badge];
       if (state.badge !== "off") parts.push(state.badgePos);
       parts.push("tps", state.tpsMeter);
+      if (state.palette !== "aurora") parts.push("palette", state.palette);
+      if (state.barMode === "used") parts.push("fill", "used");
       parts.push("red", state.mods.lowRed ? "on" : "off");
       parts.push("doppler", state.mods.doppler ? "on" : "off");
       parts.push("phase", state.mods.phaseShift ? "on" : "off");
@@ -1076,19 +1690,29 @@
       return parts.join(" ");
     }
 
+    function copyButtonDefaultLabel(m) {
+      if (m === "ps") return "复制 PowerShell 命令";
+      if (m === "sh") return "复制 macOS/Linux 命令";
+      if (m === "cli") return "复制本地 aurora 命令";
+      return "复制 /bar 秒切命令";
+    }
+
     function syncUrlHash() {
       try {
-        const q = new URLSearchParams({
+        const params = {
           font: state.fontMode,
           bar: state.bar,
           badge: state.badge,
           pos: state.badgePos,
           tps: state.tpsMeter,
+          palette: state.palette,
           red: state.mods.lowRed ? "1" : "0",
           doppler: state.mods.doppler ? "1" : "0",
           phase: state.mods.phaseShift ? "1" : "0",
           cycle: state.mods.cycle ? "1" : "0",
-        });
+        };
+        if (state.barMode === "used") params.fill = "used";
+        const q = new URLSearchParams(params);
         history.replaceState(null, "", "#" + q.toString());
       } catch {}
     }
@@ -1097,12 +1721,47 @@
       try {
         const raw = (location.hash || "").replace(/^#/, "");
         if (!raw) return;
+        // Support direct recipe hash (#P:chirp/pulsar-m/gauge/rd@nord) or #r=...
+        const direct = parseRecipe(decodeURIComponent(raw));
+        if (direct) {
+          Object.assign(state, {
+            fontMode: direct.fontMode,
+            bar: direct.bar,
+            barMode: direct.barMode,
+            badge: direct.badge,
+            badgePos: direct.badgePos,
+            tpsMeter: direct.tpsMeter,
+            palette: direct.palette,
+            mods: direct.mods,
+          });
+          return;
+        }
         const q = new URLSearchParams(raw);
+        if (q.has("r")) {
+          const parsed = parseRecipe(q.get("r"));
+          if (parsed) {
+            Object.assign(state, {
+              fontMode: parsed.fontMode,
+              bar: parsed.bar,
+              barMode: parsed.barMode,
+              badge: parsed.badge,
+              badgePos: parsed.badgePos,
+              tpsMeter: parsed.tpsMeter,
+              palette: parsed.palette,
+              mods: parsed.mods,
+            });
+            return;
+          }
+        }
         if (q.get("font") === "pixel" || q.get("font") === "vector") state.fontMode = q.get("font");
         if (BARS.some(b => b.id === q.get("bar"))) state.bar = q.get("bar");
+        const fillParam = (q.get("fill") || q.get("barMode") || "").toLowerCase();
+        if (fillParam === "used" || fillParam === "drain") state.barMode = fillParam;
         if (BADGES.some(b => b.id === q.get("badge"))) state.badge = q.get("badge");
         if (POS_LIST.some(p => p.id === q.get("pos"))) state.badgePos = q.get("pos");
         if (TPS_METERS.some(m => m.id === q.get("tps"))) state.tpsMeter = q.get("tps");
+        const palParam = canonicalPaletteId(q.get("palette"));
+        if (palParam) state.palette = palParam;
         if (q.has("red")) state.mods.lowRed = q.get("red") !== "0";
         if (q.has("doppler")) state.mods.doppler = q.get("doppler") === "1";
         if (q.has("phase")) state.mods.phaseShift = q.get("phase") === "1";
@@ -1120,48 +1779,77 @@
         el.className = "toggle-chip" + (on ? " on" : "");
         el.textContent = (on ? "● " : "○ ") + item.label;
       }
+      for (const btn of document.querySelectorAll("[data-pal]")) {
+        btn.className = "preset-btn" + (btn.dataset.pal === state.palette ? " active" : "");
+      }
+      refreshBarModeChips();
       refreshModChips();
       refreshKitPills();
     }
 
     function refreshKitPills() {
+      const matched = findMatchedPreset();
       for (const btn of document.querySelectorAll("[data-kit]")) {
-        const k = CURATED_KITS.find(x => x.id === btn.dataset.kit);
-        if (!k) continue;
-        const match =
-          state.fontMode === k.font &&
-          state.bar === k.bar &&
-          state.badge === k.badge &&
-          state.badgePos === k.badgePos &&
-          state.tpsMeter === k.tpsMeter &&
-          state.mods.doppler === k.mods.doppler &&
-          state.mods.phaseShift === k.mods.phaseShift;
-        btn.className = "kit-pill" + (match ? " active" : "");
+        btn.className = "kit-pill" + (matched && matched.id === btn.dataset.kit ? " active" : "");
       }
     }
 
     function updateSummary() {
       const m = state.cmdMode;
-      const cmd = m === "ps" ? buildInstallCmd() : (m === "sh" ? buildShellCmd() : buildClaudeCmd());
+      const cmd = m === "ps"
+        ? buildInstallCmd()
+        : (m === "sh" ? buildShellCmd() : (m === "cli" ? buildLocalCliCmd() : buildClaudeCmd()));
       const codeEl = document.getElementById("cmdCode");
       const btnEl = document.getElementById("copyBtn");
       const hintEl = document.getElementById("cmdHint");
+      const recipeEl = document.getElementById("recipeInput");
+
       codeEl.textContent = cmd;
-      codeEl.className = "cmd-code" + (m === "ps" ? " ps" : (m === "sh" ? " sh" : ""));
+      codeEl.className = "cmd-code" + (m === "ps" ? " ps" : (m === "sh" ? " sh" : (m === "cli" ? " cli" : "")));
       btnEl.dataset.cmd = cmd;
-      btnEl.textContent = m === "ps" ? "复制 PowerShell 一键安装" : (m === "sh" ? "复制 macOS/Linux 一键安装" : "复制单行 /bar 秒切命令");
+      clearTimeout(copyTimer);
+      btnEl.textContent = copyButtonDefaultLabel(m);
+
+      if (document.activeElement !== recipeEl) {
+        recipeEl.value = encodeRecipe();
+        recipeEl.classList.remove("invalid");
+      }
+
       hintEl.textContent = m === "ps"
-        ? `免 git clone！直接打开 Windows PowerShell 粘贴回车即可：自动拉取双字库字体（含矢量 + 8-BIT 像素）+ 配三端 + 套用${state.fontMode === "pixel" ? " 8-BIT 像素" : "矢量原版"}当前搭配（装完关闭所有 WT 窗口重开一次）`
+        ? "打开 PowerShell 粘贴回车：经 i.ps1 短引导免 git clone 安装（或极简两步：先 irm .../i.ps1 | iex 再运行本地 aurora 配方码）"
         : m === "sh"
-          ? `免 git clone！直接打开 macOS / Linux 终端粘贴回车：自动装 ScienceLabBar + AuroraMono 补丁字体并配置三端（若见 [?] 请在终端字体选 AuroraMono 后按 Cmd+Q 重开）`
-          : "已装好后直接粘贴到 Claude Code 输入框回车（单行不拆行、含 pixel/vector 零重启热切、零 Token 消耗）：全套生效且 Codex / agy 自动同步（/bar 展板内也可按 v 秒切像素/矢量）";
+          ? "打开 macOS / Linux 终端粘贴回车：自动安装 ScienceLabBar + AuroraMono 并配置三端"
+          : m === "cli"
+            ? "安装后随时在终端运行 aurora 短命令，三端实时热切换零重启"
+            : "粘贴到 Claude Code 输入框回车：零重启热切、零 Token 消耗，Codex / agy 同步生效";
+
       refreshKitPills();
       syncUrlHash();
     }
 
     function buildGrids() {
+      // 7 Palettes + auto strip
+      const pb = document.getElementById("paletteBar");
+      pb.innerHTML = '<span class="preset-label">色板</span>';
+      for (const pid of PALETTE_ORDER) {
+        const btn = document.createElement("button");
+        btn.className = "preset-btn" + (state.palette === pid ? " active" : "");
+        btn.dataset.pal = pid;
+        if (pid === "auto") {
+          btn.title = "自动跟随系统浅色/深色模式（预览按 prefers-color-scheme 切拿铁或极光）";
+          btn.innerHTML = '<span class="swatch" style="background:linear-gradient(135deg,#171923 50%,#eff1f5 50%)"></span>自动跟随';
+        } else {
+          const pal = PALETTES[pid];
+          const c0 = rgbHex(pal.stops[0]);
+          const c1 = rgbHex(pal.stops[2]);
+          btn.innerHTML = `<span class="swatch" style="background:linear-gradient(135deg,${c0},${c1})"></span>${pal.name}`;
+        }
+        btn.onclick = () => setPalette(pid);
+        pb.appendChild(btn);
+      }
+
       const ks = document.getElementById("kitStrip");
-      ks.innerHTML = '<span class="kit-label">今晚配哪一套？</span>';
+      ks.innerHTML = '<span class="kit-label">设计师套装</span>';
       for (const k of CURATED_KITS) {
         const pill = document.createElement("button");
         pill.className = "kit-pill";
@@ -1169,6 +1857,7 @@
         pill.textContent = k.name;
         pill.onclick = () => {
           state.bar = k.bar;
+          state.barMode = "drain";
           state.badge = k.badge;
           state.badgePos = k.badgePos;
           state.tpsMeter = k.tpsMeter;
@@ -1180,7 +1869,7 @@
       }
       const dice = document.createElement("button");
       dice.className = "kit-pill dice";
-      dice.textContent = "🎲 随机盲盒";
+      dice.textContent = "随机盲盒";
       dice.onclick = () => {
         const otherBars = BARS.filter(b => b.id !== state.bar);
         const visBadges = BADGES.filter(b => b.id !== "off");
@@ -1201,7 +1890,7 @@
         card.className = "sticker" + (state.bar === b.id ? " selected" : "");
         card.dataset.id = b.id;
         card.innerHTML = `
-          <div class="sticker-preview" id="prev-bar-${b.id}"></div>
+          <div class="sticker-preview" id="prev-bar-${b.id}" data-kind="bar" data-item="${b.id}"></div>
           <div class="sticker-name"><span>${b.name}${b.v2 ? '<span class="badge-new">NEW</span>' : ''}</span><span class="sticker-cmd">/bar ${b.id}</span></div>
           <div class="sticker-desc">${b.desc}</div>
         `;
@@ -1222,7 +1911,7 @@
         card.className = "sticker" + (state.badge === b.id ? " selected" : "");
         card.dataset.id = b.id;
         card.innerHTML = `
-          <div class="sticker-preview" id="prev-badge-${b.id}" style="font-size:19px;"></div>
+          <div class="sticker-preview" id="prev-badge-${b.id}" data-kind="badge" data-item="${b.id}" style="font-size:19px;"></div>
           <div class="sticker-name"><span>${b.name}${b.v2 ? '<span class="badge-new">NEW</span>' : ''}</span><span class="sticker-cmd">${b.id}</span></div>
           <div class="sticker-desc">${b.desc}</div>
         `;
@@ -1241,7 +1930,7 @@
         card.className = "sticker" + (state.tpsMeter === m.id ? " selected" : "");
         card.dataset.id = m.id;
         card.innerHTML = `
-          <div class="sticker-preview" id="prev-tps-${m.id}" style="font-size:17px;"></div>
+          <div class="sticker-preview" id="prev-tps-${m.id}" data-kind="tps" data-item="${m.id}" style="font-size:17px;"></div>
           <div class="sticker-name"><span>${m.name}${m.v2 ? '<span class="badge-new">NEW</span>' : ''}</span><span class="sticker-cmd">${m.id}</span></div>
           <div class="sticker-desc">${m.desc}</div>
         `;
@@ -1273,6 +1962,18 @@
         pt.appendChild(chip);
       }
 
+      const bmt = document.getElementById("barModeToggles");
+      bmt.innerHTML = "";
+      for (const bm of BAR_MODES) {
+        const chip = document.createElement("button");
+        chip.className = "toggle-chip" + (state.barMode === bm.id ? " on" : "");
+        chip.dataset.barmode = bm.id;
+        chip.textContent = (state.barMode === bm.id ? "● " : "○ ") + bm.label;
+        chip.onclick = () => setBarMode(bm.id);
+        bmt.appendChild(chip);
+      }
+      refreshBarModeChips();
+
       const mt = document.getElementById("modToggles");
       mt.innerHTML = "";
       for (const m of MODS) {
@@ -1287,7 +1988,69 @@
         };
         mt.appendChild(chip);
       }
+
+      setupPreviewObserver();
       updateSummary();
+    }
+
+    function renderSinglePreviewEl(el) {
+      const kind = el.dataset.kind;
+      const id = el.dataset.item;
+      const tp = termTextPalette();
+      if (kind === "bar") {
+        el.innerHTML = renderBarHtml(id, 16, state.pct, state.phase, state.mods.lowRed, state.mods.doppler, state.barMode);
+      } else if (kind === "badge") {
+        const meta = BADGES.find(b => b.id === id);
+        el.innerHTML = id === "off"
+          ? `<span style="color:${tp.dim};font-size:13px">xhigh • Google</span>`
+          : renderBadgeHtml(id, state.badgePhase, badgeColorHex(meta));
+      } else if (kind === "tps") {
+        el.innerHTML = id === "off"
+          ? `<span style="color:${tp.avg};font-size:13px">${state.tps} tps</span>`
+          : renderTpsMeterHtml(id, state.tps, state.tpsPhase) + `<span style="color:${tp.muted};font-size:12px">${state.tps} tps</span>`;
+      }
+    }
+
+    function setupPreviewObserver() {
+      if (previewObserver) {
+        previewObserver.disconnect();
+        previewObserver = null;
+      }
+      visiblePreviews.clear();
+      const all = document.querySelectorAll(".sticker-preview");
+      if ("IntersectionObserver" in window) {
+        previewObserver = new IntersectionObserver((entries) => {
+          for (const entry of entries) {
+            if (entry.isIntersecting) {
+              visiblePreviews.add(entry.target);
+              renderSinglePreviewEl(entry.target);
+            } else {
+              visiblePreviews.delete(entry.target);
+            }
+          }
+        }, { rootMargin: "140px 0px" });
+        for (const el of all) previewObserver.observe(el);
+      } else {
+        for (const el of all) {
+          visiblePreviews.add(el);
+          renderSinglePreviewEl(el);
+        }
+      }
+    }
+
+    function refreshBarModeChips() {
+      for (const chip of document.querySelectorAll("[data-barmode]")) {
+        const bm = BAR_MODES.find(x => x.id === chip.dataset.barmode);
+        const on = state.barMode === bm.id;
+        chip.className = "toggle-chip" + (on ? " on" : "");
+        chip.textContent = (on ? "● " : "○ ") + bm.label;
+      }
+      const sub = document.getElementById("barsTraySub");
+      if (sub) {
+        sub.textContent = state.barMode === "used"
+          ? "正向已用模式：随上下文占用从左向右点亮，数字始终显示已用百分比 · 点卡片立即试戴"
+          : "0% 开局整条满血点亮，消耗段自动退成暗影轨道，数字始终显示已用百分比 · 点卡片立即试戴";
+      }
     }
 
     function refreshModChips() {
@@ -1299,109 +2062,521 @@
       }
     }
 
-    function tick() {
+    function renderStage() {
+      const tp = termTextPalette();
       const effBar = state.mods.phaseShift ? (state.pct < 40 ? "warp" : (state.pct < 75 ? "eye" : "chirp")) : state.bar;
       const badgeMeta = BADGES.find(b => b.id === state.badge);
       const isCrit = state.mods.lowRed && state.pct >= 80;
-      const pctCol = isCrit ? "#f38ba8" : "#f9d295";
-      const tpsCol = state.tps >= 45 ? "#94e2d5" : (state.tps >= 15 ? "#f9d295" : "#f38ba8");
+      const pctCol = isCrit ? tp.pctCrit : tp.pctOk;
+      const tpsCol = tpsColorHex(state.tps);
+      const compact = state.cols < 64;
+      const compactFoot = state.cols < 74;
+      const barCells = state.cols < 54 ? 8 : (state.cols < 68 ? 11 : (state.cols < 86 ? 14 : 18));
 
       const badgeHtml = state.badge === "off"
         ? ""
-        : renderBadgeHtml(state.badge, state.badgePhase, badgeMeta.col || "#94e2d5");
+        : renderBadgeHtml(state.badge, state.badgePhase, badgeColorHex(badgeMeta));
       const leftBadge = badgeHtml && state.badgePos === "left" ? `${badgeHtml}<span class="sp"></span>` : "";
       const midSep = badgeHtml && state.badgePos === "mid"
         ? `<span class="sp"></span>${badgeHtml}<span class="sp"></span>`
-        : `<span style="color:#6c7390"> • </span>`;
+        : `<span style="color:${tp.sep}"> • </span>`;
       const rightBadge = badgeHtml && state.badgePos === "right"
-        ? `${badgeHtml}<span style="color:#6c7390"> · </span>`
+        ? `${badgeHtml}<span style="color:${tp.sep}"> · </span>`
         : "";
       const footBadge = badgeHtml && state.badgePos === "footer"
-        ? `${badgeHtml}<span style="color:#6c7390"> · </span>`
+        ? `${badgeHtml}<span style="color:${tp.sep}"> · </span>`
         : "";
 
       document.getElementById("line1Left").innerHTML =
         leftBadge +
-        `<span style="color:#f4f7ff;font-weight:700">gemini-4-neon</span>` +
-        `<span style="color:#9399b2">-cc-format</span><span class="sp"></span>` +
-        `<span style="color:#f5c2e7;font-weight:700">xhigh</span>` +
-        midSep + `<span style="color:#bac2de">Google</span>`;
+        `<span style="color:${tp.model};font-weight:700">gemini-4-neon</span>` +
+        (compact ? "" : `<span style="color:${tp.suffix}">-cc-format</span>`) +
+        `<span class="sp"></span>` +
+        `<span style="color:${tp.effort};font-weight:700">xhigh</span>` +
+        midSep + `<span style="color:${tp.provider}">Google</span>`;
 
       document.getElementById("line1Right").innerHTML =
         rightBadge +
-        `<span style="color:#89b4fa;font-weight:700">51.40M</span><span class="sp"></span><span style="color:#9399b2">tokens</span>`;
+        `<span style="color:${tp.tokens};font-weight:700">51.40M</span>` +
+        (compact ? "" : `<span class="sp"></span><span style="color:${tp.suffix}">tokens</span>`);
 
       document.getElementById("line2Left").innerHTML =
-        `<span style="color:#94e2d5;font-weight:700">1M</span><span class="sp"></span>` +
-        `<span style="color:#9399b2">Context</span><span class="sp"></span>` +
-        renderBarHtml(effBar, 18, state.pct, state.phase, state.mods.lowRed, state.mods.doppler) +
+        `<span style="color:${tp.ctx};font-weight:700">1M</span><span class="sp"></span>` +
+        (compact ? "" : `<span style="color:${tp.suffix}">Context</span><span class="sp"></span>`) +
+        renderBarHtml(effBar, barCells, state.pct, state.phase, state.mods.lowRed, state.mods.doppler, state.barMode) +
         `<span class="sp"></span><span style="color:${pctCol};font-weight:700">${state.pct}%</span>` +
-        `<span style="color:#6c7390"> · </span><span style="color:#a6adc8">cache</span><span class="sp"></span>` +
-        `<span style="color:#a6e3a1;font-weight:700">63%</span>`;
+        (compact ? "" : `<span style="color:${tp.sep}"> · </span><span style="color:${tp.muted}">cache</span><span class="sp"></span><span style="color:${tp.cache};font-weight:700">63%</span>`);
 
       document.getElementById("line2Right").innerHTML =
         renderTpsMeterHtml(state.tpsMeter, state.tps, state.tpsPhase) +
         (state.tps > 0
-          ? `<span style="color:${tpsCol};font-weight:700">${state.tps}</span><span style="color:#9399b2"> tps  </span><span style="color:#7f849c">avg </span><span style="color:#f9e2af;font-weight:700">25</span>`
-          : `<span style="color:#7f849c">ready</span>`);
+          ? `<span style="color:${tpsCol};font-weight:700">${state.tps}</span><span style="color:${tp.suffix}"> tps</span>` +
+            (compact ? "" : `<span style="color:${tp.dim}">  avg </span><span style="color:${tp.avg};font-weight:700">25</span>`)
+          : `<span style="color:${tp.dim}">ready</span>`);
 
+      const phaseShort = state.pct < 40 ? "曲速" : (state.pct < 75 ? "眼图" : "啁啾");
+      const phaseFull = state.pct < 40 ? "曲速星轨" : (state.pct < 75 ? "高速差分眼图" : "LIGO 高频啁啾");
       const footText = state.mods.phaseShift
-        ? `物理相变激活 (${state.pct < 40 ? "曲速星轨" : (state.pct < 75 ? "高速差分眼图" : "LIGO 高频啁啾")}) · ← 3 agents`
-        : `bypass permissions on (shift+tab to cycle) · ← 3 agents · ↓ to manage`;
+        ? (compactFoot ? `相变: ${phaseShort} · 3 agents` : `物理相变激活 (${phaseFull}) · ← 3 agents`)
+        : (compactFoot ? "3 agents · shift+tab" : "bypass permissions on (shift+tab to cycle) · ← 3 agents · ↓ to manage");
       document.getElementById("line3Left").innerHTML =
-        `<span style="color:${isCrit ? "#f38ba8" : "#a6adc8"}">▸▸ </span>${footBadge}<span style="color:${isCrit ? "#f38ba8" : "#a6adc8"}">${footText}</span>`;
-
-      for (const b of BARS) {
-        const el = document.getElementById(`prev-bar-${b.id}`);
-        if (el) el.innerHTML = renderBarHtml(b.id, 16, state.pct, state.phase, state.mods.lowRed, state.mods.doppler);
-      }
-      for (const b of BADGES) {
-        const el = document.getElementById(`prev-badge-${b.id}`);
-        if (el) el.innerHTML = b.id === "off"
-          ? `<span style="color:#7f849c;font-size:13px">xhigh • Google</span>`
-          : renderBadgeHtml(b.id, state.badgePhase, b.col || "#94e2d5");
-      }
-      for (const m of TPS_METERS) {
-        const el = document.getElementById(`prev-tps-${m.id}`);
-        if (el) el.innerHTML = m.id === "off"
-          ? `<span style="color:#f9e2af;font-size:13px">${state.tps} tps</span>`
-          : renderTpsMeterHtml(m.id, state.tps, state.tpsPhase) + `<span style="color:#a6adc8;font-size:12px">${state.tps} tps</span>`;
-      }
-
-      state.phase += 1;
-      state.badgePhase += 0.9;
-      state.tpsPhase += state.tps <= 0 ? 0 : Math.max(0.4, Math.min(2.6, state.tps / 36));
+        `<span style="color:${isCrit ? tp.pctCrit : tp.foot}">▸▸ </span>${footBadge}<span style="color:${isCrit ? tp.pctCrit : tp.foot}">${footText}</span>`;
     }
 
+    function renderAllVisibleNow() {
+      renderStage();
+      for (const el of visiblePreviews) renderSinglePreviewEl(el);
+    }
+
+    let demoMode = false;
+    let demoTick = 0;
+
+    function sampleDemoTelemetry(t) {
+      const f = ((Math.floor(t) % 120) + 120) % 120;
+      if (f < 16) {
+        const k = f / 15;
+        return { pct: Math.round(k * k * 12), tps: f < 5 ? 0 : Math.min(72, Math.round(((f - 4) / 11) * 72)) };
+      }
+      if (f < 63) {
+        const k = (f - 16) / 46;
+        return { pct: Math.round(12 + k * 66), tps: Math.max(68, Math.min(120, Math.round(72 + k * 48) + Math.round(6 * Math.sin(f * 0.45)))) };
+      }
+      if (f < 96) {
+        const k = (f - 63) / 32;
+        return { pct: Math.min(99, Math.round(78 + k * 21)), tps: Math.max(88, Math.min(120, Math.round(112 + 8 * Math.sin(f * 0.6)))) };
+      }
+      const k = (f - 96) / 23;
+      return {
+        pct: k < 0.45 ? Math.max(0, Math.round(99 * (1 - k / 0.45))) : 0,
+        tps: k < 0.55 ? Math.max(0, Math.round(115 * (1 - k / 0.55))) : 0,
+      };
+    }
+
+    function setDemoMode(on) {
+      demoMode = Boolean(on);
+      if (demoMode) demoTick = 0;
+      const btn = document.getElementById("btnDemo");
+      if (btn) {
+        btn.className = "preset-btn" + (demoMode ? " active-purple" : "");
+        btn.textContent = demoMode ? "演示中..." : "一键演示";
+      }
+    }
+
+    function tick() {
+      if (demoMode) {
+        const d = sampleDemoTelemetry(demoTick);
+        demoTick += 1;
+        state.pct = d.pct;
+        state.tps = d.tps;
+        const pctEl = document.getElementById("pctRange");
+        const tpsEl = document.getElementById("tpsRange");
+        if (pctEl) pctEl.value = state.pct;
+        const pctVal = document.getElementById("pctVal");
+        if (pctVal) pctVal.textContent = `${state.pct}%`;
+        if (tpsEl) tpsEl.value = state.tps;
+        const tpsVal = document.getElementById("tpsVal");
+        if (tpsVal) tpsVal.textContent = `${state.tps}`;
+      }
+      renderStage();
+      for (const el of visiblePreviews) {
+        renderSinglePreviewEl(el);
+      }
+      state.phase += 1;
+      state.badgePhase += demoMode ? (0.8 + (state.tps / 120) * 1.1) : 0.9;
+      state.tpsPhase += state.tps <= 0 ? 0 : Math.max(0.4, Math.min(2.8, state.tps / 34));
+    }
+
+    function startLoop() {
+      if (animTimer !== null) return;
+      animTimer = setInterval(tick, 100);
+    }
+
+    function stopLoop() {
+      if (animTimer === null) return;
+      clearInterval(animTimer);
+      animTimer = null;
+    }
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        stopLoop();
+      } else {
+        tick();
+        startLoop();
+      }
+    });
+
+    // Font readiness verification
+    async function checkFontLoaded() {
+      if (!document.fonts || !document.fonts.load) return;
+      try {
+        await document.fonts.load('16px "ScienceLabBar"', "\uE900");
+        await document.fonts.ready;
+        const ok = [...document.fonts].some(
+          f => f.family.replace(/['"]/g, "") === "ScienceLabBar" && f.status === "loaded"
+        );
+        document.getElementById("fontWarn").classList.toggle("show", !ok);
+      } catch {
+        document.getElementById("fontWarn").classList.add("show");
+      }
+    }
+
+    // Export self-contained animated SVG showcase card (pure vector paths — zero font dependency on GitHub README)
+    function escapeXml(str) {
+      return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    function buildAnimatedSvgCard() {
+      const pal = effectivePalette();
+      const rawPal = activePalette();
+      const isLight = state.canvasTheme === "light";
+      const tp = termTextPalette();
+      const clamped = Math.max(0, Math.min(100, state.pct));
+      const isCrit = state.mods.lowRed && clamped >= 80;
+      const effBar = state.mods.phaseShift ? (clamped < 40 ? "warp" : (clamped < 75 ? "eye" : "chirp")) : state.bar;
+      const stops = state.mods.doppler
+        ? dopplerStops(clamped, pal)
+        : (isCrit ? pal.danger : (effBar === "ecg" ? pal.ecg : pal.stops));
+      const c0 = rgbHex(stops[0]);
+      const c1 = rgbHex(stops[1]);
+      const c2 = rgbHex(stops[2]);
+      const c3 = rgbHex(stops[3]);
+      const dimHex = rgbHex(pal.dim);
+      const tipHex = rgbHex(pal.tip);
+      const bgFill = isLight ? "#eff1f5" : "#141620";
+      const bgFrame = isLight ? "#dce0e8" : "#25293c";
+      const pillBg = isLight ? "#e6e9ef" : "#1c2030";
+      const pillText = isLight ? "#5c5f77" : "#a6adc8";
+      const recipe = encodeRecipe();
+      const palLabel = state.palette === "auto" ? `自动(${rawPal.name})` : rawPal.name;
+      const dirLabel = state.barMode === "used" ? "Used" : "Drain";
+
+      const W = 760;
+      const H = 166;
+      const L = 24;
+      const R = W - 24;
+      const charW = 8.75; // Consolas / JetBrains Mono at 14.5px
+      const barX = 124;
+      const barY = 98;
+      const barCells = 18;
+      const cellW = 14;
+      const barW = barCells * cellW;
+      const fillPct = state.barMode === "used" ? clamped : (100 - clamped);
+      let filled = Math.round((fillPct / 100) * barCells);
+      if (fillPct > 0 && filled === 0) filled = 1;
+      if (fillPct < 100 && filled === barCells) filled = barCells - 1;
+      const filledW = filled * cellW;
+
+      // Pure vector pattern per bar aesthetic (or crisp 8-BIT pixel blocks when pixel mode)
+      let litMark = "";
+      let dimMark = "";
+      if (state.fontMode === "pixel") {
+        for (let i = 0; i < barCells; i++) {
+          const x = barX + i * cellW;
+          const isLit = i < filled;
+          const h = (i % 3 === 1) ? 10 : 8;
+          const y = barY - Math.floor(h / 2);
+          const col = isLit ? "url(#barGrad)" : dimHex;
+          const rect = `<rect x="${x + 1}" y="${y}" width="5" height="${h}" rx="1" fill="${col}"/><rect x="${x + 8}" y="${y + 1}" width="4" height="${h - 2}" rx="1" fill="${col}" opacity="${isLit ? "0.85" : "0.55"}"/>`;
+          if (isLit) litMark += rect; else dimMark += rect;
+        }
+      } else if (effBar === "ecg" || effBar === "chirp" || effBar === "quantum") {
+        if (filled > 0) {
+          let dLit = `M ${barX} ${barY}`;
+          for (let i = 0; i < filled; i++) {
+            const x = barX + i * cellW;
+            const amp = effBar === "chirp" ? (3 + (i / Math.max(1, filled)) * 7) : 7.5;
+            dLit += ` L ${x + 3} ${barY} L ${x + 5.5} ${barY - amp} L ${x + 8} ${barY + amp * 0.65} L ${x + 10.5} ${barY} L ${x + cellW} ${barY}`;
+          }
+          litMark = `<path d="${dLit}" fill="none" stroke="url(#barGrad)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`;
+        }
+        if (filled < barCells) {
+          dimMark = `<line x1="${barX + filledW}" y1="${barY}" x2="${barX + barW}" y2="${barY}" stroke="${dimHex}" stroke-width="1.6" stroke-dasharray="3 4"/>`;
+        }
+      } else if (effBar === "dna" || effBar === "polymer" || effBar === "eye" || effBar === "fiber") {
+        if (filled > 0) {
+          let s1 = `M ${barX} ${barY - 5}`;
+          let s2 = `M ${barX} ${barY + 5}`;
+          let rungs = "";
+          for (let i = 0; i < filled; i++) {
+            const x = barX + i * cellW;
+            const flip = i % 2 === 0 ? 1 : -1;
+            s1 += ` Q ${x + cellW / 2} ${barY + 7 * flip} ${x + cellW} ${barY - 5 * flip}`;
+            s2 += ` Q ${x + cellW / 2} ${barY - 7 * flip} ${x + cellW} ${barY + 5 * flip}`;
+            rungs += `<line x1="${x + cellW / 2}" y1="${barY - 4}" x2="${x + cellW / 2}" y2="${barY + 4}" stroke="url(#barGrad)" stroke-width="1.2" opacity="0.6"/>`;
+          }
+          litMark = `${rungs}<path d="${s1}" fill="none" stroke="url(#barGrad)" stroke-width="1.8" stroke-linecap="round"/><path d="${s2}" fill="none" stroke="url(#barGrad)" stroke-width="1.8" stroke-linecap="round" opacity="0.78"/>`;
+        }
+        if (filled < barCells) {
+          dimMark = `<line x1="${barX + filledW}" y1="${barY - 3}" x2="${barX + barW}" y2="${barY - 3}" stroke="${dimHex}" stroke-width="1.2" opacity="0.7"/><line x1="${barX + filledW}" y1="${barY + 3}" x2="${barX + barW}" y2="${barY + 3}" stroke="${dimHex}" stroke-width="1.2" opacity="0.7"/>`;
+        }
+      } else {
+        // PCB / Vernier / Gears / Solenoid / Warp / Axon / Vortex / Feynman / Tape
+        for (let i = 0; i < barCells; i++) {
+          const x = barX + i * cellW;
+          const isLit = i < filled;
+          const col = isLit ? "url(#barGrad)" : dimHex;
+          const seg = effBar === "pcb"
+            ? `<path d="M ${x + 1} ${barY + 3} L ${x + 5} ${barY - 3} L ${x + 12} ${barY - 3}" fill="none" stroke="${col}" stroke-width="1.8" stroke-linecap="round"/><circle cx="${x + 12}" cy="${barY - 3}" r="1.8" fill="${col}"/>`
+            : `<rect x="${x + 1.5}" y="${barY - 4.5}" width="${cellW - 3.5}" height="9" rx="2.5" fill="${col}" opacity="${isLit ? "0.94" : "0.42"}"/>`;
+          if (isLit) litMark += seg; else dimMark += seg;
+        }
+      }
+
+      // Tip highlight pulse
+      const tipDot = (filled > 0 && filled < barCells)
+        ? `<circle cx="${barX + filledW - 3}" cy="${barY}" r="3.4" fill="${tipHex}" class="pulse-tip"/>`
+        : "";
+
+      // Dynamic Row 1 layout honoring state.badgePos (left / mid / right / footer) with zero text collision
+      const hasBadge = state.badge !== "off";
+      const badgeCol = badgeColorHex(BADGES.find(b => b.id === state.badge));
+      const renderSvgBadgeAt = (cx, cy, scale = 1) =>
+        `<g transform="translate(${cx.toFixed(1)} ${cy.toFixed(1)}) scale(${scale})"><g class="spin-slow" fill="none" stroke="${badgeCol}" stroke-width="1.4"><ellipse rx="9" ry="3.5" transform="rotate(-30)"/><ellipse rx="9" ry="3.5" transform="rotate(30)"/><circle r="2" fill="${badgeCol}" stroke="none"/></g></g>`;
+
+      const modelEffortChars = "gemini-4-neon-cc-format xhigh".length; // 29
+      const modelEffortW = modelEffortChars * charW;
+      let curX = L;
+      let leftBadgeSvg = "";
+      if (hasBadge && state.badgePos === "left") {
+        leftBadgeSvg = renderSvgBadgeAt(curX + 10, 64, 1);
+        curX += 26;
+      }
+      const modelX = curX;
+      curX += modelEffortW;
+
+      let midSepSvg = "";
+      if (hasBadge && state.badgePos === "mid") {
+        midSepSvg = renderSvgBadgeAt(curX + 18, 64, 1);
+        curX += 36;
+      } else {
+        midSepSvg = `<text x="${(curX + 12).toFixed(1)}" y="69" text-anchor="middle" fill="${tp.sep}" font-size="14.5" class="mono">•</text>`;
+        curX += 24;
+      }
+      const providerX = curX;
+
+      const tokensW = "51.40M tokens".length * charW;
+      let rightBadgeSvg = "";
+      if (hasBadge && state.badgePos === "right") {
+        const dotX = R - tokensW - 11;
+        const bCx = dotX - 18;
+        rightBadgeSvg =
+          renderSvgBadgeAt(bCx, 64, 1) +
+          `<text x="${dotX.toFixed(1)}" y="69" text-anchor="middle" fill="${tp.sep}" font-size="14.5" class="mono">·</text>`;
+      }
+
+      // Row 2 right side: TPS meter hugs text cleanly in both active and idle (tps === 0) states
+      const tpsCol = tpsColorHex(state.tps);
+      const tpsMainStr = state.tps > 0 ? `${state.tps} tps` : "ready";
+      const tpsFullStr = state.tps > 0 ? `${tpsMainStr}  avg 25` : "ready";
+      const tpsTextW = tpsFullStr.length * charW;
+      const meterW = 28;
+      const meterGap = 10;
+      const meterX = R - tpsTextW - meterGap - meterW;
+      let tpsSvg = "";
+      if (state.tpsMeter !== "off") {
+        if (state.tps > 0) {
+          tpsSvg = `<g transform="translate(${meterX.toFixed(1)} 90)" fill="none" stroke="${tpsCol}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M0 8 L6 8 L9 2 L13 13 L17 5 L21 8 L28 8"/></g>`;
+        } else {
+          tpsSvg = `<g transform="translate(${meterX.toFixed(1)} 90)" fill="none" stroke="${dimHex}" stroke-width="1.5" stroke-linecap="round"><line x1="0" y1="8" x2="28" y2="8" stroke-dasharray="4 3"/></g>`;
+        }
+      }
+      const tpsTextSvg = state.tps > 0
+        ? `<tspan fill="${tpsCol}" font-weight="700">${escapeXml(tpsMainStr)}</tspan><tspan fill="${tp.dim}">  avg 25</tspan>`
+        : `<tspan fill="${tpsCol}" font-weight="700">ready</tspan>`;
+
+      // Footer row (supports footer badgePos)
+      const footDesc = `Aurora Science CLI v2.2 · ${palLabel} · ${state.fontMode === "pixel" ? "8-BIT" : "Vector"} · ${dirLabel}`;
+      let footerLeftSvg = "";
+      if (hasBadge && state.badgePos === "footer") {
+        footerLeftSvg =
+          `<text x="${L}" y="140" font-size="11.5" fill="${tp.foot}" opacity="0.88" class="mono">▸▸</text>` +
+          renderSvgBadgeAt(L + 26, 136, 0.76) +
+          `<text x="${L + 42}" y="140" font-size="11.5" fill="${tp.foot}" opacity="0.88" class="mono">· ${escapeXml(footDesc)}</text>`;
+      } else {
+        footerLeftSvg = `<text x="${L}" y="140" font-size="11.5" fill="${tp.foot}" opacity="0.88" class="mono">▸▸ ${escapeXml(footDesc)}</text>`;
+      }
+
+      const pctCol = isCrit ? tp.pctCrit : tp.pctOk;
+
+      return `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Aurora Science CLI Statusline ${escapeXml(recipe)}">
+  <defs>
+    <linearGradient id="barGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="${c0}">
+        <animate attributeName="stop-color" values="${c0};${c1};${c2};${c0}" dur="5s" repeatCount="indefinite"/>
+      </stop>
+      <stop offset="50%" stop-color="${c1}">
+        <animate attributeName="stop-color" values="${c1};${c2};${c3};${c1}" dur="5s" repeatCount="indefinite"/>
+      </stop>
+      <stop offset="100%" stop-color="${c3}">
+        <animate attributeName="stop-color" values="${c3};${c0};${c1};${c3}" dur="5s" repeatCount="indefinite"/>
+      </stop>
+    </linearGradient>
+    <radialGradient id="ambientA" cx="18%" cy="18%" r="55%">
+      <stop offset="0%" stop-color="${c0}" stop-opacity="${isLight ? "0.14" : "0.16"}"/>
+      <stop offset="100%" stop-color="${c0}" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="ambientB" cx="85%" cy="82%" r="55%">
+      <stop offset="0%" stop-color="${c2}" stop-opacity="${isLight ? "0.12" : "0.15"}"/>
+      <stop offset="100%" stop-color="${c2}" stop-opacity="0"/>
+    </radialGradient>
+    <style>
+      .mono { font-family: "JetBrains Mono", "Cascadia Code", Consolas, "SFMono-Regular", monospace; }
+      .pulse-tip { animation: tipPulse 1.8s ease-in-out infinite; }
+      .spin-slow { animation: spinSlow 9s linear infinite; transform-box: fill-box; transform-origin: center; }
+      @keyframes tipPulse { 0%,100% { opacity: 0.45; } 50% { opacity: 1; } }
+      @keyframes spinSlow { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    </style>
+  </defs>
+
+  <rect x="1" y="1" width="${W - 2}" height="${H - 2}" rx="18" fill="${bgFill}" stroke="${bgFrame}" stroke-width="1.5"/>
+  <rect x="1" y="1" width="${W - 2}" height="${H - 2}" rx="18" fill="url(#ambientA)"/>
+  <rect x="1" y="1" width="${W - 2}" height="${H - 2}" rx="18" fill="url(#ambientB)"/>
+
+  <!-- Window dots & session pill -->
+  <circle cx="24" cy="24" r="4.5" fill="${c3}" opacity="0.72"/>
+  <circle cx="40" cy="24" r="4.5" fill="${c0}" opacity="0.72"/>
+  <circle cx="56" cy="24" r="4.5" fill="${c1}" opacity="0.72"/>
+  <line x1="20" y1="40" x2="${W - 20}" y2="40" stroke="${bgFrame}" stroke-width="1"/>
+  <rect x="${W - 118}" y="14" width="96" height="20" rx="10" fill="${pillBg}" stroke="${bgFrame}" stroke-width="1"/>
+  <text x="${W - 70}" y="28" text-anchor="middle" fill="${pillText}" font-size="11" class="mono">aurora-lab</text>
+
+  <!-- Row 1 -->
+  ${leftBadgeSvg}
+  <text x="${modelX.toFixed(1)}" y="69" font-size="14.5" class="mono">
+    <tspan fill="${tp.model}" font-weight="700">gemini-4-neon</tspan><tspan fill="${tp.suffix}">-cc-format </tspan><tspan fill="${tp.effort}" font-weight="700">xhigh</tspan>
+  </text>
+  ${midSepSvg}
+  <text x="${providerX.toFixed(1)}" y="69" font-size="14.5" fill="${tp.provider}" class="mono">Google</text>
+  ${rightBadgeSvg}
+  <text x="${R}" y="69" text-anchor="end" font-size="14.5" class="mono">
+    <tspan fill="${tp.tokens}" font-weight="700">51.40M</tspan><tspan fill="${tp.suffix}"> tokens</tspan>
+  </text>
+
+  <!-- Row 2 -->
+  <text x="${L}" y="103" font-size="14.5" class="mono">
+    <tspan fill="${tp.ctx}" font-weight="700">1M</tspan><tspan fill="${tp.suffix}"> Context</tspan>
+  </text>
+  ${litMark}
+  ${dimMark}
+  ${tipDot}
+  <text x="${barX + barW + 10}" y="103" font-size="14.5" class="mono">
+    <tspan fill="${pctCol}" font-weight="700">${clamped}%</tspan><tspan fill="${tp.sep}"> · </tspan><tspan fill="${tp.muted}">cache </tspan><tspan fill="${tp.cache}" font-weight="700">63%</tspan>
+  </text>
+  ${tpsSvg}
+  <text x="${R}" y="103" text-anchor="end" font-size="14.5" class="mono">${tpsTextSvg}</text>
+
+  <!-- Footer / Recipe -->
+  ${footerLeftSvg}
+  <text x="${R}" y="140" text-anchor="end" font-size="11.5" fill="${c0}" opacity="0.92" class="mono">${escapeXml(recipe)}</text>
+</svg>`;
+    }
+
+    function downloadAnimatedSvg() {
+      const svg = buildAnimatedSvgCard();
+      const blob = new Blob([svg], { type: "image/svg+xml;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `aurora-statusline-${state.bar}-${state.palette}.svg`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      const btn = document.getElementById("svgBtn");
+      clearTimeout(svgTimer);
+      btn.textContent = "✓ 已导出 SVG";
+      svgTimer = setTimeout(() => { btn.textContent = "导出 SVG 卡"; }, 1800);
+    }
+
+    // Event bindings
     document.getElementById("btnVec").onclick = () => setFontMode("vector");
     document.getElementById("btnPix").onclick = () => setFontMode("pixel");
+    document.getElementById("btnCanvasToggle").onclick = () => {
+      setCanvasTheme(state.canvasTheme === "light" ? "dark" : "light");
+    };
     document.getElementById("tabCmdPs").onclick = () => setCmdMode("ps");
     document.getElementById("tabCmdSh").onclick = () => setCmdMode("sh");
+    document.getElementById("tabCmdCli").onclick = () => setCmdMode("cli");
     document.getElementById("tabCmdCc").onclick = () => setCmdMode("cc");
+    document.getElementById("svgBtn").onclick = downloadAnimatedSvg;
+    document.getElementById("btnDemo").onclick = () => setDemoMode(!demoMode);
 
     for (const btn of document.querySelectorAll("[data-pct]")) {
       btn.onclick = () => {
+        if (demoMode) setDemoMode(false);
         state.pct = Number(btn.dataset.pct);
         state.tps = Number(btn.dataset.tps);
         document.getElementById("pctRange").value = state.pct;
         document.getElementById("pctVal").textContent = `${state.pct}%`;
         document.getElementById("tpsRange").value = state.tps;
         document.getElementById("tpsVal").textContent = `${state.tps}`;
+        renderAllVisibleNow();
       };
     }
 
     document.getElementById("pctRange").oninput = (e) => {
+      if (demoMode) setDemoMode(false);
       state.pct = Number(e.target.value);
       document.getElementById("pctVal").textContent = `${state.pct}%`;
+      renderAllVisibleNow();
     };
     document.getElementById("tpsRange").oninput = (e) => {
+      if (demoMode) setDemoMode(false);
       state.tps = Number(e.target.value);
       document.getElementById("tpsVal").textContent = `${state.tps}`;
+      renderAllVisibleNow();
     };
     document.getElementById("sizeRange").oninput = (e) => {
       document.documentElement.style.setProperty("--term-size", `${e.target.value}px`);
       document.getElementById("sizeVal").textContent = `${e.target.value}px`;
     };
+    document.getElementById("colsRange").oninput = (e) => {
+      state.cols = Number(e.target.value);
+      document.getElementById("colsVal").textContent = `${state.cols}列`;
+      const term = document.getElementById("wtTerm");
+      if (state.cols >= 110) {
+        term.style.maxWidth = "";
+        term.classList.remove("narrow-guide");
+      } else {
+        term.style.maxWidth = `${state.cols}ch`;
+        term.classList.add("narrow-guide");
+      }
+      renderStage();
+    };
+
+    const recipeInput = document.getElementById("recipeInput");
+    function tryApplyRecipeInput() {
+      const parsed = parseRecipe(recipeInput.value);
+      if (!parsed) {
+        recipeInput.classList.add("invalid");
+        return false;
+      }
+      recipeInput.classList.remove("invalid");
+      state.bar = parsed.bar;
+      state.barMode = parsed.barMode;
+      state.badge = parsed.badge;
+      state.badgePos = parsed.badgePos;
+      state.tpsMeter = parsed.tpsMeter;
+      state.mods = parsed.mods;
+      state.palette = parsed.palette;
+      setCanvasTheme(PALETTES[resolvedPaletteId(parsed.palette)].theme);
+      setFontMode(parsed.fontMode);
+      applyVisualSelection();
+      updateSummary();
+      return true;
+    }
+    recipeInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        tryApplyRecipeInput();
+        recipeInput.blur();
+      }
+    });
+    recipeInput.addEventListener("change", () => {
+      if (recipeInput.value.trim()) tryApplyRecipeInput();
+    });
 
     async function copyTextReliable(text) {
       if (navigator.clipboard && window.isSecureContext) {
@@ -1432,10 +2607,28 @@
       const m = state.cmdMode;
       const ok = await copyTextReliable(cmd);
       if (ok) {
-        btn.textContent = m === "ps" ? "✓ 已复制！粘进 PowerShell 运行" : (m === "sh" ? "✓ 已复制！粘进终端运行" : "✓ 已复制！粘进 Claude Code 回车");
-        setTimeout(() => updateSummary(), 2200);
+        clearTimeout(copyTimer);
+        btn.textContent = m === "ps"
+          ? "✓ 已复制 PowerShell 命令"
+          : (m === "sh" ? "✓ 已复制终端命令" : (m === "cli" ? "✓ 已复制 aurora 命令" : "✓ 已复制 /bar 命令"));
+        copyTimer = setTimeout(() => {
+          btn.textContent = copyButtonDefaultLabel(state.cmdMode);
+        }, 2000);
       } else {
         prompt("请复制单行命令：", cmd);
+      }
+    };
+
+    document.getElementById("copyRecipeBtn").onclick = async () => {
+      const btn = document.getElementById("copyRecipeBtn");
+      const code = encodeRecipe();
+      const ok = await copyTextReliable(code);
+      if (ok) {
+        clearTimeout(recipeTimer);
+        btn.textContent = "已复制";
+        recipeTimer = setTimeout(() => { btn.textContent = "复制"; }, 1600);
+      } else {
+        prompt("复制短配方码：", code);
       }
     };
 
@@ -1445,19 +2638,42 @@
       const url = location.href;
       const ok = await copyTextReliable(url);
       if (ok) {
+        clearTimeout(shareTimer);
         btn.textContent = "✓ 已复制直链";
-        setTimeout(() => (btn.textContent = "分享链接"), 2000);
+        shareTimer = setTimeout(() => { btn.textContent = "分享链接"; }, 2000);
       } else {
         prompt("复制这套搭配的直达链接：", url);
       }
     };
 
+    // Detect OS cleanly via userAgentData / userAgent
+    function detectInitialCmdMode() {
+      const plat = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.userAgent || "";
+      return /mac|linux|x11|cros/i.test(plat) && !/win/i.test(plat) ? "sh" : "ps";
+    }
+
+    // React live to OS light/dark changes when palette === "auto"
+    try {
+      const schemeMq = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)");
+      if (schemeMq) {
+        const onSchemeChange = () => {
+          if (state.palette === "auto") {
+            setCanvasTheme(PALETTES[resolvedPaletteId("auto")].theme);
+          }
+        };
+        if (schemeMq.addEventListener) schemeMq.addEventListener("change", onSchemeChange);
+        else if (schemeMq.addListener) schemeMq.addListener(onSchemeChange);
+      }
+    } catch {}
+
     loadFromUrlHash();
     buildGrids();
+    setPalette(state.palette);
     setFontMode(state.fontMode);
-    setCmdMode(navigator.platform && /mac|linux/i.test(navigator.platform) ? "sh" : "ps");
+    setCmdMode(detectInitialCmdMode());
+    checkFontLoaded();
     tick();
-    setInterval(tick, 100);
+    startLoop();
   </script>
 </body>
 </html>

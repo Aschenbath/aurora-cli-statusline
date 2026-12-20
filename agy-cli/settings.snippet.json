@@ -1,12 +1,13 @@
 {
+  "$comment": "Merge statusLine & title into ~/.gemini/antigravity-cli/settings.json (install.ps1 / install.sh auto-merges this safely). --no-warnings suppresses Node 22 SQLite ExperimentalWarning. Replace paths for macOS (/Users/<USER>/.gemini/antigravity-cli/...) or Linux (/home/<USER>/.gemini/antigravity-cli/...).",
   "statusLine": {
     "type": "command",
-    "command": "node C:\\Users\\<USER>\\.gemini\\antigravity-cli\\statusline.cjs",
+    "command": "node --no-warnings C:\\Users\\<USER>\\.gemini\\antigravity-cli\\statusline.cjs",
     "enabled": true
   },
   "title": {
     "type": "command",
-    "command": "node C:\\Users\\<USER>\\.gemini\\antigravity-cli\\title.cjs",
+    "command": "node --no-warnings C:\\Users\\<USER>\\.gemini\\antigravity-cli\\title.cjs",
     "enabled": true
   }
 }

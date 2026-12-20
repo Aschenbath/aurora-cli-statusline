@@ -1,0 +1,102 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  ubuntu:
+    name: Ubuntu (Verify, Tests & Shell)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Run repository contract & font verifier
+        run: python3 scripts/verify_all.py
+
+      - name: Run Python unit tests
+        run: python3 -m unittest discover -s tests -p "test_*.py" -v
+
+      - name: Run Node.js test suites
+        run: node --test tests/test_agy.mjs tests/test_cli_and_installers.mjs
+
+      - name: Check POSIX sh and bash syntax
+        run: bash -n install.sh && sh -n i.sh
+
+      - name: Lint shell scripts with shellcheck
+        run: shellcheck -S warning install.sh i.sh
+
+  windows:
+    name: Windows (PowerShell 5.1 & 7 Parser & Tests)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Validate PowerShell 5.1 installer syntax
+        shell: powershell
+        run: |
+          Write-Host "Checking with Windows PowerShell $($PSVersionTable.PSVersion)"
+          foreach ($file in @("install.ps1", "i.ps1")) {
+            $full = (Resolve-Path $file).Path
+            $tokens = $null
+            $errors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile($full, [ref]$tokens, [ref]$errors)
+            if ($errors -and $errors.Count -gt 0) {
+              Write-Host "PowerShell 5.1 parse errors in ${file}:" -ForegroundColor Red
+              $errors | ForEach-Object { Write-Host "  Line $($_.Extent.StartLineNumber): $($_.Message)" -ForegroundColor Red }
+              exit 1
+            }
+            Write-Host "PowerShell 5.1 syntax OK: $file"
+          }
+
+      - name: Validate PowerShell 7 installer syntax
+        shell: pwsh
+        run: |
+          Write-Host "Checking with PowerShell $($PSVersionTable.PSVersion)"
+          foreach ($file in @("install.ps1", "i.ps1")) {
+            $full = (Resolve-Path $file).Path
+            $tokens = $null
+            $errors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile($full, [ref]$tokens, [ref]$errors)
+            if ($errors -and $errors.Count -gt 0) {
+              Write-Host "PowerShell 7 parse errors in ${file}:" -ForegroundColor Red
+              $errors | ForEach-Object { Write-Host "  Line $($_.Extent.StartLineNumber): $($_.Message)" -ForegroundColor Red }
+              exit 1
+            }
+            Write-Host "PowerShell 7 syntax OK: $file"
+          }
+
+      - name: Run repository contract & font verifier
+        run: python scripts/verify_all.py
+
+      - name: Run Python unit tests
+        run: python -m unittest discover -s tests -p "test_*.py" -v
+
+      - name: Run Node.js test suites
+        run: node --test tests/test_agy.mjs tests/test_cli_and_installers.mjs
