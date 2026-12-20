@@ -3179,9 +3179,9 @@ function runDemo(args = [], prefsPath = resolvePrefsPath()) {
       ? Math.floor(colsArg)
       : Math.max(44, Math.min(116, Number(process.stdout.columns) || 96));
     const status = renderStatusline({
-      model: 'claude-opus-5-5',
+      model: 'Fable 5.2',
       effort: 'xhigh',
-      provider: 'AuroraLab',
+      provider: 'Anthropic',
       tokens: 1280000 + tick * 24000,
       max_tokens: 1000000,
       context_pct: d.pct,

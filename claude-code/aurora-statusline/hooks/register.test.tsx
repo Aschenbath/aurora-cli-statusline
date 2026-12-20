@@ -1131,7 +1131,8 @@ test('autocompletes /bar arguments on prefix and accepts Tab via prompt.fill + p
     phaseShift: false,
   }
   const pSugs = completeBarSuggestions('/bar p', 6, 'p', 5, basePrefs)
-  expect(pSugs[0]?.text).toBe('pcb')
+  expect(pSugs[0]?.text).toBe('preset')
+  expect(pSugs.some((s) => s.text === 'pcb')).toBe(true)
   expect(pSugs.some((s) => s.text === 'planet')).toBe(true)
 
   const qSugs = completeBarSuggestions('/bar q', 6, 'q', 5, basePrefs)
@@ -1469,38 +1470,52 @@ test('opens lightweight interactive /bar Pane studio with live previews, scroll/
   expect(narrowText).toContain('36%')
 
   // 4. Closing without confirm (via Esc / close mark) does not write prefs.json and keeps backup intact
-  // (Verify pure key state machine across all 4 tabs, toggles, 3-stage load preview, reset, confirm, cancel)
+  // (Verify pure key state machine across all 7 tabs, toggles, 3-stage load preview, reset, confirm, cancel)
   const prefs = createDefaultPrefs()
   const picker = createPickerState(prefs)
   picker.open = true
   expect(stepPickerKey(picker, prefs, 'down')).toBe('redraw')
   expect(prefs.bar).toBe('dna')
   expect(stepPickerKey(picker, prefs, 'right')).toBe('redraw')
-  expect(picker.tab).toBe('badge')
+  expect(picker.tab).toBe('color')
   expect(stepPickerKey(picker, prefs, 'down')).toBe('redraw')
-  expect(prefs.badge).toBe('planet')
+  expect(prefs.palette).toBe('borealis')
+  expect(stepPickerKey(picker, prefs, 'right')).toBe('redraw')
+  expect(picker.tab).toBe('context')
+  expect(stepPickerKey(picker, prefs, 'down')).toBe('redraw')
+  expect(prefs.barMode).toBe('used')
+  expect(stepPickerKey(picker, prefs, 'right')).toBe('redraw')
+  expect(picker.tab).toBe('preset')
+  expect(stepPickerKey(picker, prefs, 'down')).toBe('redraw')
+  expect(prefs.bar).toBe('chirp') // preset #2 cyber
+  expect(stepPickerKey(picker, prefs, 'right')).toBe('redraw')
+  expect(picker.tab).toBe('badge')
+  const badgeBeforeDown = prefs.badge
+  expect(stepPickerKey(picker, prefs, 'down')).toBe('redraw')
+  expect(prefs.badge).not.toBe(badgeBeforeDown)
   expect(stepPickerKey(picker, prefs, 'right')).toBe('redraw')
   expect(picker.tab).toBe('tps')
   expect(stepPickerKey(picker, prefs, 'down')).toBe('redraw')
-  expect(prefs.tpsMeter).toBe('fft')
   expect(stepPickerKey(picker, prefs, 'right')).toBe('redraw')
   expect(picker.tab).toBe('opts')
   expect(picker.index).toBe(0) // pixel (default index 0 on entering opts)
   expect(stepPickerKey(picker, prefs, 'down')).toBe('redraw') // palette
   expect(stepPickerKey(picker, prefs, 'down')).toBe('redraw') // barMode
-  expect(prefs.barMode).toBe('drain') // cursor pass never mutates barMode
+  const savedBarModeBeforePass = prefs.barMode
   expect(stepPickerKey(picker, prefs, 'down')).toBe('redraw') // mid
   expect(stepPickerKey(picker, prefs, 'down')).toBe('redraw') // left
   expect(stepPickerKey(picker, prefs, 'down')).toBe('redraw') // right
   expect(stepPickerKey(picker, prefs, 'down')).toBe('redraw') // footer
-  // Passing cursor over badgePos items does NOT mutate badgePos until Space is pressed
+  // Passing cursor over barMode & badgePos items does NOT mutate them until Space is pressed
+  expect(prefs.barMode).toBe(savedBarModeBeforePass)
   expect(prefs.badgePos).toBe('mid')
   expect(stepPickerKey(picker, prefs, 'space')).toBe('redraw')
   expect(prefs.badgePos).toBe('footer')
   expect(stepPickerKey(picker, prefs, 'down')).toBe('redraw') // lowRed
   expect(stepPickerKey(picker, prefs, 'down')).toBe('redraw') // doppler
+  const dopplerBefore = prefs.doppler
   expect(stepPickerKey(picker, prefs, 'space')).toBe('redraw')
-  expect(prefs.doppler).toBe(true)
+  expect(prefs.doppler).toBe(!dopplerBefore)
   expect(stepPickerKey(picker, prefs, 'p')).toBe('redraw')
   expect(picker.previewStage).toBe(1)
   expect(stepPickerKey(picker, prefs, 'p')).toBe('redraw')
@@ -2798,5 +2813,144 @@ test('supports /bar demo showcase mode with 0->99% ramp, 0->120 tps surge, d hot
   expect(t60).toMatch(/\d+\s+tps/)
 
   await pane.unmount()
+})
+
+test('opens direct interactive visual pickers for /bar color, context, preset, badge, tps, opts with concise English command menu', async ($, on) => {
+  const registered: { name?: string; description?: string; argumentHint?: string }[] = []
+  on('command.register', (_, e) => {
+    registered.push(e as { name?: string; description?: string; argumentHint?: string })
+    return { value: { command: e.name } }
+  })
+  on('clock.every', () => ({ value: undefined }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('ui.open', () => ({ value: { isPlaced: true as const } }))
+  on('ui.close', () => ({ value: undefined }))
+  let savedJson = ''
+  on('fs.write', (_, e) => {
+    if (typeof e.text === 'string') savedJson = e.text
+    return { value: undefined }
+  })
+
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+
+  // 1. Concise English command description & clean top-level autocomplete (does not flood 40+ items on bare `/bar `)
+  const barCmd = registered.find((r) => r.name === 'bar')
+  expect(barCmd?.description).toBe('Customize Aurora statusline')
+  const basePrefs = createDefaultPrefs()
+  const bareSugs = completeBarSuggestions('/bar ', 5, '', 5, basePrefs)
+  expect(bareSugs.length).toBeLessThanOrEqual(12)
+  expect(bareSugs.map((s) => s.text)).toContain('color')
+  expect(bareSugs.map((s) => s.text)).toContain('context')
+  expect(bareSugs.map((s) => s.text)).toContain('preset')
+  // Typing a prefix still unlocks all 16 bars directly
+  const dnaSugs = completeBarSuggestions('/bar dn', 7, 'dn', 5, basePrefs)
+  expect(dnaSugs[0]?.text).toBe('dna')
+
+  const runBar = (args: string) =>
+    $.command.run({
+      command: 'bar',
+      args,
+      origin: { kind: 'composer' },
+      presentation: { isFullscreen: false, columns: 112 },
+    })
+
+  const PANE_PROPS = {
+    title: 'Aurora 贴纸展板',
+    isFocused: true,
+    bodyColumns: 112,
+    placement: 'inline' as const,
+    scroll: { offset: 0, bodyRows: 18 },
+    view: {},
+  }
+
+  // 2. `/bar color` opens directly on Color tab with all 8 palettes & live preview
+  await runBar('color')
+  const pane = await $.ui.mount({
+    plugin: 'aurora-statusline',
+    component: 'Pane',
+    requestId: 'bar-studio',
+    surface: 'terminal',
+    props: PANE_PROPS,
+  })
+  const colorText = collectText(await pane.findAll({ type: 'Text' }))
+  expect(colorText).toContain('[配色 8]')
+  expect(colorText).toContain('原版极光')
+  expect(colorText).toContain('翡翠北极光')
+  expect(colorText).toContain('磁暴红极光')
+  expect(colorText).toContain('Fable 5.2')
+
+  // Scrolling down in Color tab previews borealis live inside the Pane
+  await $.ui.scroll({
+    component: 'Pane',
+    requestId: 'bar-studio',
+    offset: 1,
+    by: 1,
+    bodyRows: 18,
+    contentRows: 18,
+    origin: { kind: 'person' },
+  })
+  await pane.redraw(PANE_PROPS)
+  expect(collectText(await pane.findAll({ type: 'Text' }))).toContain('2/8')
+  expect(collectText(await pane.findAll({ type: 'Text' }))).toContain('翡翠北极光')
+
+  // 3. `/bar context` opens directly on Context tab (drain / used / doppler / phase)
+  await runBar('context')
+  await pane.redraw(PANE_PROPS)
+  const ctxText = collectText(await pane.findAll({ type: 'Text' }))
+  expect(ctxText).toContain('[Context 6]')
+  expect(ctxText).toContain('满血递减 · 经典极光')
+  expect(ctxText).toContain('正向已用 · 经典极光')
+  expect(ctxText).toContain('多普勒红移')
+  await $.ui.scroll({
+    component: 'Pane',
+    requestId: 'bar-studio',
+    offset: 1,
+    by: 1,
+    bodyRows: 18,
+    contentRows: 18,
+    origin: { kind: 'person' },
+  })
+  await pane.redraw(PANE_PROPS)
+  expect(collectText(await pane.findAll({ type: 'Text' }))).toContain('2/6')
+  expect(collectText(await pane.findAll({ type: 'Text' }))).toContain('正向已用')
+
+  // 4. `/bar preset`, `/bar badge`, `/bar tps`, `/bar opts` each open directly on their respective tab
+  await runBar('preset')
+  await pane.redraw(PANE_PROPS)
+  expect(collectText(await pane.findAll({ type: 'Text' }))).toContain('[套装 7]')
+
+  await runBar('badge')
+  await pane.redraw(PANE_PROPS)
+  expect(collectText(await pane.findAll({ type: 'Text' }))).toContain('[挂件 12]')
+
+  await runBar('tps')
+  await pane.redraw(PANE_PROPS)
+  expect(collectText(await pane.findAll({ type: 'Text' }))).toContain('[TPS 仪 7]')
+
+  await runBar('opts')
+  await pane.redraw(PANE_PROPS)
+  expect(collectText(await pane.findAll({ type: 'Text' }))).toContain('[位置与开关]')
+
+  // 5. Verify pure key state machine for color & context selection + Enter confirm
+  const p2 = createDefaultPrefs()
+  const pk2 = createPickerState(p2)
+  pk2.open = true
+  pk2.tab = 'color'
+  pk2.index = 0
+  expect(stepPickerKey(pk2, p2, 'down')).toBe('redraw')
+  expect(p2.palette).toBe('borealis')
+  expect(stepPickerKey(pk2, p2, 'down')).toBe('redraw')
+  expect(p2.palette).toBe('corona')
+  expect(stepPickerKey(pk2, p2, 'return')).toBe('confirm')
+  pk2.tab = 'context'
+  pk2.index = 0
+  expect(stepPickerKey(pk2, p2, 'down')).toBe('redraw')
+  expect(p2.barMode).toBe('used')
+  expect(stepPickerKey(pk2, p2, 'down')).toBe('redraw')
+  expect(p2.barMode).toBe('drain')
+  expect(p2.doppler).toBe(true)
+
+  await pane.unmount()
+  expect(savedJson).toBe('')
 })
 

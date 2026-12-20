@@ -2089,11 +2089,11 @@
 
       document.getElementById("line1Left").innerHTML =
         leftBadge +
-        `<span style="color:${tp.model};font-weight:700">gemini-4-neon</span>` +
-        (compact ? "" : `<span style="color:${tp.suffix}">-cc-format</span>`) +
+        `<span style="color:${tp.model};font-weight:700">Fable</span>` +
+        (compact ? "" : `<span style="color:${tp.suffix}"> 5.2</span>`) +
         `<span class="sp"></span>` +
         `<span style="color:${tp.effort};font-weight:700">xhigh</span>` +
-        midSep + `<span style="color:${tp.provider}">Google</span>`;
+        midSep + `<span style="color:${tp.provider}">Anthropic</span>`;
 
       document.getElementById("line1Right").innerHTML =
         rightBadge +
@@ -2334,7 +2334,7 @@
       const renderSvgBadgeAt = (cx, cy, scale = 1) =>
         `<g transform="translate(${cx.toFixed(1)} ${cy.toFixed(1)}) scale(${scale})"><g class="spin-slow" fill="none" stroke="${badgeCol}" stroke-width="1.4"><ellipse rx="9" ry="3.5" transform="rotate(-30)"/><ellipse rx="9" ry="3.5" transform="rotate(30)"/><circle r="2" fill="${badgeCol}" stroke="none"/></g></g>`;
 
-      const modelEffortChars = "gemini-4-neon-cc-format xhigh".length; // 29
+      const modelEffortChars = "Fable 5.2 xhigh".length; // 15
       const modelEffortW = modelEffortChars * charW;
       let curX = L;
       let leftBadgeSvg = "";
@@ -2445,10 +2445,10 @@
   <!-- Row 1 -->
   ${leftBadgeSvg}
   <text x="${modelX.toFixed(1)}" y="69" font-size="14.5" class="mono">
-    <tspan fill="${tp.model}" font-weight="700">gemini-4-neon</tspan><tspan fill="${tp.suffix}">-cc-format </tspan><tspan fill="${tp.effort}" font-weight="700">xhigh</tspan>
+    <tspan fill="${tp.model}" font-weight="700">Fable</tspan><tspan fill="${tp.suffix}"> 5.2 </tspan><tspan fill="${tp.effort}" font-weight="700">xhigh</tspan>
   </text>
   ${midSepSvg}
-  <text x="${providerX.toFixed(1)}" y="69" font-size="14.5" fill="${tp.provider}" class="mono">Google</text>
+  <text x="${providerX.toFixed(1)}" y="69" font-size="14.5" fill="${tp.provider}" class="mono">Anthropic</text>
   ${rightBadgeSvg}
   <text x="${R}" y="69" text-anchor="end" font-size="14.5" class="mono">
     <tspan fill="${tp.tokens}" font-weight="700">51.40M</tspan><tspan fill="${tp.suffix}"> tokens</tspan>

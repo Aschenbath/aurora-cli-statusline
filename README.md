@@ -14,7 +14,7 @@
   <img src="https://img.shields.io/badge/CLIs-Claude%20Code%20%7C%20Codex%20%7C%20agy%20%7C%20stdin-89b4fa.svg" alt="Supported CLIs" />
   <img src="https://img.shields.io/badge/Vol.1%2B2-16%20Bars%20%C2%B7%2012%20Badges%20%C2%B7%207%20TPS%20%C2%B7%207%20Palettes-e0a8f8.svg" alt="Vol.2 Complete Collection" />
   <img src="https://img.shields.io/badge/Glyphs-1%2C430%20Dual--Bank%20(Vector%20%2B%208--BIT)-fab387.svg" alt="Custom Dual-Bank PUA Font" />
-  <img src="https://img.shields.io/badge/Tests-80%2F80%20Passing-a6e3a1.svg" alt="All 80 Tests Passing" />
+  <img src="https://img.shields.io/badge/Tests-81%2F81%20Passing-a6e3a1.svg" alt="All 81 Tests Passing" />
   <a href="https://aschenbath.github.io/aurora-cli-statusline/studio/">
     <img src="https://img.shields.io/badge/Online%20Studio-v2.2%20Live-94e2d5.svg" alt="Online Interactive Studio" />
   </a>
@@ -92,12 +92,12 @@ curl -fsSL https://aschenbath.github.io/aurora-cli-statusline/i.sh | sh -s -- --
 
 | 高频场景 | Claude Code 会话内（零 Token） | 任意终端 / Codex / `agy` 通用 |
 | --- | --- | --- |
-| **实时试戴展板 / 查看现状** | `/bar` | `aurora` / `aurora status` |
+| **实时试戴展板 / 分类直达选择器** | `/bar` · `/bar color` · `/bar context` · `/bar preset` · `/bar badge` · `/bar tps`（回车弹出可视化预览列表，像 `/theme` 一样上下键实时试看） | `aurora` / `aurora status` |
 | **一键演示（0→99% + 0→120 tps）** | `/bar` 展板按 `d`（或 `/bar demo`） | `aurora demo` |
 | **零重启切矢量 ↔ 8-BIT 像素** | `/bar pixel` · `/bar vector`（展板按 `v`） | `aurora pixel` · `aurora vector` |
-| **一键套用 7 套精选主题** | `/bar preset <lab\|cyber\|swiss\|bio\|retro\|morph\|zen>` | `aurora preset retro` |
-| **切换 7 套极光色板 / 明暗自适应** | `/bar palette <aurora\|borealis\|corona\|glacier\|sakura\|mono\|latte\|auto>` | `aurora palette borealis` |
-| **切换进度条方向（数字始终显示已用 %）** | `/bar fill drain`（满血能量条）· `/bar fill used`（正向已用） | `aurora fill used` / `aurora drain` |
+| **一键套用 7 套精选主题** | `/bar preset`（可视选择）或 `/bar preset <lab\|cyber\|swiss\|bio\|retro\|morph\|zen>` | `aurora preset retro` |
+| **切换 7 套极光色板 / 明暗自适应** | `/bar color`（可视选择）或 `/bar color <aurora\|borealis\|corona\|glacier\|sakura\|mono\|latte\|auto>` | `aurora palette borealis` |
+| **切换 Context 方向/红移/相变** | `/bar context`（可视选择）或 `/bar fill drain\|used` | `aurora fill used` / `aurora drain` |
 | **收藏个人方案 & 分享短配方码** | `/bar save work` · `/bar use work` · `/bar code` · `/bar <配方码>` | `aurora save work` · `aurora use work` · `aurora code` |
 | **一键自检 / 自动修补 / 启停单端** | `/bar doctor` | `aurora doctor [--fix]` · `aurora on\|off claude\|codex\|agy` |
 | **无痛升级 / 彻底干净卸载** | — | `aurora update` · `aurora uninstall`（保留配置加 `--keep-prefs`） |

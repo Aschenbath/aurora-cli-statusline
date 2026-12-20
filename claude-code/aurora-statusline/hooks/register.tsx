@@ -228,7 +228,7 @@ type AnimState = {
   savePrefsChain: Promise<void>
 }
 
-type PickerTab = 'bar' | 'badge' | 'tps' | 'opts'
+type PickerTab = 'bar' | 'color' | 'context' | 'preset' | 'badge' | 'tps' | 'opts'
 
 type PickerState = {
   open: boolean
@@ -313,13 +313,82 @@ export function sampleDemoTelemetry(tick: number): DemoSample {
 }
 
 const BAR_PANE_ID = 'bar-studio'
-const PICKER_TABS: readonly PickerTab[] = ['bar', 'badge', 'tps', 'opts']
+const PICKER_TABS: readonly PickerTab[] = ['bar', 'color', 'context', 'preset', 'badge', 'tps', 'opts']
 const PICKER_TAB_LABELS: Record<PickerTab, string> = {
   bar: '进度条 16',
-  badge: '小挂件 12',
+  color: '配色 8',
+  context: 'Context 6',
+  preset: '套装 7',
+  badge: '挂件 12',
   tps: 'TPS 仪 7',
   opts: '位置与开关',
 }
+const PICKER_TAB_SHORT_LABELS: Record<PickerTab, string> = {
+  bar: '条',
+  color: '配色',
+  context: 'Ctx',
+  preset: '套装',
+  badge: '挂件',
+  tps: 'TPS',
+  opts: '开关',
+}
+const PICKER_CONTEXT_ITEMS: readonly {
+  readonly id: string
+  readonly barMode: BarMode
+  readonly doppler: boolean
+  readonly phaseShift: boolean
+  readonly label: string
+  readonly desc: string
+}[] = [
+  {
+    id: 'drain',
+    barMode: 'drain',
+    doppler: false,
+    phaseShift: false,
+    label: '满血递减 · 经典极光',
+    desc: '0% 全亮、越用越少，数字显示已用 %（默认）',
+  },
+  {
+    id: 'used',
+    barMode: 'used',
+    doppler: false,
+    phaseShift: false,
+    label: '正向已用 · 经典极光',
+    desc: '用了多少亮多少，未亮段保留暗影轨道',
+  },
+  {
+    id: 'drain-doppler',
+    barMode: 'drain',
+    doppler: true,
+    phaseShift: false,
+    label: '满血递减 · 多普勒红移',
+    desc: '能量递减 + 随用量 0% 蓝移 → 50% 翠金 → 80%+ 深红',
+  },
+  {
+    id: 'used-doppler',
+    barMode: 'used',
+    doppler: true,
+    phaseShift: false,
+    label: '正向已用 · 多普勒红移',
+    desc: '正向填充 + 随上下文用量自动光谱红移',
+  },
+  {
+    id: 'drain-phase',
+    barMode: 'drain',
+    doppler: false,
+    phaseShift: true,
+    label: '满血递减 · 物理相变',
+    desc: '能量递减 + 低载曲速 → 中载眼图 → 高载引力波',
+  },
+  {
+    id: 'used-phase',
+    barMode: 'used',
+    doppler: false,
+    phaseShift: true,
+    label: '正向已用 · 物理相变',
+    desc: '正向填充 + 随上下文负载自动切换物理形态',
+  },
+]
 const PICKER_PREVIEW_STAGES: readonly {
   readonly pct: number
   readonly tps: number
@@ -343,8 +412,8 @@ const PICKER_OPTS_ITEMS: readonly {
   { kind: 'toggle', key: 'pixel', label: '8-BIT 像素画风', desc: '零重启热切 8-BIT 像素 ↔ 矢量原版（快捷键 v）' },
   { kind: 'palette', key: 'palette', label: '色彩主题色板', desc: 'Space 轮换 aurora / borealis / corona / glacier / sakura / mono / latte / auto' },
   { kind: 'barMode', key: 'barMode', label: '进度条填充方向', desc: 'Space 切换 drain（满血递减）↔ used（正向已用）' },
-  { kind: 'pos', key: 'mid', label: '挂件位置 · 强度与供应商之间', desc: 'Space 选中 mid（默认：xhigh · 挂件 · Google）' },
-  { kind: 'pos', key: 'left', label: '挂件位置 · 模型名最左侧', desc: 'Space 选中 left（挂件 · gemini-4-neon）' },
+  { kind: 'pos', key: 'mid', label: '挂件位置 · 强度与供应商之间', desc: 'Space 选中 mid（默认：xhigh · 挂件 · Anthropic）' },
+  { kind: 'pos', key: 'left', label: '挂件位置 · 模型名最左侧', desc: 'Space 选中 left（挂件 · Fable 5.2）' },
   { kind: 'pos', key: 'right', label: '挂件位置 · Token 计数左侧', desc: 'Space 选中 right（挂件 · 51.40M tokens）' },
   { kind: 'pos', key: 'footer', label: '挂件位置 · 底部会话模式栏', desc: 'Space 选中 footer（SessionMode 代理行）' },
   { kind: 'toggle', key: 'lowRed', label: '残血红橙呼吸告警', desc: '上下文 ≥80% 自动变暖红脉冲' },
@@ -727,6 +796,16 @@ const PALETTE_LABELS: Record<PalettePref, string> = {
   mono: '月光银盐',
   latte: '白昼浅底',
   auto: '自动跟随',
+}
+const PALETTE_DESCS: Record<PalettePref, string> = {
+  aurora: '经典极光 · 翡翠青绿 → 海蓝 → 珊瑚金',
+  borealis: '极地绿幕 · 薄荷翠绿 → 青蓝 → 冰青',
+  corona: '日冕磁暴 · 鎏金琥珀 → 炽橙 → 品红',
+  glacier: '极夜冰川 · 冰晶天蓝 → 靛蓝 → 寒银',
+  sakura: '夜樱星云 · 柔樱绯粉 → 紫罗兰 → 星蓝',
+  mono: '月光银盐 · 纯净银白 → 雾灰 → 冷白',
+  latte: '浅色晨曦 · 浅色终端专用高对比配色',
+  auto: '自动跟随 · 依终端深浅背景自动切换',
 }
 
 export function normalizePalettePref(raw: unknown): PalettePref | null {
@@ -1370,88 +1449,102 @@ export function completeBarSuggestions(
   }
 
   const pushComboClauses = (): void => {
-    pushOpt('fill', `进度条填充方向（当前：${barMode} · drain/used）`)
-    pushOpt('badge', `切换科学徽章 / 位置（当前：${prefs.badge}/${prefs.badgePos}）`)
-    pushOpt('tps', `切换 TPS 示波仪（当前：${prefs.tpsMeter}）`)
-    pushOpt('palette', `切换色板主题（当前：${pal}）`)
-    pushOpt('red', `≥80% 残血告警开关（当前：${prefs.lowRed ? '开' : '关'}）`)
-    pushOpt('doppler', `多普勒红移光谱（当前：${prefs.doppler ? '开' : '关'}）`)
-    pushOpt('phase', `物理相变模式（当前：${prefs.phaseShift ? '开' : '关'}）`)
-    pushOpt('cycle', `满载自动换肤（当前：${prefs.cycle ? '开' : '关'}）`)
-    pushOpt('pixel', `8-BIT 像素画风（当前：${prefs.pixel ? '像素 ✓' : '矢量'}，零重启热切）`)
-    pushOpt('vector', `矢量科学原版（当前：${!prefs.pixel ? '矢量 ✓' : '像素'}，零重启热切）`)
-    pushOpt('telemetry', `物理相位微语义（当前：${telemetry ? '开' : '关'}）`)
-    pushOpt('taskbar', `任务栏进度环配置（当前：${taskbar ? '开' : '关'}）`)
-    pushOpt('pos', `徽章位置（当前：${prefs.badgePos}）`)
+    pushOpt('color', `Color palette (${pal})`)
+    pushOpt('context', `Context bar mode (${barMode})`)
+    pushOpt('fill', `Bar direction: drain / used (${barMode})`)
+    pushOpt('badge', `Badge & position (${prefs.badge}/${prefs.badgePos})`)
+    pushOpt('tps', `TPS meter (${prefs.tpsMeter})`)
+    pushOpt('palette', `Color palette (${pal})`)
+    pushOpt('red', `Low-context red alert (${prefs.lowRed ? 'on' : 'off'})`)
+    pushOpt('doppler', `Doppler redshift (${prefs.doppler ? 'on' : 'off'})`)
+    pushOpt('phase', `Phase-shift morph (${prefs.phaseShift ? 'on' : 'off'})`)
+    pushOpt('cycle', `Auto-cycle style at 95% (${prefs.cycle ? 'on' : 'off'})`)
+    pushOpt('pixel', `8-BIT pixel style${prefs.pixel ? ' ✓' : ''}`)
+    pushOpt('vector', `Vector style${!prefs.pixel ? ' ✓' : ''}`)
+    pushOpt('telemetry', `Micro-telemetry (${telemetry ? 'on' : 'off'})`)
+    pushOpt('taskbar', `Taskbar progress ring (${taskbar ? 'on' : 'off'})`)
+    pushOpt('pos', `Badge position (${prefs.badgePos})`)
   }
 
   if (priorArgs.length === 0) {
-    pushOpt('demo', '一键演示：0%→99% 拉满 + 0→120 tps 飙升全展示')
-    for (const style of BAR_ORDER) {
-      pushOpt(style, `进度条 · ${BAR_LABELS[style]}${prefs.bar === style ? ' ✓' : ''}`)
-    }
-    pushOpt('fill', `进度条填充方向（当前：${barMode} · drain/used）`)
-    pushOpt('drain', `满血递减能量条（0% 全亮，越用越少${barMode === 'drain' ? ' ✓' : ''}）`)
-    pushOpt('used', `正向已用进度条（用了多少亮多少${barMode === 'used' ? ' ✓' : ''}）`)
-    pushOpt('pixel', `8-BIT 像素画风（当前：${prefs.pixel ? '像素 ✓' : '矢量'}，零重启热切）`)
-    pushOpt('vector', `矢量科学原版（当前：${!prefs.pixel ? '矢量 ✓' : '像素'}，零重启热切）`)
-    pushOpt('palette', `切换色板主题（当前：${pal} · aurora/borealis/corona/glacier/sakura/mono/latte/auto）`)
-    pushOpt('preset', '一键套用设计师精选套装（lab / cyber / swiss / bio / retro / morph / zen）')
-    pushOpt('save', '将当前皮肤存为收藏槽（/bar save <名称>）')
-    pushOpt('use', `套用已保存的收藏槽（当前 ${Object.keys(savedMap).length} 个）`)
-    pushOpt('code', '查看当前短配方码（可直接 /bar <短配方码> 分享复用）')
-    pushOpt('random', '盲盒摇号：随机组合一套科学皮肤')
-    pushOpt('next', '进度条 · 顺切下一个样式')
-    pushOpt('cycle', `满载自动换肤（当前：${prefs.cycle ? '开' : '关'}）`)
-    pushOpt('badge', `切换科学徽章 / 位置（当前：${prefs.badge}/${prefs.badgePos}）`)
-    pushOpt('tps', `切换 TPS 示波仪（当前：${prefs.tpsMeter}）`)
-    pushOpt('red', `≥80% 残血告警开关（当前：${prefs.lowRed ? '开' : '关'}）`)
-    pushOpt('doppler', `多普勒红移光谱（当前：${prefs.doppler ? '开' : '关'}）`)
-    pushOpt('phase', `物理相变模式（当前：${prefs.phaseShift ? '开' : '关'}）`)
-    pushOpt('telemetry', `物理相位微语义（当前：${telemetry ? '开' : '关'}）`)
-    pushOpt('taskbar', `任务栏进度环 OSC 9;4（当前：${taskbar ? '开' : '关'}）`)
-    pushOpt('doctor', '字形与配置健康自检（排查方块 □ 问题）')
-    pushOpt('status', '查看当前贴纸配置')
-    pushOpt('reset', '恢复默认贴纸配置')
-    for (const b of BADGE_ORDER) {
-      if (b === 'off') continue
-      pushOpt(b, `快捷切徽章 · ${BADGE_LABELS[b]}${prefs.badge === b ? ' ✓' : ''}`)
+    // Clean, concise top-level command suite (matches Claude Code built-in commands)
+    pushOpt('color', `Choose color palette (${pal})`)
+    pushOpt('context', `Choose context bar mode (${barMode})`)
+    pushOpt('preset', 'Choose a curated preset kit')
+    pushOpt('badge', `Choose statusline badge (${prefs.badge})`)
+    pushOpt('tps', `Choose TPS speed meter (${prefs.tpsMeter})`)
+    pushOpt('demo', 'Run live 0→99% & TPS showcase')
+    pushOpt('pixel', `Switch to 8-BIT pixel style${prefs.pixel ? ' ✓' : ''}`)
+    pushOpt('vector', `Switch to vector style${!prefs.pixel ? ' ✓' : ''}`)
+    pushOpt('opts', 'Configure badge position & switches')
+    pushOpt('doctor', 'Check font & config health')
+    pushOpt('reset', 'Reset statusline to defaults')
+
+    // Direct style/badge/flag shortcuts appear once the user starts typing a prefix
+    if (prefix.length > 0) {
+      for (const style of BAR_ORDER) {
+        pushOpt(style, `Bar · ${BAR_LABELS[style]}${prefs.bar === style ? ' ✓' : ''}`)
+      }
+      pushOpt('fill', `Bar direction: drain / used (${barMode})`)
+      pushOpt('drain', `Drain remaining energy bar${barMode === 'drain' ? ' ✓' : ''}`)
+      pushOpt('used', `Forward used-progress bar${barMode === 'used' ? ' ✓' : ''}`)
+      pushOpt('palette', `Choose color palette (${pal})`)
+      pushOpt('save', 'Save current setup to a slot')
+      pushOpt('use', `Load a saved slot (${Object.keys(savedMap).length})`)
+      pushOpt('code', 'Show shareable recipe code')
+      pushOpt('random', 'Randomize bar, badge & meter')
+      pushOpt('next', 'Cycle to next bar style')
+      pushOpt('cycle', `Auto-cycle style at 95% (${prefs.cycle ? 'on' : 'off'})`)
+      pushOpt('red', `Low-context red alert (${prefs.lowRed ? 'on' : 'off'})`)
+      pushOpt('doppler', `Doppler redshift (${prefs.doppler ? 'on' : 'off'})`)
+      pushOpt('phase', `Phase-shift morph (${prefs.phaseShift ? 'on' : 'off'})`)
+      pushOpt('telemetry', `Micro-telemetry (${telemetry ? 'on' : 'off'})`)
+      pushOpt('taskbar', `Taskbar progress ring (${taskbar ? 'on' : 'off'})`)
+      pushOpt('status', 'Show current statusline config')
+      for (const b of BADGE_ORDER) {
+        if (b === 'off') continue
+        pushOpt(b, `Badge · ${BADGE_LABELS[b]}${prefs.badge === b ? ' ✓' : ''}`)
+      }
     }
   } else {
     const last = priorArgs[priorArgs.length - 1]!
     const prev = priorArgs.length >= 2 ? priorArgs[priorArgs.length - 2]! : null
 
-    if (last === 'fill' || last === 'barmode') {
-      pushOpt('drain', `满血递减能量条（0% 全亮，越用越少${barMode === 'drain' ? ' ✓' : ''}）`)
-      pushOpt('used', `正向已用进度条（用了多少亮多少${barMode === 'used' ? ' ✓' : ''}）`)
+    if (last === 'fill' || last === 'barmode' || last === 'context' || last === 'ctx') {
+      pushOpt('drain', `Drain remaining energy bar${barMode === 'drain' ? ' ✓' : ''}`)
+      pushOpt('used', `Forward used-progress bar${barMode === 'used' ? ' ✓' : ''}`)
+      if (last === 'context' || last === 'ctx') {
+        pushOpt('doppler', `Doppler redshift (${prefs.doppler ? 'on' : 'off'})`)
+        pushOpt('phase', `Phase-shift morph (${prefs.phaseShift ? 'on' : 'off'})`)
+      }
     } else if (last === 'badge') {
       for (const b of BADGE_ORDER) {
-        pushOpt(b, `徽章 · ${BADGE_LABELS[b]}${prefs.badge === b ? ' ✓' : ''}`)
+        pushOpt(b, `Badge · ${BADGE_LABELS[b]}${prefs.badge === b ? ' ✓' : ''}`)
       }
       for (const pos of BADGE_POS_ORDER) {
-        pushOpt(pos, `徽章位置 · ${BADGE_POS_LABELS[pos]}${prefs.badgePos === pos ? ' ✓' : ''}`)
+        pushOpt(pos, `Position · ${BADGE_POS_LABELS[pos]}${prefs.badgePos === pos ? ' ✓' : ''}`)
       }
     } else if (prev === 'badge' && (BADGE_ORDER as readonly string[]).includes(last)) {
       for (const pos of BADGE_POS_ORDER) {
-        pushOpt(pos, `徽章位置 · ${BADGE_POS_LABELS[pos]}${prefs.badgePos === pos ? ' ✓' : ''}`)
+        pushOpt(pos, `Position · ${BADGE_POS_LABELS[pos]}${prefs.badgePos === pos ? ' ✓' : ''}`)
       }
       pushComboClauses()
     } else if (prev === 'badge' && (BADGE_POS_ORDER as readonly string[]).includes(last)) {
       for (const b of BADGE_ORDER) {
-        pushOpt(b, `徽章 · ${BADGE_LABELS[b]}${prefs.badge === b ? ' ✓' : ''}`)
+        pushOpt(b, `Badge · ${BADGE_LABELS[b]}${prefs.badge === b ? ' ✓' : ''}`)
       }
       pushComboClauses()
     } else if (last === 'pos') {
       for (const pos of BADGE_POS_ORDER) {
-        pushOpt(pos, `徽章位置 · ${BADGE_POS_LABELS[pos]}${prefs.badgePos === pos ? ' ✓' : ''}`)
+        pushOpt(pos, `Position · ${BADGE_POS_LABELS[pos]}${prefs.badgePos === pos ? ' ✓' : ''}`)
       }
     } else if (last === 'tps') {
       for (const m of TPS_METER_ORDER) {
-        pushOpt(m, `TPS 示波仪 · ${TPS_METER_LABELS[m]}${prefs.tpsMeter === m ? ' ✓' : ''}`)
+        pushOpt(m, `TPS · ${TPS_METER_LABELS[m]}${prefs.tpsMeter === m ? ' ✓' : ''}`)
       }
     } else if (last === 'palette' || last === 'color') {
       for (const p of PALETTE_PREF_ORDER) {
-        pushOpt(p, `色板 · ${PALETTE_LABELS[p]}${pal === p ? ' ✓' : ''}`)
+        pushOpt(p, `${PALETTE_LABELS[p]}${pal === p ? ' ✓' : ''}`)
       }
     } else if (last === 'preset' || last === 'theme') {
       for (const kit of PRESET_KITS) {
@@ -1459,7 +1552,7 @@ export function completeBarSuggestions(
       }
     } else if (last === 'use' || last === 'load') {
       for (const [name, slot] of Object.entries(savedMap)) {
-        pushOpt(name, `收藏槽 · ${encodeRecipeCode(slot)}`)
+        pushOpt(name, `Slot · ${encodeRecipeCode(slot)}`)
       }
     } else if (BOOL_SWITCH_CMDS.has(last)) {
       const curOn =
@@ -1476,11 +1569,11 @@ export function completeBarSuggestions(
                   : last === 'telemetry'
                     ? telemetry
                     : taskbar
-      pushOpt('on', `开启${curOn ? ' ✓' : ''}`)
-      pushOpt('off', `关闭${!curOn ? ' ✓' : ''}`)
+      pushOpt('on', `Enable${curOn ? ' ✓' : ''}`)
+      pushOpt('off', `Disable${!curOn ? ' ✓' : ''}`)
     } else if (priorArgs.length === 1 && (BADGE_ORDER as readonly string[]).includes(last)) {
       for (const pos of BADGE_POS_ORDER) {
-        pushOpt(pos, `徽章位置 · ${BADGE_POS_LABELS[pos]}${prefs.badgePos === pos ? ' ✓' : ''}`)
+        pushOpt(pos, `Position · ${BADGE_POS_LABELS[pos]}${prefs.badgePos === pos ? ' ✓' : ''}`)
       }
       pushComboClauses()
     } else if (last !== 'save') {
@@ -2929,13 +3022,47 @@ export function createPickerState(prefs: ThemePrefs): PickerState {
 
 function pickerItemCount(tab: PickerTab): number {
   if (tab === 'bar') return BAR_ORDER.length
+  if (tab === 'color') return PALETTE_PREF_ORDER.length
+  if (tab === 'context') return PICKER_CONTEXT_ITEMS.length
+  if (tab === 'preset') return PRESET_KITS.length
   if (tab === 'badge') return BADGE_ORDER.length
   if (tab === 'tps') return TPS_METER_ORDER.length
   return PICKER_OPTS_ITEMS.length
 }
 
+function findMatchingContextIndex(prefs: ThemePrefs): number {
+  const exact = PICKER_CONTEXT_ITEMS.findIndex(
+    (item) =>
+      item.barMode === prefs.barMode &&
+      item.doppler === prefs.doppler &&
+      item.phaseShift === prefs.phaseShift,
+  )
+  if (exact >= 0) return exact
+  if (prefs.phaseShift) {
+    return prefs.barMode === 'used' ? 5 : 4
+  }
+  if (prefs.doppler) {
+    return prefs.barMode === 'used' ? 3 : 2
+  }
+  return prefs.barMode === 'used' ? 1 : 0
+}
+
+function findMatchingPresetIndex(prefs: ThemePrefs): number {
+  const idx = PRESET_KITS.findIndex(
+    (kit) =>
+      kit.prefs.bar === prefs.bar &&
+      kit.prefs.badge === prefs.badge &&
+      kit.prefs.tpsMeter === prefs.tpsMeter &&
+      kit.prefs.pixel === prefs.pixel,
+  )
+  return idx >= 0 ? idx : 0
+}
+
 function pickerSelectedIndexForTab(tab: PickerTab, prefs: ThemePrefs): number {
   if (tab === 'bar') return Math.max(0, BAR_ORDER.indexOf(prefs.bar))
+  if (tab === 'color') return Math.max(0, PALETTE_PREF_ORDER.indexOf(prefs.palette))
+  if (tab === 'context') return findMatchingContextIndex(prefs)
+  if (tab === 'preset') return findMatchingPresetIndex(prefs)
   if (tab === 'badge') return Math.max(0, BADGE_ORDER.indexOf(prefs.badge))
   if (tab === 'tps') return Math.max(0, TPS_METER_ORDER.indexOf(prefs.tpsMeter))
   return 0
@@ -2959,6 +3086,19 @@ function applyPickerCursorPreview(picker: PickerState, prefs: ThemePrefs): void 
       prefs.bar = nextBar
       prefs.phaseShift = false
     }
+  } else if (picker.tab === 'color') {
+    const nextPal = PALETTE_PREF_ORDER[picker.index]
+    if (nextPal) prefs.palette = nextPal
+  } else if (picker.tab === 'context') {
+    const nextCtx = PICKER_CONTEXT_ITEMS[picker.index]
+    if (nextCtx) {
+      prefs.barMode = nextCtx.barMode
+      prefs.doppler = nextCtx.doppler
+      prefs.phaseShift = nextCtx.phaseShift
+    }
+  } else if (picker.tab === 'preset') {
+    const kit = PRESET_KITS[picker.index]
+    if (kit) Object.assign(prefs, kit.prefs)
   } else if (picker.tab === 'badge') {
     const nextBadge = BADGE_ORDER[picker.index]
     if (nextBadge) prefs.badge = nextBadge
@@ -3055,12 +3195,20 @@ export function stepPickerKey(
   if (key === 'f' || key === 'F') {
     prefs.barMode = prefs.barMode === 'used' ? 'drain' : 'used'
     picker.demoAutoCycle = false
+    if (picker.tab === 'context') {
+      picker.index = pickerSelectedIndexForTab('context', prefs)
+      clampPickerScroll(picker)
+    }
     return 'redraw'
   }
   if (key === 'c' || key === 'C') {
     const idx = DARK_PALETTE_CYCLE.indexOf(prefs.palette)
     prefs.palette = DARK_PALETTE_CYCLE[(idx + 1) % DARK_PALETTE_CYCLE.length]!
     picker.demoAutoCycle = false
+    if (picker.tab === 'color') {
+      picker.index = pickerSelectedIndexForTab('color', prefs)
+      clampPickerScroll(picker)
+    }
     return 'redraw'
   }
   if (key === 'd' || key === 'D') {
@@ -3117,14 +3265,15 @@ async function openBarStudio(
   prefs: ThemePrefs,
   picker: PickerState,
   startDemo = false,
+  initialTab: PickerTab = 'bar',
 ): Promise<boolean> {
   if (!picker.open) {
     await syncPrefsFromDisk($, anim, prefs, picker, true)
     picker.backup = clonePrefs(prefs)
   }
   picker.committed = false
-  picker.tab = 'bar'
-  picker.index = Math.max(0, BAR_ORDER.indexOf(prefs.bar))
+  picker.tab = initialTab
+  picker.index = pickerSelectedIndexForTab(initialTab, prefs)
   picker.scroll = 0
   clampPickerScroll(picker)
   picker.previewStage = 0
@@ -3559,8 +3708,8 @@ function registerBarCommandOnce($: EngineInterface, anim: AnimState): void {
   $.command
     .register({
       name: 'bar',
-      description: '打开交互式科学贴纸展板（按 v 零重启切 8-BIT 像素/矢量），或单行组合命令 / 方向 / 色板 / 收藏槽 / 短配方码',
-      argumentHint: '[fill drain|used | palette <色板> | pixel|vector | <风格> badge <挂件> tps <仪表> | save/use <名> | code | <配方码>]',
+      description: 'Customize Aurora statusline',
+      argumentHint: '[color | context | preset | badge | tps | demo]',
       immediate: true,
       isTerminalOnly: true,
     })
@@ -3764,7 +3913,9 @@ export const register: Register = (on) => {
     const picked = suggestions[0]!
     const afterCursor = box.text.slice(box.cursor)
     const needsSpace =
-      (picked.text === 'fill' ||
+      (picked.text === 'color' ||
+        picked.text === 'context' ||
+        picked.text === 'fill' ||
         picked.text === 'badge' ||
         picked.text === 'pos' ||
         picked.text === 'tps' ||
@@ -3815,9 +3966,12 @@ export const register: Register = (on) => {
     }
 
     const TOP_LEVEL_CMDS: readonly string[] = [
+      'bar',
       'demo',
       'showcase',
       ...BAR_ORDER,
+      'context',
+      'ctx',
       'fill',
       'drain',
       'used',
@@ -3828,6 +3982,7 @@ export const register: Register = (on) => {
       'color',
       'preset',
       'theme',
+      'opts',
       'save',
       'use',
       'code',
@@ -3855,7 +4010,7 @@ export const register: Register = (on) => {
 
     const tokens = rawArgs.replace(/[\r\n;]+/g, ' ').trim().split(/\s+/).filter(Boolean)
 
-    // Single-token inspection commands (with unique prefix support)
+    // Single-token interactive selectors & inspection commands (with unique prefix support)
     if (tokens.length === 1 && !tokens[0]!.includes('=') && !/^[vp]:/i.test(tokens[0]!)) {
       const singleCmd = resolveUniqueBarPrefix(tokens[0]!, TOP_LEVEL_CMDS) ?? tokens[0]!
       if (singleCmd === 'list' || singleCmd === 'help' || singleCmd === 'status') {
@@ -3888,11 +4043,22 @@ export const register: Register = (on) => {
           ),
         }
       }
-      if (singleCmd === 'preset' || tokens[0] === 'presets' || singleCmd === 'theme' || tokens[0] === 'themes') {
-        return { text: formatPresetList() }
+      if (singleCmd === 'bar') {
+        await envReady
+        const opened = await openBarStudio($, anim, live, prefs, picker, false, 'bar')
+        if (opened) return {}
+        return {
+          text: formatPrefsSummary(
+            resolveEffectivePrefs(prefs, anim.projectOverride),
+            anim.colorFgBg,
+            getAnimThemeEnv(anim),
+          ),
+        }
       }
       if (singleCmd === 'palette' || singleCmd === 'color') {
         await envReady
+        const opened = await openBarStudio($, anim, live, prefs, picker, false, 'color')
+        if (opened) return {}
         return {
           text: formatPaletteList(
             resolveEffectivePrefs(prefs, anim.projectOverride),
@@ -3901,8 +4067,53 @@ export const register: Register = (on) => {
           ),
         }
       }
-      if (singleCmd === 'fill') {
+      if (singleCmd === 'context' || singleCmd === 'ctx' || singleCmd === 'fill') {
+        await envReady
+        const opened = await openBarStudio($, anim, live, prefs, picker, false, 'context')
+        if (opened) return {}
         return { text: formatFillList(resolveEffectivePrefs(prefs, anim.projectOverride)) }
+      }
+      if (singleCmd === 'preset' || tokens[0] === 'presets' || singleCmd === 'theme' || tokens[0] === 'themes') {
+        await envReady
+        const opened = await openBarStudio($, anim, live, prefs, picker, false, 'preset')
+        if (opened) return {}
+        return { text: formatPresetList() }
+      }
+      if (singleCmd === 'badge') {
+        await envReady
+        const opened = await openBarStudio($, anim, live, prefs, picker, false, 'badge')
+        if (opened) return {}
+        return {
+          text: formatPrefsSummary(
+            resolveEffectivePrefs(prefs, anim.projectOverride),
+            anim.colorFgBg,
+            getAnimThemeEnv(anim),
+          ),
+        }
+      }
+      if (singleCmd === 'tps') {
+        await envReady
+        const opened = await openBarStudio($, anim, live, prefs, picker, false, 'tps')
+        if (opened) return {}
+        return {
+          text: formatPrefsSummary(
+            resolveEffectivePrefs(prefs, anim.projectOverride),
+            anim.colorFgBg,
+            getAnimThemeEnv(anim),
+          ),
+        }
+      }
+      if (singleCmd === 'opts' || singleCmd === 'pos') {
+        await envReady
+        const opened = await openBarStudio($, anim, live, prefs, picker, false, 'opts')
+        if (opened) return {}
+        return {
+          text: formatPrefsSummary(
+            resolveEffectivePrefs(prefs, anim.projectOverride),
+            anim.colorFgBg,
+            getAnimThemeEnv(anim),
+          ),
+        }
       }
       if (singleCmd === 'code') {
         const eff = resolveEffectivePrefs(prefs, anim.projectOverride)
@@ -4164,11 +4375,29 @@ export const register: Register = (on) => {
           unknown.push(rawTok)
           i += 1
         }
-      } else if (cmd === 'fill') {
+      } else if (cmd === 'fill' || cmd === 'context' || cmd === 'ctx') {
         const modeArg = tokens[i + 1]
         if (modeArg) {
-          applyKeyValue('fill', modeArg, `${rawTok} ${modeArg}`)
-          i += 2
+          const resolvedMode = resolveUniqueBarPrefix(modeArg, ['drain', 'used', 'doppler', 'phase']) ?? modeArg
+          if (resolvedMode === 'drain' || resolvedMode === 'used') {
+            applyKeyValue('fill', resolvedMode, `${rawTok} ${modeArg}`)
+            i += 2
+          } else if (resolvedMode === 'doppler') {
+            prefs.doppler = true
+            prefs.phaseShift = false
+            clearOverrideKeys('doppler', 'phaseShift')
+            changed = true
+            i += 2
+          } else if (resolvedMode === 'phase') {
+            prefs.phaseShift = true
+            prefs.doppler = false
+            clearOverrideKeys('phaseShift', 'doppler')
+            changed = true
+            i += 2
+          } else {
+            applyKeyValue('fill', modeArg, `${rawTok} ${modeArg}`)
+            i += 2
+          }
         } else {
           unknown.push(rawTok)
           i += 1
@@ -4461,16 +4690,19 @@ export const register: Register = (on) => {
       ))
 
     // 1. Header + Tabs + Common Commands Cheatsheet Row
+    const useFullTabLabels = cols >= 84
+    const tabGap = cols >= 96 ? '  ' : ' '
     const tabNodes = PICKER_TABS.map((t, idx) => {
       const active = t === picker.tab
-      const label = active ? `[${PICKER_TAB_LABELS[t]}]` : ` ${PICKER_TAB_LABELS[t]} `
+      const tabTitle = useFullTabLabels ? PICKER_TAB_LABELS[t] : PICKER_TAB_SHORT_LABELS[t]
+      const label = active ? `[${tabTitle}]` : ` ${tabTitle} `
       return (
         <Text
           color={active ? rgbHex(paneFocusAccent) : rgbHex(paneTabInactive)}
           weight={active ? 'semibold' : undefined}
           wrap="clip"
         >
-          {idx > 0 ? '  ' : ''}
+          {idx > 0 ? tabGap : ''}
           {label}
         </Text>
       )
@@ -4553,6 +4785,187 @@ export const register: Register = (on) => {
             {renderPlainSpans(barSpans)}
             <Text color={rgbHex(paneDim)} wrap="clip">
               {' '.repeat(tailPad)}
+            </Text>
+          </Box>
+        )
+      }
+
+      if (tab === 'color') {
+        const pId = PALETTE_PREF_ORDER[idx]!
+        const active = pId === prefs.palette
+        const mark = active ? '✓' : ' '
+        const resolvedForRow = resolvePaletteId(pId, anim.colorFgBg, getAnimThemeEnv(anim))
+        const rowPal = PALETTES[resolvedForRow]
+        const swatchStops: readonly Rgb[] = [
+          rowPal.barStops[0] ?? rowPal.teal,
+          rowPal.barStops[1] ?? rowPal.blue,
+          rowPal.barStops[2] ?? rowPal.green,
+          rowPal.barStops[3] ?? rowPal.orange,
+          rowPal.barTip,
+        ]
+        const slugW = 10
+        const labelW = cellW >= 68 ? 14 : 12
+        const barW = cellW >= 82 ? 12 : cellW >= 62 ? 8 : 0
+        const swatchW = 11
+        const usedW = 4 + swatchW + slugW + labelW + (barW > 0 ? barW + 2 : 0)
+        const descRoom = Math.max(0, cellW - usedW)
+        const slug = padDisplay(truncateDisplay(pId, slugW - 1), slugW)
+        const label = padDisplay(truncateDisplay(PALETTE_LABELS[pId], labelW - 1), labelW)
+        const descRaw =
+          pId === 'auto'
+            ? `${PALETTE_DESCS[pId]}（当前 → ${PALETTE_LABELS[resolvedForRow]}）`
+            : PALETTE_DESCS[pId]
+        const descText = descRoom > 0 ? padDisplay(truncateDisplay(descRaw, descRoom), descRoom) : ''
+        const sampleBar =
+          barW > 0
+            ? buildBarSpans(
+                previewPct,
+                barW,
+                phase,
+                prefs.bar,
+                false,
+                false,
+                false,
+                prefs.pixel,
+                rowPal,
+                prefs.barMode,
+              )
+            : null
+        return (
+          <Box flexDirection="row" width={cellW} flexShrink={0}>
+            <Text color={ptrColor} weight={focused ? 'semibold' : undefined} wrap="clip">
+              {pointer}
+            </Text>
+            <Text color={active ? rgbHex(pal.effortFg) : rgbHex(paneDim)} weight={active ? 'semibold' : undefined} wrap="clip">
+              {mark}{' '}
+            </Text>
+            {swatchStops.map((rgb) => (
+              <Text color={rgbHex(rgb)} wrap="clip">
+                {'● '}
+              </Text>
+            ))}
+            <Text color={rgbHex(paneDim)} wrap="clip">
+              {' '}
+            </Text>
+            <Text color={slugColor} weight={focused ? 'semibold' : undefined} wrap="clip">
+              {slug}
+            </Text>
+            <Text color={nameColor} weight={focused ? 'semibold' : undefined} wrap="clip">
+              {label}
+            </Text>
+            {sampleBar ? renderPlainSpans(sampleBar) : null}
+            {sampleBar ? (
+              <Text color={rgbHex(paneDim)} wrap="clip">
+                {'  '}
+              </Text>
+            ) : null}
+            <Text color={focused ? rgbHex(paneMuted) : rgbHex(paneDim)} wrap="clip">
+              {descText}
+            </Text>
+          </Box>
+        )
+      }
+
+      if (tab === 'context') {
+        const ctxItem = PICKER_CONTEXT_ITEMS[idx]!
+        const active =
+          ctxItem.barMode === prefs.barMode &&
+          ctxItem.doppler === prefs.doppler &&
+          ctxItem.phaseShift === prefs.phaseShift
+        const mark = active ? '✓' : ' '
+        const barW = cellW >= 78 ? 14 : cellW >= 58 ? 10 : 8
+        const labelW = cellW >= 78 ? 24 : cellW >= 58 ? 20 : 16
+        const usedW = 4 + barW + 2 + labelW
+        const descRoom = Math.max(0, cellW - usedW)
+        const label = padDisplay(truncateDisplay(ctxItem.label, labelW - 1), labelW)
+        const descText = descRoom > 0 ? padDisplay(truncateDisplay(ctxItem.desc, descRoom), descRoom) : ''
+        const sampleBar = buildBarSpans(
+          previewPct,
+          barW,
+          phase,
+          prefs.bar,
+          prefs.lowRed,
+          ctxItem.doppler,
+          ctxItem.phaseShift,
+          prefs.pixel,
+          pal,
+          ctxItem.barMode,
+        )
+        return (
+          <Box flexDirection="row" width={cellW} flexShrink={0}>
+            <Text color={ptrColor} weight={focused ? 'semibold' : undefined} wrap="clip">
+              {pointer}
+            </Text>
+            <Text color={active ? rgbHex(pal.effortFg) : rgbHex(paneDim)} weight={active ? 'semibold' : undefined} wrap="clip">
+              {mark}{' '}
+            </Text>
+            {renderPlainSpans(sampleBar)}
+            <Text color={rgbHex(paneDim)} wrap="clip">
+              {'  '}
+            </Text>
+            <Text color={nameColor} weight={focused ? 'semibold' : undefined} wrap="clip">
+              {label}
+            </Text>
+            <Text color={focused ? rgbHex(paneMuted) : rgbHex(paneDim)} wrap="clip">
+              {descText}
+            </Text>
+          </Box>
+        )
+      }
+
+      if (tab === 'preset') {
+        const kit = PRESET_KITS[idx]!
+        const active =
+          kit.prefs.bar === prefs.bar &&
+          kit.prefs.badge === prefs.badge &&
+          kit.prefs.tpsMeter === prefs.tpsMeter &&
+          kit.prefs.pixel === prefs.pixel
+        const mark = active ? '✓' : ' '
+        const kitBadge = kit.prefs.badge === 'off' ? '• ' : padDisplay(buildBadgeGlyph(kit.prefs.badge, anim.atomPhase, kit.prefs.pixel), 2)
+        const kitBadgeCol = kit.prefs.badge === 'off' ? paneDim : badgeColor(kit.prefs.badge, pal)
+        const idW = 8
+        const nameW = cellW >= 78 ? 16 : 14
+        const barW = cellW >= 74 ? 12 : 8
+        const usedW = 7 + idW + nameW + 3 + barW + 2
+        const descRoom = Math.max(0, cellW - usedW)
+        const sampleBar = buildBarSpans(
+          previewPct,
+          barW,
+          phase,
+          kit.prefs.bar,
+          kit.prefs.lowRed,
+          kit.prefs.doppler,
+          kit.prefs.phaseShift,
+          kit.prefs.pixel,
+          pal,
+          prefs.barMode,
+        )
+        return (
+          <Box flexDirection="row" width={cellW} flexShrink={0}>
+            <Text color={ptrColor} weight={focused ? 'semibold' : undefined} wrap="clip">
+              {pointer}
+            </Text>
+            <Text color={active ? rgbHex(pal.effortFg) : rgbHex(paneDim)} weight={active ? 'semibold' : undefined} wrap="clip">
+              {mark}{' '}
+            </Text>
+            <Text color={rgbHex(pal.yellow)} weight="semibold" wrap="clip">
+              {`${idx + 1}. `}
+            </Text>
+            <Text color={slugColor} weight={focused ? 'semibold' : undefined} wrap="clip">
+              {padDisplay(truncateDisplay(kit.id, idW - 1), idW)}
+            </Text>
+            <Text color={nameColor} weight={focused ? 'semibold' : undefined} wrap="clip">
+              {padDisplay(truncateDisplay(kit.name, nameW - 1), nameW)}
+            </Text>
+            <Text color={rgbHex(kitBadgeCol)} wrap="clip">
+              {kitBadge}{' '}
+            </Text>
+            {renderPlainSpans(sampleBar)}
+            <Text color={rgbHex(paneDim)} wrap="clip">
+              {'  '}
+            </Text>
+            <Text color={focused ? rgbHex(paneMuted) : rgbHex(paneDim)} wrap="clip">
+              {descRoom > 0 ? padDisplay(truncateDisplay(kit.desc, descRoom), descRoom) : ''}
             </Text>
           </Box>
         )
@@ -4718,9 +5131,11 @@ export const register: Register = (on) => {
       )
     }
 
+    const singleColTab = picker.tab === 'color' || picker.tab === 'context' || picker.tab === 'preset'
+    const useTwoColGrid = wideGrid && !singleColTab
     const listRows = []
-    const end = wideGrid ? total : Math.min(total, picker.scroll + PICKER_VIEW_ROWS)
-    if (wideGrid) {
+    const end = useTwoColGrid ? total : Math.min(total, picker.scroll + PICKER_VIEW_ROWS)
+    if (useTwoColGrid) {
       const leftCount =
         picker.tab === 'bar' ? 8 : picker.tab === 'badge' ? 7 : picker.tab === 'opts' ? 7 : 8
       for (let r = 0; r < PICKER_VIEW_ROWS; r += 1) {
@@ -4779,9 +5194,9 @@ export const register: Register = (on) => {
       }
     }
 
-    const moreAbove = !wideGrid && picker.scroll > 0 ? '↑' : ' '
-    const moreBelow = !wideGrid && end < total ? '↓' : ' '
-    const scrollPrefix = wideGrid ? `${picker.index + 1}/${total}` : `${moreAbove}${moreBelow} ${picker.index + 1}/${total}`
+    const moreAbove = !useTwoColGrid && picker.scroll > 0 ? '↑' : ' '
+    const moreBelow = !useTwoColGrid && end < total ? '↓' : ' '
+    const scrollPrefix = useTwoColGrid ? `${picker.index + 1}/${total}` : `${moreAbove}${moreBelow} ${picker.index + 1}/${total}`
     const scrollHint = `${scrollPrefix}   ${prefs.pixel ? '8-BIT 像素' : '矢量原版'} · ${PALETTE_LABELS[prefs.palette]} · ${BAR_MODE_LABELS[prefs.barMode]} · ${previewLabel}`
 
     // 3. Full Live 2-Line StatusLine Preview with narrow-pane adaptive degradation
@@ -4795,10 +5210,10 @@ export const register: Register = (on) => {
     const prevLeftReserve = usePrevLeft ? prevBadgeW + 1 : 0
     const prevRightReserve = usePrevRight ? prevBadgeW + 3 : 0
     const plannedPrev1 = planLine1(
-      cols >= 62 ? 'gemini-4-neon-cc-format' : 'gemini-4-neon',
+      'Fable 5.2',
       'xhigh',
       prevEffortSpan,
-      'Google',
+      'Anthropic',
       '51.40M',
       Math.max(20, cols - prevLeftReserve - prevRightReserve),
       cols < 54 ? 1 : 2,
