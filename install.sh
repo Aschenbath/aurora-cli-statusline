@@ -233,7 +233,7 @@ resolve_prefs_path() {
   if [[ -n "$ov" ]]; then
     if [[ "$ov" == "~" ]]; then
       ov="$HOME"
-    elif [[ "$ov" == "~/"* ]]; then
+    elif [[ "$ov" == \~/* ]]; then
       ov="${HOME}/${ov#\~/}"
     fi
     printf '%s' "$ov"
