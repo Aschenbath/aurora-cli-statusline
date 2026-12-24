@@ -30,7 +30,7 @@
 
 <br />
 
-<img src="./assets/hero-statusline.gif" alt="Aurora Science StatusLine Hero" width="860" />
+<img src="./assets/hero-statusline.webp" alt="Aurora Science StatusLine Hero" width="860" />
 
 </div>
 
@@ -141,28 +141,28 @@ curl -fsSL https://aschenbath.github.io/aurora-cli-statusline/i.sh | sh -s -- --
 | **零占宽物理相位微语义** | Prompt Cache 5 分钟余温提示（240–300s 琥珀、>300s 降温暗灰）、思考/工具/卡顿微色温、并行子代理 `×N` 轻标；全端多级窄屏退化，窄至 20–30 列零折行 |
 | **三端同步 + 通用渲染协议** | Claude Code / Codex CLI / `agy` CLI 实时共享 `prefs.json` 与项目级白名单 `.aurora.json`；附带 `aurora render` 标准 stdin JSON → 2 行 ANSI 协议，轻松接入 Gemini CLI / OpenCode / tmux |
 
-> 全部展示动图均基于真实 Windows Terminal（One Half Dark + 半透明胶片壁纸）背景渲染，所见即所得。
+> 全部展示动图均基于真实 `ScienceLabBar.ttf` + `AuroraMono` 字形以 **2× Retina（1720px 宽）24-bit 无损动态 WebP** 渲染，零 256 色抖动与缩放发虚，所见即所得（可用 `python scripts/render_showcase_assets.py` 一键重绘）。
 
 ### 1. 原生 `/bar` 交互式实时预览展板
 
 <p align="center">
-  <img src="./assets/bar-studio-tui.gif" alt="Native Claude Code /bar Interactive Live-Preview Studio Pane" width="860" />
+  <img src="./assets/bar-studio-tui.webp" alt="Native Claude Code /bar Interactive Live-Preview Studio Pane" width="860" />
 </p>
 
-### 2. 6 套暗底极光光谱色板同屏对比（按 `c` 一键切换）
+### 2. 7 套极光光谱色板同屏对比（6 暗底 + 白昼浅底 `latte`，按 `c` 一键切换）
 
 <p align="center">
-  <img src="./assets/aurora-palettes.gif" alt="6 Dark Aurora Spectrum Palettes Side-by-Side Live Comparison" width="860" />
+  <img src="./assets/aurora-palettes.webp" alt="7 Aurora Spectrum Palettes Side-by-Side Live Comparison" width="860" />
 </p>
 
 ### 3. 矢量 ↔ 8-BIT 像素双字库零重启热切 & 三端同步
 
 <p align="center">
-  <img src="./assets/vector-vs-pixel.gif" alt="Vector Science vs 8-BIT Pixel Science" width="860" />
+  <img src="./assets/vector-vs-pixel.webp" alt="Vector Science vs 8-BIT Pixel Science" width="860" />
 </p>
 
 <p align="center">
-  <img src="./assets/three-cli-sync.gif" alt="Three CLI Unified StatusLine Sync" width="860" />
+  <img src="./assets/three-cli-sync.webp" alt="Three CLI Unified StatusLine Sync" width="860" />
 </p>
 
 <details>
@@ -170,20 +170,20 @@ curl -fsSL https://aschenbath.github.io/aurora-cli-statusline/i.sh | sh -s -- --
 
 <p align="center">
   <b>Vol.1 经典 6 款进度条（矢量 & 8-BIT 像素）</b><br />
-  <img src="./assets/studio-bars-vector.gif" alt="Vol.1 6 Science Context Bars - Vector Edition" width="860" /><br />
-  <img src="./assets/studio-bars-pixel.gif" alt="Vol.1 6 Science Context Bars - 8-BIT Pixel Edition" width="860" />
+  <img src="./assets/studio-bars-vector.webp" alt="Vol.1 6 Science Context Bars - Vector Edition" width="860" /><br />
+  <img src="./assets/studio-bars-pixel.webp" alt="Vol.1 6 Science Context Bars - 8-BIT Pixel Edition" width="860" />
 </p>
 
 <p align="center">
   <b>Vol.2 新增 10 款进度条（矢量 & 8-BIT 像素）</b><br />
-  <img src="./assets/vol2-bars-vector.gif" alt="Vol.2 10 New Science Context Bars - Vector Edition" width="860" /><br />
-  <img src="./assets/vol2-bars-pixel.gif" alt="Vol.2 10 New Science Context Bars - 8-BIT Pixel Edition" width="860" />
+  <img src="./assets/vol2-bars-vector.webp" alt="Vol.2 10 New Science Context Bars - Vector Edition" width="860" /><br />
+  <img src="./assets/vol2-bars-pixel.webp" alt="Vol.2 10 New Science Context Bars - 8-BIT Pixel Edition" width="860" />
 </p>
 
 <p align="center">
   <b>Vol.1 & Vol.2 全部 12 款旋转挂件 + 7 款实时 TPS 仪表</b><br />
-  <img src="./assets/badges-meters.gif" alt="Vol.1 6 Science Badges and 4 Live TPS Meters" width="860" /><br />
-  <img src="./assets/vol2-badges-meters.gif" alt="Vol.2 6 New Science Badges and 3 New TPS Meters" width="860" />
+  <img src="./assets/badges-meters.webp" alt="Vol.1 6 Science Badges and 4 Live TPS Meters" width="860" /><br />
+  <img src="./assets/vol2-badges-meters.webp" alt="Vol.2 6 New Science Badges and 3 New TPS Meters" width="860" />
 </p>
 
 </details>
