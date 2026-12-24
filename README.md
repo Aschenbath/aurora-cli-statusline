@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="./assets/logo.png" alt="Aurora Science Atomic Nucleus Logo" width="96" />
+<img src="./assets/logo.png" alt="Aurora Science CLI Statusline" width="96" height="96" />
 
 # Aurora Science CLI Statusline v2.2
 

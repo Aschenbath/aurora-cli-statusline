@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" role="img">
+<title>Aurora Science · CLI Statusline</title>
+<rect x="0" y="0" width="16" height="16" rx="3.5" fill="#101624"/><g transform="translate(1 4) scale(1)"><g shape-rendering="crispEdges">
+<path fill="#74a9ff" d="M10 0h2v1H10ZM9 4h1v1H9ZM8 5h2v1H8ZM8 6h2v1H8ZM9 7h1v1H9Z"/>
+<path fill="#95f8da" d="M3 1h4v1H3ZM2 2h2v1H2ZM1 3h2v1H1ZM1 4h2v1H1ZM1 5h2v1H1ZM1 6h2v1H1ZM5 6h1v1H5ZM2 7h4v1H2Z"/>
+<path fill="#7be9ed" d="M7 1h1v1H7ZM6 5h2v1H6ZM6 6h1v1H6Z"/>
+<path fill="#72c1fa" d="M9 1h2v1H9ZM7 2h1v1H7ZM7 3h1v1H7Z"/>
+<path fill="#75d9ff" d="M8 2h2v1H8ZM8 3h2v1H8ZM7 4h2v1H7Z"/>
+<path fill="#8a9eff" d="M10 7h2v1H10Z"/>
+<path fill="#d4b6ff" d="M13 7h1v1H13Z"/>
+</g></g>
+</svg>

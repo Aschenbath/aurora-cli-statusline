@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1029" height="575" viewBox="113 343 1029 575" role="img">
+<title>Aurora Science · CLI Statusline</title>
+<defs>
+  <linearGradient id="a1" gradientUnits="userSpaceOnUse" x1="210" y1="330" x2="1015" y2="826">
+    <stop offset="26%" stop-color="#00937e"/>
+    <stop offset="32%" stop-color="#009d97"/>
+    <stop offset="46%" stop-color="#0287b7"/>
+    <stop offset="55%" stop-color="#0852a5"/>
+    <stop offset="64%" stop-color="#12369b"/>
+    <stop offset="76%" stop-color="#3563d0"/>
+    <stop offset="100%" stop-color="#5656d7"/>
+  </linearGradient>
+  <linearGradient id="a2" gradientUnits="userSpaceOnUse" x1="275" y1="677" x2="891" y2="356">
+    <stop offset="0%" stop-color="#00937e"/>
+    <stop offset="16%" stop-color="#009a92"/>
+    <stop offset="47%" stop-color="#148dbc"/>
+    <stop offset="73%" stop-color="#227be2"/>
+    <stop offset="100%" stop-color="#4958d0"/>
+  </linearGradient>
+</defs>
+<path fill="url(#a1)" d="M113 730C113 560 303 391 488 391C581 391 650 433 697 508C719 543 734 585 744 629C774 761 805 836 887 836H1038V906H817C728 906 671 858 646 758C634 710 641 663 631 618C609 519 555 453 473 453C360 453 242 614 242 730L241 743H114Z"/>
+<path fill="url(#a2)" d="M113 730C113 846 196 918 324 918C581 918 741 676 898 343L752 407C642 615 503 853 355 853C284 853 242 803 242 730L230 709H124Z"/>
+<path fill="#9055d6" d="M1072 836h70v70h-70z"/>
+</svg>

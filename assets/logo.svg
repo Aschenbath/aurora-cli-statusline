@@ -1,72 +1,26 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Aurora Science Atomic Nucleus Logo">
-  <defs>
-    <radialGradient id="bgGlow" cx="36%" cy="30%" r="74%">
-      <stop offset="0%" stop-color="#282c3f"/>
-      <stop offset="56%" stop-color="#1b1e2c"/>
-      <stop offset="100%" stop-color="#131520"/>
-    </radialGradient>
-    <radialGradient id="coreHalo" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#b4e8f8" stop-opacity="0.62"/>
-      <stop offset="40%" stop-color="#94e2d5" stop-opacity="0.24"/>
-      <stop offset="100%" stop-color="#b4befe" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="coreSphere" cx="36%" cy="32%" r="68%">
-      <stop offset="0%" stop-color="#ffffff"/>
-      <stop offset="46%" stop-color="#c4f1ee"/>
-      <stop offset="100%" stop-color="#7eb6f2"/>
-    </radialGradient>
-    <linearGradient id="orbA" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#94e2d5"/>
-      <stop offset="50%" stop-color="#89b4fa"/>
-      <stop offset="100%" stop-color="#f5c2e7"/>
-    </linearGradient>
-    <linearGradient id="orbB" x1="100%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#f5c2e7"/>
-      <stop offset="50%" stop-color="#cba6f7"/>
-      <stop offset="100%" stop-color="#94e2d5"/>
-    </linearGradient>
-    <linearGradient id="orbC" x1="0%" y1="100%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#89b4fa"/>
-      <stop offset="50%" stop-color="#94e2d5"/>
-      <stop offset="100%" stop-color="#f5c2e7"/>
-    </linearGradient>
-    <filter id="softGlow" x="-30%" y="-30%" width="160%" height="160%">
-      <feGaussianBlur stdDeviation="6" result="blur"/>
-      <feMerge>
-        <feMergeNode in="blur"/>
-        <feMergeNode in="SourceGraphic"/>
-      </feMerge>
-    </filter>
-  </defs>
-
-  <rect x="16" y="16" width="480" height="480" rx="116" fill="url(#bgGlow)"/>
-  <rect x="16" y="16" width="480" height="480" rx="116" fill="none" stroke="#cdd6f4" stroke-opacity="0.13" stroke-width="3"/>
-  <rect x="30" y="30" width="452" height="452" rx="104" fill="none" stroke="#94e2d5" stroke-opacity="0.09" stroke-width="1.5"/>
-
-  <circle cx="256" cy="256" r="168" fill="url(#coreHalo)"/>
-
-  <g fill="none" stroke-linecap="round" filter="url(#softGlow)">
-    <ellipse cx="256" cy="256" rx="172" ry="64" stroke="url(#orbA)" stroke-width="8.5" stroke-opacity="0.92" transform="rotate(-30 256 256)"/>
-    <ellipse cx="256" cy="256" rx="172" ry="64" stroke="url(#orbB)" stroke-width="8.5" stroke-opacity="0.90" transform="rotate(30 256 256)"/>
-    <ellipse cx="256" cy="256" rx="172" ry="64" stroke="url(#orbC)" stroke-width="8.5" stroke-opacity="0.88" transform="rotate(90 256 256)"/>
-  </g>
-
-  <g fill="none" stroke="#eef6ff" stroke-opacity="0.22" stroke-width="1.6">
-    <ellipse cx="256" cy="256" rx="172" ry="64" transform="rotate(-30 256 256)"/>
-    <ellipse cx="256" cy="256" rx="172" ry="64" transform="rotate(30 256 256)"/>
-    <ellipse cx="256" cy="256" rx="172" ry="64" transform="rotate(90 256 256)"/>
-  </g>
-
-  <circle cx="256" cy="256" r="40" fill="#94e2d5" fill-opacity="0.22"/>
-  <circle cx="256" cy="256" r="27" fill="url(#coreSphere)" filter="url(#softGlow)"/>
-  <circle cx="247" cy="247" r="7" fill="#ffffff" fill-opacity="0.80"/>
-
-  <g filter="url(#softGlow)">
-    <circle cx="404" cy="171" r="19" fill="#94e2d5" fill-opacity="0.28"/>
-    <circle cx="404" cy="171" r="10.5" fill="#e6fffb"/>
-    <circle cx="109" cy="171" r="19" fill="#f5c2e7" fill-opacity="0.28"/>
-    <circle cx="109" cy="171" r="10.5" fill="#fff0fa"/>
-    <circle cx="256" cy="428" r="19" fill="#89b4fa" fill-opacity="0.28"/>
-    <circle cx="256" cy="428" r="10.5" fill="#ebf3ff"/>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img">
+<title>Aurora Science · CLI Statusline</title>
+<rect x="0" y="0" width="512" height="512" rx="118" fill="#101624"/><g transform="translate(67 137) scale(0.3906706) translate(-113 -343)">
+<defs>
+  <linearGradient id="a1" gradientUnits="userSpaceOnUse" x1="210" y1="330" x2="1015" y2="826">
+    <stop offset="26%" stop-color="#96f8dc"/>
+    <stop offset="32%" stop-color="#8cf5e1"/>
+    <stop offset="46%" stop-color="#79d9ee"/>
+    <stop offset="55%" stop-color="#59b4e4"/>
+    <stop offset="64%" stop-color="#4c82d1"/>
+    <stop offset="76%" stop-color="#73bbfb"/>
+    <stop offset="100%" stop-color="#819fff"/>
+  </linearGradient>
+  <linearGradient id="a2" gradientUnits="userSpaceOnUse" x1="275" y1="677" x2="891" y2="356">
+    <stop offset="0%" stop-color="#96f8dc"/>
+    <stop offset="16%" stop-color="#8ef6e1"/>
+    <stop offset="47%" stop-color="#7be4ed"/>
+    <stop offset="73%" stop-color="#7ddffe"/>
+    <stop offset="100%" stop-color="#7eaeff"/>
+  </linearGradient>
+</defs>
+<path fill="url(#a1)" d="M113 730C113 560 303 391 488 391C581 391 650 433 697 508C719 543 734 585 744 629C774 761 805 836 887 836H1038V906H817C728 906 671 858 646 758C634 710 641 663 631 618C609 519 555 453 473 453C360 453 242 614 242 730L241 743H114Z"/>
+<path fill="url(#a2)" d="M113 730C113 846 196 918 324 918C581 918 741 676 898 343L752 407C642 615 503 853 355 853C284 853 242 803 242 730L230 709H124Z"/>
+<path fill="#d4b6ff" d="M1072 836h70v70h-70z"/>
+</g>
 </svg>

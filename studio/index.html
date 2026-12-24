@@ -4,7 +4,8 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Aurora Science Studio · 极光科学贴纸工坊</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='2' y='2' width='60' height='60' rx='15' fill='%231b1e2c' stroke='%23cdd6f4' stroke-opacity='.15'/%3E%3Cg fill='none' stroke-width='2.2'%3E%3Cellipse cx='32' cy='32' rx='21' ry='8' stroke='%2394e2d5' transform='rotate(-30 32 32)'/%3E%3Cellipse cx='32' cy='32' rx='21' ry='8' stroke='%23f5c2e7' transform='rotate(30 32 32)'/%3E%3Cellipse cx='32' cy='32' rx='21' ry='8' stroke='%2389b4fa' transform='rotate(90 32 32)'/%3E%3C/g%3E%3Ccircle cx='32' cy='32' r='4.6' fill='%23c4f1ee'/%3E%3C/svg%3E" />
+  <link rel="icon" type="image/png" sizes="32x32" href="../assets/branding/favicon/32.png" />
+  <link rel="icon" type="image/svg+xml" href="../assets/branding/favicon/favicon.svg" />
   <style>
     /* Unified single dual-bank font: Vector (U+E900..U+EC8F) + 8-BIT Pixel (U+EC90..U+EF59) */
     @font-face {
@@ -87,19 +88,10 @@
       align-items: center;
       gap: 14px;
     }
-    .atom-mark {
+    .brand-mark {
       width: 46px;
       height: 46px;
       flex-shrink: 0;
-      filter: drop-shadow(0 6px 18px rgba(148, 226, 213, 0.20));
-    }
-    .atom-mark .core-pulse {
-      animation: cozyBreath 4.2s ease-in-out infinite;
-      transform-origin: 256px 256px;
-    }
-    @keyframes cozyBreath {
-      0%, 100% { opacity: 0.90; transform: scale(1); }
-      50% { opacity: 1; transform: scale(1.07); }
     }
     .brand-title {
       font-size: 19px;
@@ -762,32 +754,10 @@
 </head>
 <body>
   <div class="wrap" id="appWrap">
-    <!-- Cozy Twilight Header with Aurora Rutherford Atomic Nucleus Logo -->
+    <!-- Aurora Science brand header -->
     <header class="brand-bar">
       <div class="brand-left">
-        <svg class="atom-mark" viewBox="0 0 512 512" aria-hidden="true">
-          <defs>
-            <radialGradient id="hBg" cx="36%" cy="30%" r="74%">
-              <stop offset="0%" stop-color="#2a2e43"/>
-              <stop offset="100%" stop-color="#141724"/>
-            </radialGradient>
-            <radialGradient id="hCore" cx="36%" cy="32%" r="68%">
-              <stop offset="0%" stop-color="#ffffff"/>
-              <stop offset="48%" stop-color="#c4f1ee"/>
-              <stop offset="100%" stop-color="#7eb6f2"/>
-            </radialGradient>
-          </defs>
-          <rect x="16" y="16" width="480" height="480" rx="116" fill="url(#hBg)" stroke="#cdd6f4" stroke-opacity="0.15" stroke-width="4"/>
-          <g fill="none" stroke-width="11" stroke-linecap="round">
-            <ellipse cx="256" cy="256" rx="170" ry="64" stroke="#94e2d5" stroke-opacity="0.92" transform="rotate(-30 256 256)"/>
-            <ellipse cx="256" cy="256" rx="170" ry="64" stroke="#f5c2e7" stroke-opacity="0.90" transform="rotate(30 256 256)"/>
-            <ellipse cx="256" cy="256" rx="170" ry="64" stroke="#89b4fa" stroke-opacity="0.90" transform="rotate(90 256 256)"/>
-          </g>
-          <circle class="core-pulse" cx="256" cy="256" r="28" fill="url(#hCore)"/>
-          <circle cx="403" cy="171" r="11" fill="#e6fffb"/>
-          <circle cx="109" cy="171" r="11" fill="#fff0fa"/>
-          <circle cx="256" cy="426" r="11" fill="#ebf3ff"/>
-        </svg>
+        <img class="brand-mark" src="../assets/logo.svg" alt="" width="46" height="46" />
         <div>
           <div class="brand-title">
             Aurora Science Studio
